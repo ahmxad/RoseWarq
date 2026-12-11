@@ -1,0 +1,147 @@
+import type { JSONContent } from '@tiptap/core'
+import Heading from '@tiptap/extension-heading'
+import Paragraph from '@tiptap/extension-paragraph'
+import { MarkdownManager } from '@tiptap/markdown'
+import StarterKit from '@tiptap/starter-kit'
+import type { Dir } from '../../../shared/types'
+
+export interface ChapterMeta {
+  title: string
+  lang: string
+  dir: Dir
+}
+
+// `@tiptap/markdown` drops `lang`/`dir` and reads an HTML comment as visible text, and it does not
+// escape text that looks like a block ("# x", "- x", "1. x"). Only those gaps are filled here.
+// While parsing, a marker becomes a tag at the start of its block's text, so the library's list and
+// quote parsers only ever see ordinary Markdown.
+const MARKER = /^([ >]*(?:(?:[-+*]|\d+[.)]) +)*)<!-- rw lang=([a-z]+) dir=(ltr|rtl) -->\n(.*)/gm
+const TAG = /^\uE000([a-z]+),(ltr|rtl)\u2046/
+
+const tagMarkers = (markdown: string): string =>
+  markdown.replace(MARKER, (_, prefix: string, lang: string, dir: string, next: string) => {
+    const rest = next.replace(new RegExp(`^[ >]{0,${prefix.length}}`), '')
+    const hashes = /^#{1,6}(?: |$)/.exec(rest)?.[0] ?? ''
+    // Ends in punctuation so that "**" right after it still opens bold.
+    return `${prefix}${hashes}\uE000${lang},${dir}\u2046${rest.slice(hashes.length)}`
+  })
+
+// The list renderer does not indent the line after a marker, which would end the list item.
+const indentAfterMarker = (markdown: string): string =>
+  markdown.replace(
+    /^([ >]*(?:(?:-|\d+\.) +)+)(<!-- rw [^\n]*-->\n)(?:[ >]*>)?[ ]*/gm,
+    (_, prefix: string, mark: string) => prefix + mark + prefix.replace(/[^>]/g, ' ')
+  )
+
+const escapeLineStarts = (markdown: string): string =>
+  markdown
+    .replace(/^( {0,3})(?=[-+=|:]|#{1,6}(?:\s|$))/gm, '$1\\')
+    .replace(/^( {0,3}\d{1,9})(?=[.)](?:\s|$))/gm, '$1\\')
+    .replace(/^(?: {4}| {0,3}\t)/, (indent) => `&#${indent.charCodeAt(0)};${indent.slice(1)}`)
+
+function manager(chapter: ChapterMeta): MarkdownManager {
+  const marker = (node: JSONContent): string => {
+    const lang: string = node.attrs?.lang ?? chapter.lang
+    const dir: string = node.attrs?.dir ?? chapter.dir
+    return lang === chapter.lang && dir === chapter.dir
+      ? ''
+      : `<!-- rw lang=${lang} dir=${dir} -->\n`
+  }
+
+  return new MarkdownManager({
+    extensions: [
+      StarterKit.configure({
+        paragraph: false,
+        heading: false,
+        code: false,
+        codeBlock: false,
+        link: false
+      }),
+      Paragraph.extend({
+        renderMarkdown(node, helpers, context) {
+          const body = escapeLineStarts(this.parent!(node, helpers, context) as string)
+          const mark = marker(node)
+          // A marker needs a paragraph after it, even an empty one.
+          return mark ? mark + (body || '&nbsp;') : body
+        }
+      }),
+      Heading.extend({
+        renderMarkdown(node, helpers, context) {
+          const body = (this.parent!(node, helpers, context) as string)
+            // A "#" heading is one line, and a trailing "#" would be read as its closing marker.
+            .replace(/ {2}\n/g, '<br>')
+            .replace(/(\s)(#+\s*)$/, '$1\\$2')
+          // The library writes nothing for an empty heading.
+          return marker(node) + (body || `${'#'.repeat(node.attrs?.level ?? 1)} `)
+        }
+      })
+    ]
+  })
+}
+
+// Gives every block its marker's values, or the chapter's. Non-empty blocks get `dirSet` so the
+// editor does not detect their direction again.
+function applyDirection(node: JSONContent, chapter: ChapterMeta): JSONContent {
+  if (node.type !== 'paragraph' && node.type !== 'heading') {
+    if (!node.content) return node
+    return { ...node, content: node.content.map((child) => applyDirection(child, chapter)) }
+  }
+  let content = node.content ?? []
+  const tag = TAG.exec(content[0]?.text ?? '')
+  if (tag) {
+    const first = { ...content[0], text: content[0].text!.slice(tag[0].length) }
+    content = [first, ...content.slice(1)].filter((child) => child.text !== '')
+    // The "&nbsp;" that stands for an empty paragraph.
+    if (content.length === 1 && ['&nbsp;', '\u00a0'].includes(content[0].text!)) content = []
+  }
+  const attrs = {
+    ...node.attrs,
+    lang: tag?.[1] ?? chapter.lang,
+    dir: tag?.[2] ?? chapter.dir,
+    dirSet: content.length ? 'auto' : null
+  }
+  return { type: node.type, attrs, content }
+}
+
+export function toMarkdown(doc: JSONContent, chapter: ChapterMeta): string {
+  const { title, lang, dir } = chapter
+  // A JSON string is also a valid YAML string, so other editors read the title correctly.
+  const head = `---\ntitle: ${JSON.stringify(title)}\nlang: ${lang}\ndir: ${dir}\n---\n\n`
+  return head + indentAfterMarker(manager(chapter).serialize(doc)) + '\n'
+}
+
+export function fromMarkdown(
+  text: string,
+  fallback: Omit<ChapterMeta, 'title'>
+): { meta: ChapterMeta; doc: JSONContent } {
+  const source = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
+  const front = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(source)
+  const values = new Map(
+    front?.[1].split('\n').map((line) => {
+      const colon = line.indexOf(':')
+      return [line.slice(0, colon).trim(), line.slice(colon + 1).trim()]
+    })
+  )
+  let title = values.get('title') ?? ''
+  try {
+    if (title.startsWith('"')) title = String(JSON.parse(title))
+  } catch {
+    // Hand-written title that only starts with a quote: keep it as it is.
+  }
+  const dir = values.get('dir')
+  const meta: ChapterMeta = {
+    title,
+    lang: values.get('lang') || fallback.lang,
+    dir: dir === 'ltr' || dir === 'rtl' ? dir : fallback.dir
+  }
+
+  // The newline that ends the file is not content.
+  const body = source
+    .slice(front?.[0].length ?? 0)
+    .replace(/^\n/, '')
+    .replace(/\n$/, '')
+  const parsed = manager(meta).parse(tagMarkers(body))
+  const content = (parsed.content ?? []).map((node) => applyDirection(node, meta))
+  const empty = { type: 'paragraph', attrs: { lang: meta.lang, dir: meta.dir, dirSet: null } }
+  return { meta, doc: { type: 'doc', content: content.length ? content : [empty] } }
+}
