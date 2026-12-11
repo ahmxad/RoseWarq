@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
 import { defaults, type Settings as Values, validSettings } from '../../shared/settings'
-import type { Book, OpenedBook, SearchResults } from '../../shared/types'
+import type { Book, ExportKind, OpenedBook, SearchResults } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
 import { createSaver } from './book/saver'
 import Sidebar from './book/Sidebar'
@@ -89,30 +89,40 @@ function App(): React.JSX.Element {
     }
   }
 
-  // Saves first, so the PDF is the book as it is on disk.
-  const exportPdf = async (of: Book): Promise<void> => {
+  // Saves first, so the export is the book as it is on disk. `make` gets every chapter's file.
+  const exportBook = async (
+    of: Book,
+    kind: ExportKind,
+    make: (texts: string[]) => Promise<void>
+  ): Promise<void> => {
     // The unsaved chapter cannot be saved until the user chooses, so swap would do nothing.
-    if (conflict)
-      return setError('Export PDF waits for your choice: Reload from disk or Keep mine.')
+    if (conflict) {
+      return setError(
+        `Export ${kind.toUpperCase()} waits for your choice: Reload from disk or Keep mine.`
+      )
+    }
     await swap(async () => {
-      if (!(await window.api.pdf.choose(of.title))) return
+      if (!(await window.api.export.choose(of.title, kind))) return
       // Again, for text the editor committed while the dialog was open (an IME finishing a word).
       // A failure shows its own reason (the changed-on-disk banner or "Not saved").
       if (!(await saver.flush())) return
+      const texts: string[] = []
+      for (const id of of.chapters) texts.push((await window.api.book.readChapter(id)).text)
+      await make(texts)
+    })
+  }
+
+  const exportPdf = (of: Book): Promise<void> =>
+    exportBook(of, 'pdf', async (texts) => {
       try {
-        const chapters: string[] = []
-        for (const id of of.chapters) {
-          chapters.push(chapterHtml((await window.api.book.readChapter(id)).text, of))
-        }
-        flushSync(() => setPrinting(chapters))
+        flushSync(() => setPrinting(texts.map((text) => chapterHtml(text, of))))
         await document.fonts.ready
-        await window.api.pdf.print()
+        await window.api.export.pdf()
       } finally {
         // Frees the whole book's DOM again.
         setPrinting(null)
       }
     })
-  }
 
   const openWith = async (request: () => Promise<OpenedBook | null>): Promise<void> => {
     await swap(async () => {

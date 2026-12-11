@@ -38,6 +38,8 @@ export interface SearchResults {
   skipped: number
 }
 
+export type ExportKind = 'pdf' | 'docx'
+
 export interface Api {
   book: {
     // The book named on the command line, if any.
@@ -62,11 +64,11 @@ export interface Api {
     setChapters: (ids: number[]) => Promise<void>
     setFont: (font: string) => Promise<void>
   }
-  pdf: {
+  export: {
     // Asks where to save; false = cancelled.
-    choose: (title: string) => Promise<boolean>
-    // Writes the current page to the chosen file.
-    print: () => Promise<void>
+    choose: (title: string, kind: ExportKind) => Promise<boolean>
+    // Prints the current page to the chosen PDF file.
+    pdf: () => Promise<void>
   }
   search: {
     // The best matching chapters, at most 50; every word must match a word or word start.
