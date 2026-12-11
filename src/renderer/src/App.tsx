@@ -274,7 +274,11 @@ function App(): React.JSX.Element {
             className={button}
             aria-label="Open a recent book"
             value=""
-            onChange={(e) => openWith(() => window.api.book.openRecent(e.target.value))}
+            onChange={(e) => {
+              // Read now: the select is back to "" by the time the request runs.
+              const folder = e.target.value
+              void openWith(() => window.api.book.openRecent(folder))
+            }}
           >
             <option value="" disabled>
               Recent books
