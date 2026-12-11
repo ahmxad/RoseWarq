@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'el
 import { resolve } from 'path'
 import type { OpenedBook } from '../shared/types'
 import * as files from './bookFiles'
+import { openIndex, updateIndex } from './search'
 import { getSettings, updateSettings } from './settings'
 
 // The renderer never sends a path of its own: the folder comes from the dialog, the command line
@@ -15,6 +16,8 @@ async function load(
   const opened = await read(folder)
   // Only after a successful load, so a failure keeps the current book.
   root = folder
+  // In the background: opening never waits for the search index, and its errors are only logged.
+  openIndex(folder).catch(() => {})
   // A failed write only loses the recent list entry, so opening goes on.
   updateSettings((old) => ({ ...old, recent: [folder, ...old.recent] })).catch(() => {})
   return opened
@@ -44,6 +47,18 @@ function handle<A extends unknown[]>(
   })
 }
 
+// An operation that changes the book; the search index follows it.
+function handleChange<A extends unknown[]>(
+  channel: string,
+  run: (folder: string, ...args: A) => Promise<unknown>
+): void {
+  handle(channel, async (folder, ...args: A) => {
+    const result = await run(folder, ...args)
+    updateIndex().catch(() => {})
+    return result
+  })
+}
+
 export function registerBookHandlers(): void {
   // `--book=<folder>` opens that book on start.
   ipcMain.handle('book:startup', () => {
@@ -64,9 +79,9 @@ export function registerBookHandlers(): void {
     }
   })
   handle('book:readChapter', files.readChapter)
-  handle('book:writeChapter', files.writeChapter)
-  handle('book:renameChapter', files.renameChapter)
-  handle('book:addChapter', files.addChapter)
-  handle('book:setChapters', files.setChapters)
+  handleChange('book:writeChapter', files.writeChapter)
+  handleChange('book:renameChapter', files.renameChapter)
+  handleChange('book:addChapter', files.addChapter)
+  handleChange('book:setChapters', files.setChapters)
   handle('book:setFont', files.setFont)
 }

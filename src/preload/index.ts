@@ -24,6 +24,9 @@ const api: Api = {
     choose: call('pdf:choose'),
     print: call('pdf:print')
   },
+  search: {
+    query: call('search:query')
+  },
   settings: {
     get: call('settings:get'),
     set: call('settings:set')

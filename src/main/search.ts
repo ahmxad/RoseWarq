@@ -1,0 +1,114 @@
+import { createHash } from 'crypto'
+import { app, ipcMain } from 'electron'
+import { existsSync } from 'fs'
+import { mkdir, rm } from 'fs/promises'
+import { DatabaseSync } from 'node:sqlite'
+import { join } from 'path'
+import { readTitle } from '../shared/frontMatter'
+import type { SearchResult } from '../shared/types'
+import * as files from './bookFiles'
+import { ftsQuery, normalize, plainText, snippet } from './searchText'
+
+// One row per chapter (rowid = chapter id). `title` and `body` are normalized for matching; `text`
+// is the original words for snippets; `mtime` tells which chapters changed since they were indexed.
+const SCHEMA = `create virtual table if not exists chapters using fts5(
+  title, body, text unindexed, mtime unindexed, tokenize = "unicode61 categories 'L* N* Co Mn'")`
+
+let db: DatabaseSync | null = null
+let file = ''
+let root = ''
+// Index work runs one task at a time; the database is only used inside a task.
+let queue: Promise<unknown> = Promise.resolve()
+
+function queued<T>(task: () => Promise<T>): Promise<T> {
+  const result = queue.then(task)
+  queue = result.catch((error) => console.error('Search index:', error))
+  return result
+}
+
+function connect(): void {
+  db?.close()
+  db = new DatabaseSync(file)
+  db.exec(SCHEMA)
+}
+
+// Indexes the chapters whose file changed since the last time, and drops removed chapters.
+async function update(index: DatabaseSync): Promise<void> {
+  const indexed = new Map(
+    index
+      .prepare('select rowid as id, mtime from chapters')
+      .all()
+      .map((row) => [Number(row.id), Number(row.mtime)])
+  )
+  const { chapters } = await files.readBook(root)
+  index.exec('begin')
+  try {
+    for (const id of chapters) {
+      const known = indexed.get(id)
+      indexed.delete(id)
+      if (known === (await files.mtimeOf(root, id))) continue
+      const { text, mtime } = await files.readChapter(root, id)
+      const words = plainText(text)
+      index.prepare('delete from chapters where rowid = ?').run(id)
+      index
+        .prepare('insert into chapters (rowid, title, body, text, mtime) values (?, ?, ?, ?, ?)')
+        .run(id, normalize(readTitle(text)), normalize(words), words, mtime)
+    }
+    for (const id of indexed.keys()) index.prepare('delete from chapters where rowid = ?').run(id)
+    index.exec('commit')
+  } catch (error) {
+    // SQLite may have rolled back already; a second rollback would hide the real error.
+    if (index.isTransaction) index.exec('rollback')
+    throw error
+  }
+}
+
+// Runs `task` on an up-to-date index. A missing index file is built again, and a broken one is
+// deleted and built again; the book itself is never touched.
+async function withIndex<T>(task: (index: DatabaseSync) => T): Promise<T> {
+  try {
+    if (!db || !existsSync(file)) connect()
+    await update(db!)
+    return task(db!)
+  } catch (error) {
+    if ((error as { code?: string }).code !== 'ERR_SQLITE_ERROR') throw error
+    db?.close()
+    db = null
+    for (const suffix of ['', '-wal', '-journal']) await rm(file + suffix, { force: true })
+    connect()
+    await update(db!)
+    return task(db!)
+  }
+}
+
+// Called when a book opens: the index lives in userData, never in the book folder.
+export const openIndex = (folder: string): Promise<void> =>
+  queued(async () => {
+    db?.close()
+    db = null
+    root = folder
+    const folderOfIndexes = join(app.getPath('userData'), 'index')
+    await mkdir(folderOfIndexes, { recursive: true })
+    file = join(folderOfIndexes, `${createHash('sha256').update(folder).digest('hex')}.db`)
+    await withIndex(() => {})
+  })
+
+// Called after every change to the book.
+export const updateIndex = (): Promise<void> => queued(() => withIndex(() => {}))
+
+export function registerSearchHandlers(): void {
+  ipcMain.handle('search:query', (_, query: string) =>
+    queued(async (): Promise<SearchResult[]> => {
+      const match = ftsQuery(String(query))
+      if (!root || !match) return []
+      return withIndex((index) =>
+        index
+          .prepare(
+            'select rowid as id, text from chapters where chapters match ? order by rank limit 50'
+          )
+          .all(match)
+          .map((row) => ({ id: Number(row.id), snippet: snippet(String(row.text), String(query)) }))
+      )
+    })
+  )
+}
