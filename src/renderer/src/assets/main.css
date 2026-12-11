@@ -150,6 +150,9 @@
 
     .editor {
       min-height: 0;
+      /* A4 book typography, whatever the editor's settings. Nastaliq needs a tall line. */
+      font-size: 14pt;
+      line-height: 2.2;
     }
     section + section {
       break-before: page;
