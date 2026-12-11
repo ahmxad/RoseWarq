@@ -37,12 +37,20 @@ function App(): React.JSX.Element {
   const [newLang, setNewLang] = useState('ur')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Another program changed the open chapter; editing waits for the user's choice.
+  const [conflict, setConflict] = useState(false)
   const [saver] = useState(() =>
-    createSaver((e) => setError(e === null ? '' : `Not saved: ${message(e)}`))
+    createSaver((e) => {
+      const text = e === null ? '' : message(e)
+      if (text.includes('changed on disk')) setConflict(true)
+      else setError(text && `Not saved: ${text}`)
+    })
   )
   // The open chapter's front matter, last saved Markdown and file time. A rename changes the title,
   // and later saves must use that.
   const meta = useRef<(ChapterMeta & { saved: string; mtime?: number }) | null>(null)
+  // The open chapter's latest content, read only when it is saved.
+  const latest = useRef<() => JSONContent>(() => ({}))
   const keys = useRef(0)
   const book = library?.book
 
@@ -51,6 +59,7 @@ function App(): React.JSX.Element {
     const { meta: front, doc } = fromMarkdown(text, of)
     const lossy = !isLossless(text, of)
     meta.current = { ...front, saved: toMarkdown(doc, front), mtime }
+    latest.current = () => doc
     const { lang, dir } = front
     setChapter({ key: ++keys.current, id, lang, dir, content: doc, lossy, locked: lossy })
   }
@@ -146,17 +155,39 @@ function App(): React.JSX.Element {
     void saver.run(() => window.api.book.setFont(font))
   }
 
-  const onChange = (doc: Node): void => {
+  const queueSave = (): void => {
     const front = meta.current
     if (!chapter || chapter.locked || !front) return
     const { id, lossy } = chapter
+    const get = latest.current
     saver.edit(async () => {
-      const text = toMarkdown(doc.toJSON(), front)
+      const text = toMarkdown(get(), front)
       // The editor also changes the document by itself; that must not rewrite the file.
       if (text === front.saved) return
       front.mtime = await window.api.book.writeChapter(id, text, lossy, front.mtime)
       front.saved = text
     })
+  }
+
+  const onChange = (doc: Node): void => {
+    latest.current = () => doc.toJSON()
+    queueSave()
+  }
+
+  const keepMine = (): void => {
+    if (!meta.current) return
+    // No check, and a write even if nothing changed since the last save.
+    meta.current.mtime = undefined
+    meta.current.saved = ''
+    setConflict(false)
+    queueSave()
+    void saver.flush()
+  }
+
+  const reload = (of: Book, id: number): void => {
+    saver.discard()
+    setConflict(false)
+    void swap(() => show(of, id))
   }
 
   const style = {
@@ -239,13 +270,24 @@ function App(): React.JSX.Element {
                 </button>
               </p>
             )}
+            {chapter && conflict && (
+              <p role="status" className="mb-3 rounded border border-amber-500 p-2 text-sm">
+                Another program changed this chapter on disk.{' '}
+                <button type="button" className={button} onClick={() => reload(book, chapter.id)}>
+                  Reload from disk
+                </button>{' '}
+                <button type="button" className={button} onClick={keepMine}>
+                  Keep mine
+                </button>
+              </p>
+            )}
             {chapter && (
               <Editor
                 key={chapter.key}
                 lang={chapter.lang}
                 dir={chapter.dir}
                 content={chapter.content}
-                readOnly={chapter.locked}
+                readOnly={chapter.locked || conflict}
                 onChange={onChange}
               />
             )}
