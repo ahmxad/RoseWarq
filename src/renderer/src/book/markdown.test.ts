@@ -44,7 +44,7 @@ describe('chapter Markdown', () => {
       p(ur, text('یہ '), text('موٹا', 'bold'), text(' اور '), text('ترچھا', 'italic')),
       p(en, text('Plain '), text('both', 'bold', 'italic'), text(' end')),
       p({ lang: 'ur', dir: 'ltr' }, text('override')),
-      p(en),
+      p(ur),
       p(ur),
       h(3, en),
       p(ur, text('آخر'))
@@ -57,7 +57,7 @@ describe('chapter Markdown', () => {
       wrap('orderedList', li(p(en, text('one')), wrap('bulletList', li(p(ur, text('اندر')))))),
       wrap('bulletList', li(p(en, text('tight'))), li(p(en, text('list')))),
       wrap('blockquote', wrap('orderedList', li(p(en, text('in a quote'))))),
-      wrap('bulletList', li(p(en)), li(p(en, text('a'), { type: 'hardBreak' }, text('b')))),
+      wrap('bulletList', li(p(ur)), li(p(en, text('a'), { type: 'hardBreak' }, text('b')))),
       wrap('blockquote', p(en, text('quoted')), p(ur, text('اقتباس'))),
       p(ur, text('بعد'))
     )

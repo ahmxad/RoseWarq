@@ -18,13 +18,18 @@ export interface ChapterMeta {
 const MARKER = /^([ >]*(?:(?:[-+*]|\d+[.)]) +)*)<!-- rw lang=([a-z]+) dir=(ltr|rtl) -->\n(.*)/gm
 const TAG = /^\uE000([a-z]+),(ltr|rtl)\u2046/
 
-const tagMarkers = (markdown: string): string =>
-  markdown.replace(MARKER, (_, prefix: string, lang: string, dir: string, next: string) => {
-    const rest = next.replace(new RegExp(`^[ >]{0,${prefix.length}}`), '')
-    const hashes = /^#{1,6}(?: |$)/.exec(rest)?.[0] ?? ''
-    // Ends in punctuation so that "**" right after it still opens bold.
-    return `${prefix}${hashes}\uE000${lang},${dir}\u2046${rest.slice(hashes.length)}`
-  })
+const EMPTY_ITEM = /^([ >]*(?:(?:[-+*]|\d+[.)]) +)+)&nbsp;$/gm
+
+// An empty list item gets a tag too, so that its "&nbsp;" is not read as text.
+const tagMarkers = (markdown: string, { lang, dir }: ChapterMeta): string =>
+  markdown
+    .replace(EMPTY_ITEM, `$1\uE000${lang},${dir}\u2046`)
+    .replace(MARKER, (_, prefix: string, lang: string, dir: string, next: string) => {
+      const rest = next.replace(new RegExp(`^[ >]{0,${prefix.length}}`), '')
+      const hashes = /^#{1,6}(?: |$)/.exec(rest)?.[0] ?? ''
+      // Ends in punctuation so that "**" right after it still opens bold.
+      return `${prefix}${hashes}\uE000${lang},${dir}\u2046${rest.slice(hashes.length)}`
+    })
 
 // The list renderer does not indent the line after a marker, which would end the list item.
 const indentAfterMarker = (markdown: string): string =>
@@ -60,9 +65,10 @@ function manager(chapter: ChapterMeta): MarkdownManager {
       Paragraph.extend({
         renderMarkdown(node, helpers, context) {
           const body = escapeLineStarts(this.parent!(node, helpers, context) as string)
-          const mark = marker(node)
-          // A marker needs a paragraph after it, even an empty one.
-          return mark ? mark + (body || '&nbsp;') : body
+          // An empty paragraph needs no marker: typing detects its direction again.
+          if (body) return marker(node) + body
+          // A bare "- " that starts a list is read back as text.
+          return context.parentType === 'listItem' ? '&nbsp;' : ''
         }
       }),
       Heading.extend({
@@ -140,7 +146,7 @@ export function fromMarkdown(
     .slice(front?.[0].length ?? 0)
     .replace(/^\n/, '')
     .replace(/\n$/, '')
-  const parsed = manager(meta).parse(tagMarkers(body))
+  const parsed = manager(meta).parse(tagMarkers(body, meta))
   const content = (parsed.content ?? []).map((node) => applyDirection(node, meta))
   const empty = { type: 'paragraph', attrs: { lang: meta.lang, dir: meta.dir, dirSet: null } }
   return { meta, doc: { type: 'doc', content: content.length ? content : [empty] } }
