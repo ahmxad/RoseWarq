@@ -1,12 +1,14 @@
 import type { JSONContent } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
 import type { Book, OpenedBook } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
 import { createSaver } from './book/saver'
 import Sidebar from './book/Sidebar'
 import Editor from './editor/Editor'
+import { chapterHtml } from './export/print'
 
 const fontOf = (code: string): string => languages.find((l) => l.code === code)!.font
 
@@ -39,6 +41,8 @@ function App(): React.JSX.Element {
   const [error, setError] = useState('')
   // Another program changed the open chapter; editing waits for the user's choice.
   const [conflict, setConflict] = useState(false)
+  // HTML of every chapter, only while a PDF is being made.
+  const [printing, setPrinting] = useState<string[] | null>(null)
   const [saver] = useState(() =>
     createSaver((e) => {
       const text = e === null ? '' : message(e)
@@ -75,6 +79,24 @@ function App(): React.JSX.Element {
       setBusy(false)
     }
   }
+
+  // Saves first, so the PDF is the book as it is on disk.
+  const exportPdf = (of: Book): Promise<void> =>
+    swap(async () => {
+      if (!(await window.api.pdf.choose(of.title))) return
+      try {
+        const chapters: string[] = []
+        for (const id of of.chapters) {
+          chapters.push(chapterHtml((await window.api.book.readChapter(id)).text, of))
+        }
+        flushSync(() => setPrinting(chapters))
+        await document.fonts.ready
+        await window.api.pdf.print()
+      } finally {
+        // Frees the whole book's DOM again.
+        setPrinting(null)
+      }
+    })
 
   const openWith = (request: () => Promise<OpenedBook | null>): Promise<void> =>
     swap(async () => {
@@ -222,6 +244,9 @@ function App(): React.JSX.Element {
         </button>
         {book && (
           <>
+            <button type="button" className={button} onClick={() => exportPdf(book)}>
+              Export PDF
+            </button>
             <label>
               English font{' '}
               <select
@@ -292,6 +317,14 @@ function App(): React.JSX.Element {
               />
             )}
           </div>
+        </div>
+      )}
+      {/* Shown only when printing (see main.css); each chapter starts a new page. */}
+      {printing && (
+        <div className="print-view">
+          {printing.map((html, index) => (
+            <section key={index} className="editor" dangerouslySetInnerHTML={{ __html: html }} />
+          ))}
         </div>
       )}
     </main>
