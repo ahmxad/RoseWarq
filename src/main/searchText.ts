@@ -2,11 +2,15 @@
 import { splitChapter } from '../shared/frontMatter'
 
 // Arabic yeh, kaf and heh become their Urdu forms. ھ and the alef forms (آ is its own letter) stay.
-const LETTERS: Record<string, string> = { ي: 'ی', ك: 'ک', ه: 'ہ' }
+const LETTERS: Record<string, string> = {
+  '\u064A': '\u06CC',
+  '\u0643': '\u06A9',
+  '\u0647': '\u06C1'
+}
 // Harakat, superscript alef, tatweel, ZWNJ and ZWJ.
-const REMOVED = /[ً-ٰٟـ‌‍]/
+const REMOVED = /[\u064B-\u065F\u0670\u0640\u200C\u200D]/
 // Arabic-Indic and Extended Arabic-Indic (Persian/Urdu) digits.
-const DIGIT = /[٠-٩۰-۹]/
+const DIGIT = /[\u0660-\u0669\u06F0-\u06F9]/
 
 function fold(char: string): string {
   if (REMOVED.test(char)) return ''

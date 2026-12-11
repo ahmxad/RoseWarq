@@ -15,7 +15,7 @@ describe('normalize', () => {
     expect(normalize('مُحَمَّد')).toBe('محمد')
     expect(normalize('رحمٰن')).toBe('رحمن')
     expect(normalize('کتـــاب')).toBe('کتاب')
-    expect(normalize('ہم‌سفر‍')).toBe('ہمسفر')
+    expect(normalize('ہم\u200Cسفر\u200D')).toBe('ہمسفر')
   })
 
   it('folds Arabic-Indic and Persian digits to ASCII', () => {
