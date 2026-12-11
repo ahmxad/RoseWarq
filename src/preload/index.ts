@@ -22,6 +22,10 @@ const api: Api = {
   pdf: {
     choose: call('pdf:choose'),
     print: call('pdf:print')
+  },
+  settings: {
+    get: call('settings:get'),
+    set: call('settings:set')
   }
 }
 

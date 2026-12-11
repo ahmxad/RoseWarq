@@ -1,3 +1,5 @@
+import type { Settings } from './settings'
+
 export type Dir = 'ltr' | 'rtl'
 
 // book.json
@@ -50,5 +52,10 @@ export interface Api {
     choose: (title: string) => Promise<boolean>
     // Writes the current page to the chosen file.
     print: () => Promise<void>
+  }
+  settings: {
+    get: () => Promise<Settings>
+    // Saves theme and sizes; main keeps its own recent books.
+    set: (settings: Settings) => Promise<Settings>
   }
 }
