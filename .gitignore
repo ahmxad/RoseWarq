@@ -4,3 +4,8 @@ out
 .DS_Store
 .eslintcache
 *.log*
+
+# local tooling
+.claude/
+.agents/
+skills-lock.json
