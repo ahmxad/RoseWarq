@@ -275,7 +275,7 @@ function App(): React.JSX.Element {
         )}
       </div>
       {error && (
-        <p role="alert" className="mb-3 text-sm text-red-700">
+        <p role="alert" className="mb-3 text-sm text-(--error)">
           {error}
         </p>
       )}
