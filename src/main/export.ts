@@ -45,4 +45,10 @@ export function registerExportHandlers(): void {
   ipcMain.handle('export:pdf', async (event) =>
     writeChosen('pdf', await event.sender.printToPDF({ pageSize: 'A4', preferCSSPageSize: true }))
   )
+
+  // The renderer builds the document; only its bytes come here.
+  ipcMain.handle('export:docx', (_, data: unknown) => {
+    if (!(data instanceof Uint8Array)) throw new Error('Not a document')
+    return writeChosen('docx', data)
+  })
 }

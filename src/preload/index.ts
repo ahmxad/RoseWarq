@@ -22,7 +22,8 @@ const api: Api = {
   },
   export: {
     choose: call('export:choose'),
-    pdf: call('export:pdf')
+    pdf: call('export:pdf'),
+    docx: call('export:docx')
   },
   search: {
     query: call('search:query')
