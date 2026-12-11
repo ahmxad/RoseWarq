@@ -1,0 +1,7 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Noto Nastaliq Urdu';
+  font-weight: 400 700;
+  src: url('./fonts/NotoNastaliqUrdu.ttf') format('truetype');
+}
