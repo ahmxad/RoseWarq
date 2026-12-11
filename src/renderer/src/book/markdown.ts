@@ -3,6 +3,7 @@ import Heading from '@tiptap/extension-heading'
 import Paragraph from '@tiptap/extension-paragraph'
 import { MarkdownManager } from '@tiptap/markdown'
 import StarterKit from '@tiptap/starter-kit'
+import { frontMatter, readTitle, splitChapter } from '../../../shared/frontMatter'
 import type { Dir } from '../../../shared/types'
 
 export interface ChapterMeta {
@@ -113,41 +114,24 @@ function applyDirection(node: JSONContent, chapter: ChapterMeta): JSONContent {
 
 export function toMarkdown(doc: JSONContent, chapter: ChapterMeta): string {
   const { title, lang, dir } = chapter
-  // A JSON string is also a valid YAML string, so other editors read the title correctly.
-  const head = `---\ntitle: ${JSON.stringify(title)}\nlang: ${lang}\ndir: ${dir}\n---\n\n`
-  return head + indentAfterMarker(manager(chapter).serialize(doc)) + '\n'
+  const body = indentAfterMarker(manager(chapter).serialize(doc))
+  return `${frontMatter(title, lang, dir)}${body}\n`
 }
 
 export function fromMarkdown(
   text: string,
   fallback: Omit<ChapterMeta, 'title'>
 ): { meta: ChapterMeta; doc: JSONContent } {
-  const source = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
-  const front = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(source)
-  const values = new Map(
-    front?.[1].split('\n').map((line) => {
-      const colon = line.indexOf(':')
-      return [line.slice(0, colon).trim(), line.slice(colon + 1).trim()]
-    })
-  )
-  let title = values.get('title') ?? ''
-  try {
-    if (title.startsWith('"')) title = String(JSON.parse(title))
-  } catch {
-    // Hand-written title that only starts with a quote: keep it as it is.
-  }
+  const { values, body: raw } = splitChapter(text)
   const dir = values.get('dir')
   const meta: ChapterMeta = {
-    title,
+    title: readTitle(text),
     lang: values.get('lang') || fallback.lang,
     dir: dir === 'ltr' || dir === 'rtl' ? dir : fallback.dir
   }
 
   // The newline that ends the file is not content.
-  const body = source
-    .slice(front?.[0].length ?? 0)
-    .replace(/^\n/, '')
-    .replace(/\n$/, '')
+  const body = raw.replace(/^\n/, '').replace(/\n$/, '')
   const parsed = manager(meta).parse(tagMarkers(body, meta))
   const content = (parsed.content ?? []).map((node) => applyDirection(node, meta))
   const empty = { type: 'paragraph', attrs: { lang: meta.lang, dir: meta.dir, dirSet: null } }
