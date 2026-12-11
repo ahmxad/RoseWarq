@@ -1,16 +1,16 @@
 import { useRef, useState } from 'react'
-import type { SearchResult } from '../../shared/types'
+import type { SearchResults } from '../../shared/types'
 
 interface Props {
   chapters: number[]
   titles: Record<number, string>
-  search: (query: string) => Promise<SearchResult[]>
+  search: (query: string) => Promise<SearchResults>
   onOpen: (id: number) => void
 }
 
 // A search box, and below it the matching chapters. Searches while typing.
 function Search({ chapters, titles, search, onOpen }: Props): React.JSX.Element {
-  const [results, setResults] = useState<SearchResult[] | null>(null)
+  const [found, setFound] = useState<SearchResults | null>(null)
   const timer = useRef<number>(undefined)
   // Only the latest query's answer is shown.
   const latest = useRef(0)
@@ -18,10 +18,10 @@ function Search({ chapters, titles, search, onOpen }: Props): React.JSX.Element 
   const onInput = (query: string): void => {
     clearTimeout(timer.current)
     const ticket = ++latest.current
-    if (!query.trim()) return setResults(null)
+    if (!query.trim()) return setFound(null)
     timer.current = window.setTimeout(async () => {
-      const found = await search(query)
-      if (ticket === latest.current) setResults(found)
+      const answer = await search(query)
+      if (ticket === latest.current) setFound(answer)
     }, 150)
   }
 
@@ -35,10 +35,16 @@ function Search({ chapters, titles, search, onOpen }: Props): React.JSX.Element 
         placeholder="Search"
         onChange={(e) => onInput(e.target.value)}
       />
-      {results && (
+      {found && (
         <ol aria-label="Search results" className="max-h-60 basis-full overflow-y-auto">
-          {results.length === 0 && <li>No matches</li>}
-          {results.map(({ id, snippet }) => (
+          {found.skipped > 0 && (
+            <li className="text-(--error)">
+              {/* Its file could not be read, so it was not searched. */}
+              {found.skipped} {found.skipped === 1 ? 'chapter' : 'chapters'} skipped
+            </li>
+          )}
+          {found.results.length === 0 && <li>No matches</li>}
+          {found.results.map(({ id, snippet }) => (
             <li key={id}>
               <button
                 type="button"

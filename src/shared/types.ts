@@ -32,6 +32,12 @@ export interface SearchResult {
   snippet: string
 }
 
+export interface SearchResults {
+  results: SearchResult[]
+  // Chapters that could not be read, so were not searched.
+  skipped: number
+}
+
 export interface Api {
   book: {
     // The book named on the command line, if any.
@@ -64,7 +70,7 @@ export interface Api {
   }
   search: {
     // The best matching chapters, at most 50; every word must match a word or word start.
-    query: (text: string) => Promise<SearchResult[]>
+    query: (text: string) => Promise<SearchResults>
   }
   settings: {
     get: () => Promise<Settings>
