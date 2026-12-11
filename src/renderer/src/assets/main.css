@@ -1,5 +1,35 @@
 @import 'tailwindcss';
 
+/* Themes. Text is at least 11:1 on its background, so Nastaliq's thin strokes stay readable. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #595959;
+  --error: #b3261e;
+  --hover: #ececec;
+  --line: #c8c8c8;
+  background: var(--bg);
+  color: var(--fg);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1c1c1e;
+  --fg: #e8e6e3;
+  --muted: #aaa8a4;
+  --error: #ff8a80;
+  --hover: #2e2e31;
+  --line: #55555a;
+}
+:root[data-theme='sepia'] {
+  --bg: #f4ecd8;
+  --fg: #3a2e20;
+  --muted: #65543f;
+  --error: #9b1c13;
+  --hover: #e6dcc3;
+  --line: #c4b391;
+}
+
 @font-face {
   font-family: 'Noto Nastaliq Urdu';
   font-weight: 400 700;
@@ -64,7 +94,7 @@
       padding-inline-start: 1.5em;
     }
     blockquote {
-      border-inline-start: 3px solid #ccc;
+      border-inline-start: 3px solid var(--line);
       padding-inline-start: 1em;
     }
 
@@ -96,6 +126,12 @@
 }
 
 @media print {
+  /* PDFs always print in the light theme. */
+  :root:is(*, [data-theme]) {
+    color-scheme: light;
+    --fg: #000000;
+    --line: #c8c8c8;
+  }
   main {
     max-width: none;
     padding: 0;

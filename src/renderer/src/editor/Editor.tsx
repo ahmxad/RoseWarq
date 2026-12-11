@@ -52,7 +52,7 @@ function Editor({ lang, dir, content, readOnly, onChange }: Props): React.JSX.El
       >
         Switch paragraph direction (LTR/RTL)
       </button>
-      <span className="ms-3 text-sm text-gray-600">{words.toLocaleString('en')} words</span>
+      <span className="ms-3 text-sm text-(--muted)">{words.toLocaleString('en')} words</span>
       <EditorContent editor={editor} className="mt-4" />
     </>
   )
