@@ -2,8 +2,10 @@ import type { JSONContent } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
 import { useEffect, useRef, useState } from 'react'
 import languages from '../../shared/languages.json'
-import type { OpenedBook } from '../../shared/types'
+import type { Book, OpenedBook } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
+import { createSaver } from './book/saver'
+import Sidebar from './book/Sidebar'
 import Editor from './editor/Editor'
 
 const fontOf = (code: string): string => languages.find((l) => l.code === code)!.font
@@ -21,8 +23,8 @@ interface Chapter {
   // A new key gives each loaded chapter a fresh editor.
   key: number
   id: number
-  title: string
-  meta: ChapterMeta
+  lang: string
+  dir: ChapterMeta['dir']
   content: JSONContent
   // Saving would drop part of the file; read-only until the user accepts that.
   lossy: boolean
@@ -30,88 +32,130 @@ interface Chapter {
 }
 
 function App(): React.JSX.Element {
+  const [library, setLibrary] = useState<OpenedBook | null>(null)
   const [chapter, setChapter] = useState<Chapter | null>(null)
-  const [font, setFont] = useState<string>(fontOf('en'))
   const [newLang, setNewLang] = useState('ur')
-  const [dirty, setDirty] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  // The latest edited document; null until the first edit.
-  const edited = useRef<Node | null>(null)
+  const [saver] = useState(() =>
+    createSaver((e) => setError(e === null ? '' : `Not saved: ${message(e)}`))
+  )
+  // Front matter of the open chapter. A rename changes it, and later saves must use that.
+  const meta = useRef<ChapterMeta | null>(null)
+  const keys = useRef(0)
+  const book = library?.book
 
-  const load = async (request: () => Promise<OpenedBook | null>): Promise<void> => {
-    if (dirty && !window.confirm('Discard the unsaved changes?')) return
-    setError('')
-    let opened: OpenedBook | null
+  const show = async (of: Book, id: number): Promise<void> => {
+    const text = await window.api.book.readChapter(id)
+    const { meta: front, doc } = fromMarkdown(text, of)
+    const lossy = !isLossless(text, of)
+    meta.current = front
+    const { lang, dir } = front
+    setChapter({ key: ++keys.current, id, lang, dir, content: doc, lossy, locked: lossy })
+  }
+
+  // Saves first. Nothing can be typed or clicked while a book or chapter is being swapped.
+  const swap = async (task: () => Promise<void>): Promise<void> => {
+    setBusy(true)
     try {
-      opened = await request()
+      if (await saver.flush()) await task()
     } catch (e) {
       setError(message(e))
-      return
+    } finally {
+      setBusy(false)
     }
-    if (!opened) return
-    const { book, text } = opened
-    edited.current = null
-    setDirty(false)
-    try {
-      const { meta, doc } = fromMarkdown(text, book)
-      const lossy = !isLossless(text, book)
-      setFont(book.font)
-      setChapter((old) => ({
-        key: (old?.key ?? 0) + 1,
-        id: book.chapters[0],
-        title: book.title,
-        meta,
-        content: doc,
-        lossy,
-        locked: lossy
-      }))
-    } catch (e) {
-      // The main process has already moved to this book, so the old text must not stay on screen.
+  }
+
+  const openWith = (request: () => Promise<OpenedBook | null>): Promise<void> =>
+    swap(async () => {
+      const opened = await request()
+      if (!opened) return
+      // The main process is on the new book now, so the old chapter must not stay editable.
       setChapter(null)
-      setError(message(e))
-    }
-  }
+      setLibrary(opened)
+      await show(opened.book, opened.book.chapters[0])
+    })
 
-  const save = async (): Promise<void> => {
-    if (!chapter || chapter.locked) return
-    const doc = edited.current
-    try {
-      const text = toMarkdown(doc?.toJSON() ?? chapter.content, chapter.meta)
-      await window.api.book.writeChapter(chapter.id, text, font, chapter.lossy)
-      setError('')
-      // Typing during the write leaves the chapter unsaved.
-      if (edited.current === doc) setDirty(false)
-    } catch (e) {
-      setError(`Not saved: ${message(e)}`)
-    }
-  }
+  useEffect(() => {
+    const request = window.api.book.startup()
+    request.then(
+      (opened) => opened && openWith(() => request),
+      (e) => setError(message(e))
+    )
+    // Only on start.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       // `code` is the physical key, so this also works with an Urdu keyboard layout.
-      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyS') {
-        event.preventDefault()
-        void save()
-      }
+      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyS') void saver.flush()
+    }
+    // Closing the window waits for the last save.
+    const onUnload = (event: BeforeUnloadEvent): void => {
+      // Commits a chapter title that is still being typed.
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      if (!saver.pending()) return
+      event.preventDefault()
+      void saver.flush().then((saved) => {
+        if (!saved) {
+          if (!window.confirm('Could not save. Close and lose the latest changes?')) return
+          saver.discard()
+        }
+        window.close()
+      })
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
+    window.addEventListener('beforeunload', onUnload)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('beforeunload', onUnload)
+    }
+  }, [saver])
 
-  useEffect(() => {
-    if (!dirty) return
-    const block = (event: BeforeUnloadEvent): void => event.preventDefault()
-    window.addEventListener('beforeunload', block)
-    return () => window.removeEventListener('beforeunload', block)
-  }, [dirty])
+  const addChapter = (of: Book): Promise<void> =>
+    swap(async () => {
+      const id = await window.api.book.addChapter()
+      const next = { ...of, chapters: [...of.chapters, id] }
+      setLibrary((old) => old && { book: next, titles: { ...old.titles, [id]: '' } })
+      await show(next, id)
+    })
+
+  const rename = (id: number, title: string): void => {
+    if (!meta.current || title === library?.titles[id]) return
+    meta.current.title = title
+    setLibrary((old) => old && { ...old, titles: { ...old.titles, [id]: title } })
+    void saver.run(() => window.api.book.renameChapter(id, title))
+  }
+
+  const move = (of: Book, id: number, offset: number): void => {
+    const chapters = [...of.chapters]
+    const from = chapters.indexOf(id)
+    chapters.splice(from, 1)
+    chapters.splice(from + offset, 0, id)
+    setLibrary((old) => old && { ...old, book: { ...old.book, chapters } })
+    void saver.run(() => window.api.book.setChapters(chapters))
+  }
+
+  const setFont = (font: string): void => {
+    setLibrary((old) => old && { ...old, book: { ...old.book, font } })
+    void saver.run(() => window.api.book.setFont(font))
+  }
+
+  const onChange = (doc: Node): void => {
+    const front = meta.current
+    if (!chapter || chapter.locked || !front) return
+    const { id, lossy } = chapter
+    saver.edit(() => window.api.book.writeChapter(id, toMarkdown(doc.toJSON(), front), lossy))
+  }
 
   const style = {
     '--font-ur': `'${fontOf('ur')}'`,
-    '--font-en': `'${font}'`
+    '--font-en': `'${book?.font ?? fontOf('en')}'`
   } as React.CSSProperties
 
   return (
-    <main className="mx-auto max-w-3xl p-6" style={style}>
+    <main className="mx-auto max-w-5xl p-6" style={style} inert={busy}>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         <select
           className={button}
@@ -128,27 +172,21 @@ function App(): React.JSX.Element {
         <button
           type="button"
           className={button}
-          onClick={() => load(() => window.api.book.create(newLang))}
+          onClick={() => openWith(() => window.api.book.create(newLang))}
         >
           New Book
         </button>
-        <button type="button" className={button} onClick={() => load(window.api.book.open)}>
+        <button type="button" className={button} onClick={() => openWith(window.api.book.open)}>
           Open Book
         </button>
-        <button type="button" className={button} disabled={!chapter} onClick={save}>
-          Save
-        </button>
-        {chapter && (
+        {book && (
           <>
             <label>
               English font{' '}
               <select
                 className="rounded border px-2 py-1"
-                value={font}
-                onChange={(e) => {
-                  setFont(e.target.value)
-                  setDirty(true)
-                }}
+                value={book.font}
+                onChange={(e) => setFont(e.target.value)}
               >
                 {englishFonts.map((name) => (
                   <option key={name} value={name}>
@@ -157,10 +195,7 @@ function App(): React.JSX.Element {
                 ))}
               </select>
             </label>
-            <span dir="auto">
-              {chapter.title}
-              {dirty && ' •'}
-            </span>
+            <span dir="auto">{book.title}</span>
           </>
         )}
       </div>
@@ -169,31 +204,43 @@ function App(): React.JSX.Element {
           {error}
         </p>
       )}
-      {chapter?.locked && (
-        <p role="status" className="mb-3 rounded border border-amber-500 p-2 text-sm">
-          This chapter has content RoseWarq cannot keep (such as tables, images, code or HTML).{' '}
-          <button
-            type="button"
-            className={button}
-            onClick={() => setChapter({ ...chapter, locked: false })}
-          >
-            Edit anyway
-          </button>
-        </p>
-      )}
-      {chapter && (
-        <Editor
-          key={chapter.key}
-          lang={chapter.meta.lang}
-          dir={chapter.meta.dir}
-          content={chapter.content}
-          readOnly={chapter.locked}
-          onChange={(doc) => {
-            if (chapter.locked) return
-            edited.current = doc
-            setDirty(true)
-          }}
-        />
+      {library && book && (
+        <div className="flex items-start gap-6">
+          <Sidebar
+            chapters={book.chapters}
+            titles={library.titles}
+            activeId={chapter?.id}
+            onSelect={(id) => swap(() => show(book, id))}
+            onRename={(title) => chapter && rename(chapter.id, title)}
+            onMove={(offset) => chapter && move(book, chapter.id, offset)}
+            onAdd={() => addChapter(book)}
+          />
+          <div className="min-w-0 flex-1">
+            {chapter?.locked && (
+              <p role="status" className="mb-3 rounded border border-amber-500 p-2 text-sm">
+                This chapter has content RoseWarq cannot keep (such as tables, images, code or
+                HTML).{' '}
+                <button
+                  type="button"
+                  className={button}
+                  onClick={() => setChapter({ ...chapter, locked: false })}
+                >
+                  Edit anyway
+                </button>
+              </p>
+            )}
+            {chapter && (
+              <Editor
+                key={chapter.key}
+                lang={chapter.lang}
+                dir={chapter.dir}
+                content={chapter.content}
+                readOnly={chapter.locked}
+                onChange={onChange}
+              />
+            )}
+          </div>
+        </div>
       )}
     </main>
   )

@@ -2,11 +2,22 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { Api } from '../shared/types'
 
 // The only bridge between the renderer and the system. Add one typed method per need.
+const call =
+  (channel: string) =>
+  <T>(...args: unknown[]): Promise<T> =>
+    ipcRenderer.invoke(`book:${channel}`, ...args)
+
 const api: Api = {
   book: {
-    create: (lang) => ipcRenderer.invoke('book:create', lang),
-    open: () => ipcRenderer.invoke('book:open'),
-    writeChapter: (...args) => ipcRenderer.invoke('book:writeChapter', ...args)
+    startup: call('startup'),
+    create: call('create'),
+    open: call('open'),
+    readChapter: call('readChapter'),
+    writeChapter: call('writeChapter'),
+    renameChapter: call('renameChapter'),
+    addChapter: call('addChapter'),
+    setChapters: call('setChapters'),
+    setFont: call('setFont')
   }
 }
 

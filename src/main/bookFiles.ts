@@ -2,6 +2,7 @@
 import { randomUUID } from 'crypto'
 import { mkdir, open, readFile, realpath, rename, rm, stat } from 'fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path'
+import { frontMatter, readTitle, withTitle } from '../shared/frontMatter'
 import languages from '../shared/languages.json'
 import type { Book, Dir, OpenedBook } from '../shared/types'
 
@@ -72,23 +73,45 @@ async function readBook(root: string): Promise<Book> {
   return book as Book
 }
 
+async function writeBook(root: string, book: Book): Promise<void> {
+  await writeAtomic(root, 'book.json', JSON.stringify(book, null, 2) + '\n')
+}
+
+const readFileOf = async (root: string, id: number): Promise<string> =>
+  readFile(await inside(root, chapterPath(id)), 'utf8')
+
+// The ids from the renderer are only used if book.json lists them.
+async function bookWith(root: string, id: number): Promise<Book> {
+  const book = await readBook(root)
+  if (!book.chapters.includes(id)) throw new Error('Unknown chapter')
+  return book
+}
+
 export async function readChapter(root: string, id: number): Promise<string> {
-  if (!isId(id)) throw new Error('Unknown chapter')
-  return readFile(await inside(root, chapterPath(id)), 'utf8')
+  await bookWith(root, id)
+  return readFileOf(root, id)
 }
 
 // Never writes anything, so a broken book stays as the user left it.
 export async function openBook(root: string): Promise<OpenedBook> {
   const book = await readBook(root)
-  return { book, text: await readChapter(root, book.chapters[0]) }
+  // shortcut: reads every chapter for its title, read only the first lines if opening gets slow.
+  const titles = await Promise.all(
+    book.chapters.map(async (id) => [id, readTitle(await readFileOf(root, id))] as const)
+  )
+  return { book, titles: Object.fromEntries(titles) }
 }
+
+const exists = async (root: string, path: string): Promise<boolean> =>
+  (await stat(await inside(root, path)).catch(() => null)) !== null
 
 export async function createBook(root: string, lang: string): Promise<OpenedBook> {
   const language = languages.find((l) => l.code === lang)
   if (!language) throw new Error('Unknown language')
   for (const path of ['book.json', chapterPath(1)]) {
-    const found = await stat(await inside(root, path)).catch(() => null)
-    if (found) throw new Error(`This folder already has ${path}. Choose an empty folder.`)
+    if (await exists(root, path)) {
+      throw new Error(`This folder already has ${path}. Choose an empty folder.`)
+    }
   }
   for (const folder of ['chapters', 'notes', 'assets']) {
     await mkdir(await inside(root, folder), { recursive: true })
@@ -101,10 +124,9 @@ export async function createBook(root: string, lang: string): Promise<OpenedBook
     font: languages.find((l) => l.code === 'en')!.font,
     chapters: [1]
   }
-  const front = `---\ntitle: ""\nlang: ${lang}\ndir: ${language.dir}\n---\n\n`
-  await writeAtomic(root, chapterPath(1), front)
+  await writeAtomic(root, chapterPath(1), frontMatter('', book.lang, book.dir))
   // Last, so a half-created folder is not a book.
-  await writeAtomic(root, 'book.json', JSON.stringify(book, null, 2) + '\n')
+  await writeBook(root, book)
   return openBook(root)
 }
 
@@ -112,22 +134,44 @@ export async function writeChapter(
   root: string,
   id: number,
   text: string,
-  font: string,
   keepOriginal = false
 ): Promise<void> {
-  if (typeof text !== 'string' || typeof font !== 'string') throw new Error('Nothing to save')
-  // Throws on a broken book.json, before anything is overwritten.
-  const book = await readBook(root)
-  if (!book.chapters.includes(id)) throw new Error('Unknown chapter')
+  if (typeof text !== 'string') throw new Error('Nothing to save')
+  await bookWith(root, id)
   // Chapters the editor cannot fully show are copied once, before their first change.
-  if (keepOriginal) {
-    const copy = `${chapterPath(id)}.orig`
-    if (!(await stat(await inside(root, copy)).catch(() => null))) {
-      await writeAtomic(root, copy, await readFile(await inside(root, chapterPath(id))))
-    }
+  if (keepOriginal && !(await exists(root, `${chapterPath(id)}.orig`))) {
+    const original = await readFile(await inside(root, chapterPath(id)))
+    await writeAtomic(root, `${chapterPath(id)}.orig`, original)
   }
   await writeAtomic(root, chapterPath(id), text)
-  if (font !== book.font) {
-    await writeAtomic(root, 'book.json', JSON.stringify({ ...book, font }, null, 2) + '\n')
+}
+
+export async function renameChapter(root: string, id: number, title: string): Promise<void> {
+  if (typeof title !== 'string') throw new Error('Not a title')
+  await writeAtomic(root, chapterPath(id), withTitle(await readChapter(root, id), title))
+}
+
+// Takes the lowest id with no file, so a file that book.json does not list is never overwritten.
+export async function addChapter(root: string): Promise<number> {
+  const book = await readBook(root)
+  let id = 1
+  while (book.chapters.includes(id) || (await exists(root, chapterPath(id)))) id++
+  await writeAtomic(root, chapterPath(id), frontMatter('', book.lang, book.dir))
+  await writeBook(root, { ...book, chapters: [...book.chapters, id] })
+  return id
+}
+
+// Reordering only: the same chapters, in a new order.
+export async function setChapters(root: string, chapters: number[]): Promise<void> {
+  const book = await readBook(root)
+  const sorted = (ids: number[]): string => String([...ids].sort((a, b) => a - b))
+  if (!Array.isArray(chapters) || sorted(chapters) !== sorted(book.chapters)) {
+    throw new Error('Not the same chapters')
   }
+  await writeBook(root, { ...book, chapters })
+}
+
+export async function setFont(root: string, font: string): Promise<void> {
+  if (typeof font !== 'string') throw new Error('Not a font')
+  await writeBook(root, { ...(await readBook(root)), font })
 }

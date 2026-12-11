@@ -13,15 +13,24 @@ export interface Book {
 
 export interface OpenedBook {
   book: Book
-  // Raw Markdown of the first chapter.
-  text: string
+  // Chapter titles by id; '' when a chapter has none.
+  titles: Record<number, string>
 }
 
 export interface Api {
   book: {
+    // The book named on the command line, if any.
+    startup: () => Promise<OpenedBook | null>
     // null = the user cancelled the dialog.
     create: (lang: string) => Promise<OpenedBook | null>
     open: () => Promise<OpenedBook | null>
-    writeChapter: (id: number, text: string, font: string, keepOriginal: boolean) => Promise<void>
+    readChapter: (id: number) => Promise<string>
+    // `keepOriginal` first copies the file to `<name>.orig`, once.
+    writeChapter: (id: number, text: string, keepOriginal: boolean) => Promise<void>
+    renameChapter: (id: number, title: string) => Promise<void>
+    // Returns the new chapter's id.
+    addChapter: () => Promise<number>
+    setChapters: (ids: number[]) => Promise<void>
+    setFont: (font: string) => Promise<void>
   }
 }
