@@ -12,6 +12,10 @@
   background: var(--bg);
   color: var(--fg);
 }
+/* Until the theme is known, the window's own background (set from the theme) shows through. */
+:root:not([data-theme]) {
+  background: none;
+}
 :root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #1c1c1e;

@@ -4,13 +4,20 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { registerBookHandlers } from './book'
 import { registerPdfHandlers } from './pdf'
-import { registerSettingsHandlers } from './settings'
+import { getSettings, registerSettingsHandlers } from './settings'
+import type { Theme } from '../shared/settings'
 
-function createWindow(): void {
+// The page background of each theme (--bg in main.css), painted before the page loads.
+// The page also gets the theme in its URL, so its first frame already has the right colors.
+const backgrounds: Record<Theme, string> = { light: '#ffffff', dark: '#1c1c1e', sepia: '#f4ecd8' }
+
+async function createWindow(): Promise<void> {
+  const { theme } = await getSettings()
   const mainWindow = new BrowserWindow({
     width: 900,
     height: 670,
     show: false,
+    backgroundColor: backgrounds[theme],
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
@@ -33,9 +40,9 @@ function createWindow(): void {
   })
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    mainWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}?theme=${theme}`)
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    mainWindow.loadFile(join(__dirname, '../renderer/index.html'), { query: { theme } })
   }
 }
 
@@ -53,10 +60,10 @@ app.whenReady().then(() => {
   registerBookHandlers()
   registerPdfHandlers()
   registerSettingsHandlers()
-  createWindow()
+  void createWindow()
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) void createWindow()
   })
 })
 

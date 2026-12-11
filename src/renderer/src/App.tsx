@@ -3,7 +3,7 @@ import type { Node } from '@tiptap/pm/model'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
-import { defaults, type Settings as Values } from '../../shared/settings'
+import { defaults, type Settings as Values, validSettings } from '../../shared/settings'
 import type { Book, OpenedBook } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
 import { createSaver } from './book/saver'
@@ -41,7 +41,10 @@ function App(): React.JSX.Element {
   const [newLang, setNewLang] = useState('ur')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [settings, setSettings] = useState<Values>(defaults)
+  // The theme main.tsx set from the URL, until the saved settings arrive.
+  const [settings, setSettings] = useState<Values>(() =>
+    validSettings({ ...defaults, theme: document.documentElement.dataset.theme })
+  )
   // Another program changed the open chapter; editing waits for the user's choice.
   const [conflict, setConflict] = useState(false)
   // HTML of every chapter, only while a PDF is being made.
