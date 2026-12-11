@@ -115,6 +115,9 @@ function App(): React.JSX.Element {
       // The main process is on the new book now, so the old chapter must not stay editable.
       setChapter(null)
       setLibrary(opened)
+      // Main has just put this book first in the recent list.
+      const { recent } = await window.api.settings.get()
+      setSettings((old) => ({ ...old, recent }))
       await show(opened.book, opened.book.chapters[0])
     })
 
@@ -266,6 +269,23 @@ function App(): React.JSX.Element {
         <button type="button" className={button} onClick={() => openWith(window.api.book.open)}>
           Open Book
         </button>
+        {settings.recent.length > 0 && (
+          <select
+            className={button}
+            aria-label="Open a recent book"
+            value=""
+            onChange={(e) => openWith(() => window.api.book.openRecent(e.target.value))}
+          >
+            <option value="" disabled>
+              Recent books
+            </option>
+            {settings.recent.map((folder) => (
+              <option key={folder} value={folder}>
+                {folder}
+              </option>
+            ))}
+          </select>
+        )}
         {book && (
           <>
             <button type="button" className={button} onClick={() => exportPdf(book)}>
