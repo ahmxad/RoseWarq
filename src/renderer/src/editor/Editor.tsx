@@ -1,17 +1,27 @@
+import type { JSONContent } from '@tiptap/core'
+import type { Node } from '@tiptap/pm/model'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import languages from '../../../shared/languages.json'
-import { type Dir, ParagraphDirection, toggleDirection } from './direction'
+import type { Dir } from '../../../shared/types'
+import { ParagraphDirection, toggleDirection } from './direction'
 
-function Editor({ bookLang }: { bookLang: string }): React.JSX.Element {
-  const dir = languages.find((l) => l.code === bookLang)?.dir as Dir
+interface Props {
+  lang: string
+  dir: Dir
+  content: JSONContent
+  onChange: (doc: Node) => void
+}
+
+function Editor({ lang, dir, content, onChange }: Props): React.JSX.Element {
   const editor = useEditor({
     extensions: [
       // Not needed for books.
       StarterKit.configure({ code: false, codeBlock: false, link: false }),
-      ParagraphDirection.configure({ bookLang })
+      ParagraphDirection.configure({ bookLang: lang })
     ],
+    content,
     textDirection: dir,
+    onUpdate: ({ editor }) => onChange(editor.state.doc),
     autofocus: true,
     editorProps: { attributes: { class: 'editor', 'aria-label': 'Chapter text' } }
   })
@@ -21,7 +31,7 @@ function Editor({ bookLang }: { bookLang: string }): React.JSX.Element {
       <button
         type="button"
         className="rounded border px-3 py-1 text-sm"
-        onClick={() => toggleDirection(editor, bookLang)}
+        onClick={() => toggleDirection(editor, lang)}
       >
         Switch paragraph direction (LTR/RTL)
       </button>

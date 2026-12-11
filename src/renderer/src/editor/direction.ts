@@ -1,8 +1,7 @@
 import { Extension, type Editor } from '@tiptap/core'
 import { Plugin } from '@tiptap/pm/state'
 import languages from '../../../shared/languages.json'
-
-export type Dir = 'ltr' | 'rtl'
+import type { Dir } from '../../../shared/types'
 
 // Digits, punctuation and tatweel are not strong, so they never decide a direction.
 export function firstStrongDir(text: string): Dir | null {
