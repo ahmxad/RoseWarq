@@ -20,9 +20,9 @@ const api: Api = {
     setChapters: call('setChapters'),
     setFont: call('setFont')
   },
-  pdf: {
-    choose: call('pdf:choose'),
-    print: call('pdf:print')
+  export: {
+    choose: call('export:choose'),
+    pdf: call('export:pdf')
   },
   search: {
     query: call('search:query')

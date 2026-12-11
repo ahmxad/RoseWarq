@@ -3,7 +3,7 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { registerBookHandlers } from './book'
-import { registerPdfHandlers } from './pdf'
+import { registerExportHandlers } from './export'
 import { registerSearchHandlers } from './search'
 import { getSettings, registerSettingsHandlers } from './settings'
 import type { Theme } from '../shared/settings'
@@ -59,7 +59,7 @@ app.whenReady().then(() => {
   session.defaultSession.setSpellCheckerLanguages([])
 
   registerBookHandlers()
-  registerPdfHandlers()
+  registerExportHandlers()
   registerSettingsHandlers()
   registerSearchHandlers()
   void createWindow()
