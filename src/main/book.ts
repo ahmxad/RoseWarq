@@ -2,8 +2,10 @@ import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'el
 import { resolve } from 'path'
 import type { OpenedBook } from '../shared/types'
 import * as files from './bookFiles'
+import { getSettings, updateSettings } from './settings'
 
-// The renderer never sends a path: the folder comes from the dialog or the command line.
+// The renderer never sends a path of its own: the folder comes from the dialog, the command line
+// or the recent books list.
 let root: string | null = null
 
 async function load(
@@ -13,6 +15,8 @@ async function load(
   const opened = await read(folder)
   // Only after a successful load, so a failure keeps the current book.
   root = folder
+  // A failed write only loses the recent list entry, so opening goes on.
+  updateSettings((old) => ({ ...old, recent: [folder, ...old.recent] })).catch(() => {})
   return opened
 }
 
@@ -50,6 +54,10 @@ export function registerBookHandlers(): void {
     choose(event, 'New book: choose an empty folder', (folder) => files.createBook(folder, lang))
   )
   ipcMain.handle('book:open', (event) => choose(event, 'Open book folder', files.openBook))
+  ipcMain.handle('book:openRecent', async (_, folder: string) => {
+    if (!(await getSettings()).recent.includes(folder)) throw new Error('Not a recent book')
+    return load(folder, files.openBook)
+  })
   handle('book:readChapter', files.readChapter)
   handle('book:writeChapter', files.writeChapter)
   handle('book:renameChapter', files.renameChapter)

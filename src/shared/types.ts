@@ -32,6 +32,8 @@ export interface Api {
     // null = the user cancelled the dialog.
     create: (lang: string) => Promise<OpenedBook | null>
     open: () => Promise<OpenedBook | null>
+    // Only a folder from the recent books list.
+    openRecent: (folder: string) => Promise<OpenedBook>
     readChapter: (id: number) => Promise<ChapterFile>
     // `keepOriginal` first copies the file to `<name>.orig`, once. `mtime` (from the last read or
     // write) makes them fail if another program changed the file; they return the new mtime.
