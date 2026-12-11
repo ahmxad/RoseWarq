@@ -114,7 +114,10 @@ function applyDirection(node: JSONContent, chapter: ChapterMeta): JSONContent {
 
 export function toMarkdown(doc: JSONContent, chapter: ChapterMeta): string {
   const { title, lang, dir } = chapter
-  const body = indentAfterMarker(manager(chapter).serialize(doc))
+  // The editor adds an empty paragraph after a closing list or heading; it is not part of the book.
+  const content = [...(doc.content ?? [])]
+  while (content.at(-1)?.type === 'paragraph' && !content.at(-1)?.content?.length) content.pop()
+  const body = indentAfterMarker(manager(chapter).serialize({ ...doc, content }))
   return `${frontMatter(title, lang, dir)}${body}\n`
 }
 

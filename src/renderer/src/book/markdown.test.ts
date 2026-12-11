@@ -84,6 +84,13 @@ describe('chapter Markdown', () => {
     )
   })
 
+  it('writes the same file with or without a closing empty paragraph', () => {
+    const list = wrap('bulletList', li(p(ur, text('ایک'))))
+    expect(toMarkdown({ type: 'doc', content: [list, p(ur)] }, chapter)).toBe(
+      toMarkdown({ type: 'doc', content: [list] }, chapter)
+    )
+  })
+
   it('opens an empty chapter and a file without front matter', () => {
     expect(fromMarkdown('', { lang: 'ur', dir: 'rtl' }).doc.content).toEqual([p(ur)])
     expect(fromMarkdown('Hi\r\n', { lang: 'en', dir: 'ltr' }).doc.content).toEqual([

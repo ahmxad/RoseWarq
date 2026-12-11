@@ -40,8 +40,9 @@ function App(): React.JSX.Element {
   const [saver] = useState(() =>
     createSaver((e) => setError(e === null ? '' : `Not saved: ${message(e)}`))
   )
-  // Front matter of the open chapter. A rename changes it, and later saves must use that.
-  const meta = useRef<ChapterMeta | null>(null)
+  // The open chapter's front matter and last saved Markdown. A rename changes the title, and later
+  // saves must use that.
+  const meta = useRef<(ChapterMeta & { saved: string }) | null>(null)
   const keys = useRef(0)
   const book = library?.book
 
@@ -49,7 +50,7 @@ function App(): React.JSX.Element {
     const text = await window.api.book.readChapter(id)
     const { meta: front, doc } = fromMarkdown(text, of)
     const lossy = !isLossless(text, of)
-    meta.current = front
+    meta.current = { ...front, saved: toMarkdown(doc, front) }
     const { lang, dir } = front
     setChapter({ key: ++keys.current, id, lang, dir, content: doc, lossy, locked: lossy })
   }
@@ -146,7 +147,13 @@ function App(): React.JSX.Element {
     const front = meta.current
     if (!chapter || chapter.locked || !front) return
     const { id, lossy } = chapter
-    saver.edit(() => window.api.book.writeChapter(id, toMarkdown(doc.toJSON(), front), lossy))
+    saver.edit(async () => {
+      const text = toMarkdown(doc.toJSON(), front)
+      // The editor also changes the document by itself; that must not rewrite the file.
+      if (text === front.saved) return
+      await window.api.book.writeChapter(id, text, lossy)
+      front.saved = text
+    })
   }
 
   const style = {
