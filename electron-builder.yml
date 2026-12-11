@@ -11,10 +11,12 @@ asarUnpack:
   - resources/**
 electronLanguages:
   - en-US
-# The OFL requires the license to travel with the font.
+# The OFL requires the license to travel with each font.
 extraResources:
   - from: src/renderer/src/assets/fonts/OFL.txt
     to: licenses/NotoNastaliqUrdu-OFL.txt
+  - from: node_modules/@fontsource-variable/lora/LICENSE
+    to: licenses/Lora-OFL.txt
   - from: LICENSE
     to: licenses/RoseWarq-Apache-2.0.txt
 win:
