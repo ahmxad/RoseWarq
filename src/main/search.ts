@@ -5,7 +5,7 @@ import { mkdir, rm } from 'fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'path'
 import { readTitle } from '../shared/frontMatter'
-import type { SearchResult } from '../shared/types'
+import type { SearchResults } from '../shared/types'
 import * as files from './bookFiles'
 import { ftsQuery, normalize, plainText, snippet } from './searchText'
 
@@ -17,6 +17,8 @@ const SCHEMA = `create virtual table if not exists chapters using fts5(
 let db: DatabaseSync | null = null
 let file = ''
 let root = ''
+// Chapters the last update could not read; they are left out of the results.
+let skipped = 0
 // Index work runs one task at a time; the database is only used inside a task.
 let queue: Promise<unknown> = Promise.resolve()
 
@@ -41,13 +43,23 @@ async function update(index: DatabaseSync): Promise<void> {
       .map((row) => [Number(row.id), Number(row.mtime)])
   )
   const { chapters } = await files.readBook(root)
+  skipped = 0
   index.exec('begin')
   try {
     for (const id of chapters) {
       const known = indexed.get(id)
       indexed.delete(id)
-      if (known === (await files.mtimeOf(root, id))) continue
-      const { text, mtime } = await files.readChapter(root, id)
+      let chapter: { text: string; mtime: number }
+      try {
+        if (known === (await files.mtimeOf(root, id))) continue
+        chapter = await files.readChapter(root, id)
+      } catch {
+        // An unreadable chapter must not stop the search, nor show its old text.
+        skipped++
+        index.prepare('delete from chapters where rowid = ?').run(id)
+        continue
+      }
+      const { text, mtime } = chapter
       const words = plainText(text)
       index.prepare('delete from chapters where rowid = ?').run(id)
       index
@@ -98,10 +110,10 @@ export const updateIndex = (): Promise<void> => queued(() => withIndex(() => {})
 
 export function registerSearchHandlers(): void {
   ipcMain.handle('search:query', (_, query: string) =>
-    queued(async (): Promise<SearchResult[]> => {
+    queued(async (): Promise<SearchResults> => {
       const match = ftsQuery(String(query))
-      if (!root || !match) return []
-      return withIndex((index) =>
+      if (!root || !match) return { results: [], skipped: 0 }
+      const results = await withIndex((index) =>
         index
           .prepare(
             'select rowid as id, text from chapters where chapters match ? order by rank limit 50'
@@ -109,6 +121,7 @@ export function registerSearchHandlers(): void {
           .all(match)
           .map((row) => ({ id: Number(row.id), snippet: snippet(String(row.text), String(query)) }))
       )
+      return { results, skipped }
     })
   )
 }

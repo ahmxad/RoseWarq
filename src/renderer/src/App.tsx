@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
 import { defaults, type Settings as Values, validSettings } from '../../shared/settings'
-import type { Book, OpenedBook, SearchResult } from '../../shared/types'
+import type { Book, OpenedBook, SearchResults } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
 import { createSaver } from './book/saver'
 import Sidebar from './book/Sidebar'
@@ -172,13 +172,13 @@ function App(): React.JSX.Element {
   }, [settings.theme])
 
   // Saves first, so the open chapter is searched as it is on screen.
-  const search = async (query: string): Promise<SearchResult[]> => {
+  const search = async (query: string): Promise<SearchResults> => {
     try {
       await saver.flush()
       return await window.api.search.query(query)
     } catch (e) {
       setError(message(e))
-      return []
+      return { results: [], skipped: 0 }
     }
   }
 
