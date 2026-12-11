@@ -4,7 +4,7 @@ import { mkdir, open, readFile, realpath, rename, rm, stat } from 'fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path'
 import { frontMatter, readTitle, withTitle } from '../shared/frontMatter'
 import languages from '../shared/languages.json'
-import type { Book, Dir, OpenedBook } from '../shared/types'
+import type { Book, ChapterFile, Dir, OpenedBook } from '../shared/types'
 
 // Returns the real path of `path` inside `root`, following symlinks; throws if it leaves the folder.
 export async function inside(root: string, path: string): Promise<string> {
@@ -87,9 +87,21 @@ async function bookWith(root: string, id: number): Promise<Book> {
   return book
 }
 
-export async function readChapter(root: string, id: number): Promise<string> {
+const mtimeOf = async (root: string, id: number): Promise<number> =>
+  (await stat(await inside(root, chapterPath(id)))).mtimeMs
+
+// `mtime` is the file's time when the editor last read or wrote it; undefined skips the check.
+async function unchanged(root: string, id: number, mtime: number | undefined): Promise<void> {
+  if (mtime !== undefined && (await mtimeOf(root, id)) !== mtime) {
+    throw new Error('This chapter was changed on disk by another program')
+  }
+}
+
+export async function readChapter(root: string, id: number): Promise<ChapterFile> {
   await bookWith(root, id)
-  return readFileOf(root, id)
+  // Before reading, so a change during the read is reported later rather than missed.
+  const mtime = await mtimeOf(root, id)
+  return { text: await readFileOf(root, id), mtime }
 }
 
 // Never writes anything, so a broken book stays as the user left it.
@@ -134,21 +146,32 @@ export async function writeChapter(
   root: string,
   id: number,
   text: string,
-  keepOriginal = false
-): Promise<void> {
+  keepOriginal = false,
+  mtime?: number
+): Promise<number> {
   if (typeof text !== 'string') throw new Error('Nothing to save')
   await bookWith(root, id)
+  await unchanged(root, id, mtime)
   // Chapters the editor cannot fully show are copied once, before their first change.
   if (keepOriginal && !(await exists(root, `${chapterPath(id)}.orig`))) {
     const original = await readFile(await inside(root, chapterPath(id)))
     await writeAtomic(root, `${chapterPath(id)}.orig`, original)
   }
   await writeAtomic(root, chapterPath(id), text)
+  return mtimeOf(root, id)
 }
 
-export async function renameChapter(root: string, id: number, title: string): Promise<void> {
+export async function renameChapter(
+  root: string,
+  id: number,
+  title: string,
+  mtime?: number
+): Promise<number> {
   if (typeof title !== 'string') throw new Error('Not a title')
-  await writeAtomic(root, chapterPath(id), withTitle(await readChapter(root, id), title))
+  const { text } = await readChapter(root, id)
+  await unchanged(root, id, mtime)
+  await writeAtomic(root, chapterPath(id), withTitle(text, title))
+  return mtimeOf(root, id)
 }
 
 // Takes the lowest id with no file, so a file that book.json does not list is never overwritten.

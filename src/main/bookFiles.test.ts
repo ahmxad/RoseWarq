@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'fs/promises'
+import { mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -45,7 +45,7 @@ describe('book folder', () => {
   it('creates, saves and reopens, leaving no temporary files', async () => {
     await createBook(root, 'ur')
     await writeChapter(root, 1, 'متن')
-    expect(await readChapter(root, 1)).toBe('متن')
+    expect((await readChapter(root, 1)).text).toBe('متن')
     expect(await readdir(join(root, 'chapters'))).toEqual(['0001.md'])
     await expect(writeChapter(root, 2, 'x')).rejects.toThrow('Unknown chapter')
     await expect(readChapter(root, '../book.json' as never)).rejects.toThrow('Unknown chapter')
@@ -59,22 +59,39 @@ describe('book folder', () => {
     expect(await addChapter(root)).toBe(3)
     await writeChapter(root, 3, '---\nauthor: me\n---\nbody')
     await renameChapter(root, 3, 'دوم: "x"')
-    expect(await readChapter(root, 3)).toBe('---\ntitle: "دوم: \\"x\\""\nauthor: me\n---\nbody')
+    expect((await readChapter(root, 3)).text).toBe(
+      '---\ntitle: "دوم: \\"x\\""\nauthor: me\n---\nbody'
+    )
 
-    const before = await readChapter(root, 1)
+    const before = (await readChapter(root, 1)).text
     await setChapters(root, [3, 1])
     const { book, titles } = await openBook(root)
     expect(book.chapters).toEqual([3, 1])
     expect(titles).toEqual({ 1: '', 3: 'دوم: "x"' })
-    expect(await readChapter(root, 1)).toBe(before)
+    expect((await readChapter(root, 1)).text).toBe(before)
     await expect(setChapters(root, [1])).rejects.toThrow('same chapters')
     await setFont(root, 'Noto')
     expect((await openBook(root)).book).toEqual({ ...book, font: 'Noto' })
   })
 
+  it('refuses to overwrite a chapter another program changed', async () => {
+    await createBook(root, 'ur')
+    const { mtime } = await readChapter(root, 1)
+    const next = await writeChapter(root, 1, 'mine', false, mtime)
+    // Some file systems keep whole seconds, so make the outside change visibly later.
+    await writeFile(join(root, 'chapters', '0001.md'), 'theirs')
+    await utimes(join(root, 'chapters', '0001.md'), new Date(), new Date(next + 5000))
+    await expect(writeChapter(root, 1, 'again', false, next)).rejects.toThrow('changed on disk')
+    await expect(renameChapter(root, 1, 't', next)).rejects.toThrow('changed on disk')
+    expect((await readChapter(root, 1)).text).toBe('theirs')
+    // "Keep mine" skips the check.
+    await writeChapter(root, 1, 'mine anyway')
+    expect((await readChapter(root, 1)).text).toBe('mine anyway')
+  })
+
   it('keeps one copy of the original when asked', async () => {
     await createBook(root, 'ur')
-    const original = await readChapter(root, 1)
+    const original = (await readChapter(root, 1)).text
     await writeChapter(root, 1, 'second', true)
     await writeChapter(root, 1, 'third', true)
     expect(await readFile(join(root, 'chapters', '0001.md.orig'), 'utf8')).toBe(original)

@@ -17,6 +17,12 @@ export interface OpenedBook {
   titles: Record<number, string>
 }
 
+export interface ChapterFile {
+  text: string
+  // The file's modification time, to notice changes made by other programs.
+  mtime: number
+}
+
 export interface Api {
   book: {
     // The book named on the command line, if any.
@@ -24,10 +30,16 @@ export interface Api {
     // null = the user cancelled the dialog.
     create: (lang: string) => Promise<OpenedBook | null>
     open: () => Promise<OpenedBook | null>
-    readChapter: (id: number) => Promise<string>
-    // `keepOriginal` first copies the file to `<name>.orig`, once.
-    writeChapter: (id: number, text: string, keepOriginal: boolean) => Promise<void>
-    renameChapter: (id: number, title: string) => Promise<void>
+    readChapter: (id: number) => Promise<ChapterFile>
+    // `keepOriginal` first copies the file to `<name>.orig`, once. `mtime` (from the last read or
+    // write) makes them fail if another program changed the file; they return the new mtime.
+    writeChapter: (
+      id: number,
+      text: string,
+      keepOriginal: boolean,
+      mtime?: number
+    ) => Promise<number>
+    renameChapter: (id: number, title: string, mtime?: number) => Promise<number>
     // Returns the new chapter's id.
     addChapter: () => Promise<number>
     setChapters: (ids: number[]) => Promise<void>
