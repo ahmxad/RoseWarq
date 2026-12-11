@@ -86,12 +86,12 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Risk: theme colors with low contrast for Nastaliq's thin strokes.
 
 ## M7 — Search index
-- [ ] Goal: full-text search across the book, rebuildable any time.
-- [ ] Files: `src/main/search.ts` (FTS5 table, rebuild on open, update on chapter save); `src/shared/normalize.ts`
+- [x] Goal: full-text search across the book, rebuildable any time.
+- [x] Files: `src/main/search.ts` (FTS5 table, rebuild on open, update on chapter save); `src/shared/normalize.ts`
   (Arabic-script folding: ي→ی, ك→ک, ه/ہ, strip harakat, ZWNJ/tatweel) + test; `src/renderer/src/Search.tsx`.
-- [ ] Deps: `better-sqlite3@13.2.0` — ask first: Electron's built-in `node:sqlite` may do FTS5 with zero install size and no native rebuild.
-- [ ] Accept: Urdu query finds words regardless of ی/ي variant; deleting the index file → rebuilt silently; click result opens chapter.
-- [ ] Risk: native module rebuild per OS/arch; FTS5 tokenizer splitting Urdu words wrongly.
+- [x] Deps: `better-sqlite3@13.2.0` — ask first: Electron's built-in `node:sqlite` may do FTS5 with zero install size and no native rebuild.
+- [x] Accept: Urdu query finds words regardless of ی/ي variant; deleting the index file → rebuilt silently; click result opens chapter.
+- [x] Risk: native module rebuild per OS/arch; FTS5 tokenizer splitting Urdu words wrongly.
 
 ## M8 — DOCX/EPUB export and packaging
 - [ ] Goal: DOCX and EPUB that keep RTL and fonts; installers for all three OSes.
