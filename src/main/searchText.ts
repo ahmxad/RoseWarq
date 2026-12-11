@@ -7,31 +7,20 @@ const LETTERS: Record<string, string> = {
   '\u0643': '\u06A9',
   '\u0647': '\u06C1'
 }
+const ARABIC = /[\u064A\u0643\u0647]/g
 // Harakat, superscript alef, tatweel, ZWNJ and ZWJ.
-const REMOVED = /[\u064B-\u065F\u0670\u0640\u200C\u200D]/
+const REMOVED = /[\u064B-\u065F\u0670\u0640\u200C\u200D]/g
+const isRemoved = new RegExp(REMOVED.source)
 // Arabic-Indic and Extended Arabic-Indic (Persian/Urdu) digits.
-const DIGIT = /[\u0660-\u0669\u06F0-\u06F9]/
+const DIGITS = /[\u0660-\u0669\u06F0-\u06F9]/g
 
-function fold(char: string): string {
-  if (REMOVED.test(char)) return ''
-  if (DIGIT.test(char)) return String(char.charCodeAt(0) & 0xf)
-  return (LETTERS[char] ?? char).toLowerCase()
-}
-
-// The folded text, and for each of its characters the index of the one it came from, so a match
-// can be shown in the original text. Matching only: the book text is never changed.
-export function normalizeMapped(text: string): { folded: string; from: number[] } {
-  let folded = ''
-  const from: number[] = []
-  for (let i = 0; i < text.length; i++) {
-    const out = fold(text[i])
-    folded += out
-    for (let n = 0; n < out.length; n++) from.push(i)
-  }
-  return { folded, from }
-}
-
-export const normalize = (text: string): string => normalizeMapped(text).folded
+// Matching only: the book text is never changed.
+export const normalize = (text: string): string =>
+  text
+    .replace(REMOVED, '')
+    .replace(DIGITS, (digit) => String(digit.charCodeAt(0) & 0xf))
+    .replace(ARABIC, (letter) => LETTERS[letter])
+    .toLowerCase()
 
 // The words of a chapter file, without front matter, markers or Markdown syntax.
 export const plainText = (markdown: string): string =>
@@ -56,11 +45,14 @@ export const ftsQuery = (query: string): string =>
 
 // About `size` characters of `text` around the first place one of the query's words appears.
 export function snippet(text: string, query: string, size = 90): string {
-  const { folded, from } = normalizeMapped(text)
+  const folded = normalize(text)
   const starts = words(query)
     .map((word) => folded.indexOf(word.match(/[\p{L}\p{N}\p{M}]+/u)![0]))
-    .filter((at) => at >= 0)
-  const at = starts.length ? from[Math.min(...starts)] : 0
+    .filter((found) => found >= 0)
+  const match = starts.length ? Math.min(...starts) : 0
+  // Only removed characters change the length, so the match is that many kept characters in.
+  let at = 0
+  for (let kept = 0; kept < match; at++) if (!isRemoved.test(text[at])) kept++
   const start = Math.max(0, at - size / 3)
   const end = Math.min(text.length, start + size)
   return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`
