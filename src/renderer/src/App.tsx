@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
 import { defaults, type Settings as Values, validSettings } from '../../shared/settings'
-import type { Book, OpenedBook } from '../../shared/types'
+import type { Book, OpenedBook, SearchResult } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
 import { createSaver } from './book/saver'
 import Sidebar from './book/Sidebar'
 import Editor from './editor/Editor'
 import { chapterHtml } from './export/print'
+import Search from './Search'
 import Settings from './Settings'
 
 const fontOf = (code: string): string => languages.find((l) => l.code === code)!.font
@@ -40,6 +41,8 @@ function App(): React.JSX.Element {
   const [chapter, setChapter] = useState<Chapter | null>(null)
   const [newLang, setNewLang] = useState('ur')
   const [busy, setBusy] = useState(false)
+  // Counts opened books, so the search starts empty for each.
+  const [openCount, setOpenCount] = useState(0)
   const [error, setError] = useState('')
   // The theme main.tsx set from the URL, until the saved settings arrive.
   const [settings, setSettings] = useState<Values>(() =>
@@ -118,6 +121,7 @@ function App(): React.JSX.Element {
       // The main process is on the new book now, so the old chapter must not stay editable.
       setChapter(null)
       setLibrary(opened)
+      setOpenCount((count) => count + 1)
       await show(opened.book, opened.book.chapters[0])
     })
     // Main puts an opened book first and drops a recent book that failed to open.
@@ -166,6 +170,17 @@ function App(): React.JSX.Element {
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme
   }, [settings.theme])
+
+  // Saves first, so the open chapter is searched as it is on screen.
+  const search = async (query: string): Promise<SearchResult[]> => {
+    try {
+      await saver.flush()
+      return await window.api.search.query(query)
+    } catch (e) {
+      setError(message(e))
+      return []
+    }
+  }
 
   const changeSettings = (next: Values): void => {
     setSettings(next)
@@ -314,6 +329,13 @@ function App(): React.JSX.Element {
               </select>
             </label>
             <span dir="auto">{book.title}</span>
+            <Search
+              key={openCount}
+              chapters={book.chapters}
+              titles={library.titles}
+              search={search}
+              onOpen={(id) => swap(() => show(book, id))}
+            />
           </>
         )}
       </div>
