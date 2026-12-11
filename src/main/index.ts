@@ -45,6 +45,7 @@ app.whenReady().then(() => {
 
   // Offline app: Chromium's spell checker would download dictionaries.
   session.defaultSession.setSpellCheckerEnabled(false)
+  session.defaultSession.setSpellCheckerLanguages([])
 
   createWindow()
 
