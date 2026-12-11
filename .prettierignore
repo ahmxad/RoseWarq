@@ -4,3 +4,5 @@ pnpm-lock.yaml
 LICENSE.md
 tsconfig.json
 tsconfig.*.json
+# Hand-written docs; PLAN.md only gets its boxes ticked.
+*.md
