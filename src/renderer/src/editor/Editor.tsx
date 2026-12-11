@@ -2,10 +2,10 @@ import type { JSONContent } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { useEffect, useRef, useState } from 'react'
-import StarterKit from '@tiptap/starter-kit'
 import type { Dir } from '../../../shared/types'
 import { countWords } from '../book/wordCount'
-import { ParagraphDirection, toggleDirection } from './direction'
+import { toggleDirection } from './direction'
+import { bookExtensions } from './extensions'
 
 interface Props {
   lang: string
@@ -22,11 +22,7 @@ function Editor({ lang, dir, content, readOnly, onChange }: Props): React.JSX.El
     setWords(countWords(doc.textBetween(0, doc.content.size, '\n', ' ')))
 
   const editor = useEditor({
-    extensions: [
-      // Not needed for books.
-      StarterKit.configure({ code: false, codeBlock: false, link: false }),
-      ParagraphDirection.configure({ bookLang: lang })
-    ],
+    extensions: bookExtensions(lang),
     content,
     textDirection: dir,
     onCreate: ({ editor }) => count(editor.state.doc),
