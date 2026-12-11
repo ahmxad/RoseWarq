@@ -27,8 +27,11 @@ export function registerBookHandlers(): void {
     choose(event, 'New book: choose an empty folder', (folder) => createBook(folder, lang))
   )
   ipcMain.handle('book:open', (event) => choose(event, 'Open book folder', openBook))
-  ipcMain.handle('book:writeChapter', (_, id: number, text: string, font: string) => {
-    if (!root) throw new Error('No book is open')
-    return writeChapter(root, id, text, font)
-  })
+  ipcMain.handle(
+    'book:writeChapter',
+    (_, id: number, text: string, font: string, keepOriginal: boolean) => {
+      if (!root) throw new Error('No book is open')
+      return writeChapter(root, id, text, font, keepOriginal === true)
+    }
+  )
 }

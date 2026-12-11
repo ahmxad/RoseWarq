@@ -1,6 +1,7 @@
-import type { JSONContent } from '@tiptap/core'
+import { getSchema, type JSONContent } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
 import { describe, expect, it } from 'vitest'
-import { type ChapterMeta, fromMarkdown, toMarkdown } from './markdown'
+import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './markdown'
 
 const chapter: ChapterMeta = { title: 'باب: "اول"', lang: 'ur', dir: 'rtl' }
 const ur = { lang: 'ur', dir: 'rtl' }
@@ -25,6 +26,7 @@ const roundTrip = (...content: JSONContent[]): void => {
   const markdown = toMarkdown({ type: 'doc', content }, chapter)
   const loaded = fromMarkdown(markdown, { lang: 'en', dir: 'ltr' })
   expect(loaded.meta).toEqual(chapter)
+  expect(isLossless(markdown, chapter), markdown).toBe(true)
   // Compare through JSON, and ignore list attributes the editor fills with defaults.
   const plain = JSON.parse(
     JSON.stringify(loaded.doc.content, (key, value) =>
@@ -87,5 +89,33 @@ describe('chapter Markdown', () => {
     expect(fromMarkdown('Hi\r\n', { lang: 'en', dir: 'ltr' }).doc.content).toEqual([
       p(en, text('Hi'))
     ])
+  })
+})
+
+describe('round-trip guard', () => {
+  it('flags what saving would change, and only that', () => {
+    const front = '---\ntitle: x\nlang: en\ndir: ltr\n---\n'
+    const same = [
+      'A & B, snake_case',
+      '* one\n* two\n\n\n\nend  ',
+      '<!-- rw lang=ur dir=rtl -->\n&nbsp;'
+    ]
+    for (const body of same) expect(isLossless(front + body, chapter), body).toBe(true)
+
+    const lost = [
+      '| a |\n|---|\n| 1 |',
+      '![map](map.png)',
+      '```\ncode\n```',
+      'a `b` c',
+      '- [ ] task'
+    ]
+    const schema = getSchema([StarterKit])
+    for (const body of lost) {
+      expect(isLossless(front + body, chapter), body).toBe(false)
+      // Even then the editor must be able to show it.
+      const { doc } = fromMarkdown(front + body, chapter)
+      expect(() => schema.nodeFromJSON(doc).check(), body).not.toThrow()
+    }
+    expect(isLossless('---\nauthor: me\n---\ntext', chapter)).toBe(false)
   })
 })

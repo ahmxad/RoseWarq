@@ -88,6 +88,8 @@ function manager(chapter: ChapterMeta): MarkdownManager {
 // Gives every block its marker's values, or the chapter's. Non-empty blocks get `dirSet` so the
 // editor does not detect their direction again.
 function applyDirection(node: JSONContent, chapter: ChapterMeta): JSONContent {
+  // A lone image leaves bare text, which the editor would reject by showing a blank chapter.
+  if (node.type === 'text') node = { type: 'paragraph', content: [node] }
   if (node.type !== 'paragraph' && node.type !== 'heading') {
     if (!node.content) return node
     return { ...node, content: node.content.map((child) => applyDirection(child, chapter)) }
@@ -150,4 +152,31 @@ export function fromMarkdown(
   const content = (parsed.content ?? []).map((node) => applyDirection(node, meta))
   const empty = { type: 'paragraph', attrs: { lang: meta.lang, dir: meta.dir, dirSet: null } }
   return { meta, doc: { type: 'doc', content: content.length ? content : [empty] } }
+}
+
+// Markdown that differs only in these ways says the same thing.
+const comparable = (markdown: string): string =>
+  markdown
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/(<!-- rw [^\n]*-->\n[ >]*)?&nbsp;/g, '')
+    // No blank line after the front matter.
+    .replace(/\n---\n+/, '\n---\n')
+    .replace(/^title: "(.*)"$/m, 'title: $1')
+    .replace(/^([ >]*)[*+] /gm, '$1- ')
+    .replace(/\\(?=[!-/:-@[-`{-~])/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{2,}/g, '\n\n')
+    .trim()
+
+// False when saving would change what the file says (tables, images, code, HTML, other keys).
+export function isLossless(text: string, fallback: Omit<ChapterMeta, 'title'>): boolean {
+  const { meta, doc } = fromMarkdown(text, fallback)
+  let written = toMarkdown(doc, meta)
+  // Adding the front matter to a file that has none loses nothing.
+  if (!/^\uFEFF?---\r?\n/.test(text)) written = written.replace(/^---[\s\S]*?\n---\n/, '')
+  return comparable(written) === comparable(text)
 }

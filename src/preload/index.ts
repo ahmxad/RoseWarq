@@ -6,7 +6,7 @@ const api: Api = {
   book: {
     create: (lang) => ipcRenderer.invoke('book:create', lang),
     open: () => ipcRenderer.invoke('book:open'),
-    writeChapter: (id, text, font) => ipcRenderer.invoke('book:writeChapter', id, text, font)
+    writeChapter: (...args) => ipcRenderer.invoke('book:writeChapter', ...args)
   }
 }
 

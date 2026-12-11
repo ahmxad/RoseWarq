@@ -22,6 +22,6 @@ export interface Api {
     // null = the user cancelled the dialog.
     create: (lang: string) => Promise<OpenedBook | null>
     open: () => Promise<OpenedBook | null>
-    writeChapter: (id: number, text: string, font: string) => Promise<void>
+    writeChapter: (id: number, text: string, font: string, keepOriginal: boolean) => Promise<void>
   }
 }
