@@ -68,14 +68,14 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Risk: close-race loses last keystrokes; reading titles from every chapter's front matter is slow on huge books.
 
 ## M5 — PDF export
-- [ ] Goal: whole-book PDF that looks like the editor.
-- [ ] Files: `src/main/pdf.ts` (IPC: save dialog → `webContents.printToPDF` on the main window);
+- [x] Goal: whole-book PDF that looks like the editor.
+- [x] Files: `src/main/pdf.ts` (IPC: save dialog → `webContents.printToPDF` on the main window);
   `src/renderer/src/export/PrintView.tsx` (renders all chapters via TipTap `generateHTML` into a print-only node, removed after);
   `print.css` (`@media print`: hide UI, page size, margins, chapter page breaks).
-- [ ] Deps: none.
-- [ ] Accept: 3-chapter mixed book → PDF with correct Nastaliq, RTL alignment, one chapter per page start; RAM returns to
+- [x] Deps: none.
+- [x] Accept: 3-chapter mixed book → PDF with correct Nastaliq, RTL alignment, one chapter per page start; RAM returns to
   baseline after export. Known: Nastaliq text copies as separated letters (accepted).
-- [ ] Risk: long books make the print render slow/heavy.
+- [x] Risk: long books make the print render slow/heavy.
 
 ## M6 — Settings and themes
 - [ ] Goal: light/dark/sepia theme, editor font size and line height, recent books; persisted.
