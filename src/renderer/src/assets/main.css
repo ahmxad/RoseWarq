@@ -130,6 +130,7 @@
   /* PDFs always print in the light theme. */
   :root:is(*, [data-theme]) {
     color-scheme: light;
+    --bg: #ffffff;
     --fg: #000000;
     --line: #c8c8c8;
   }
