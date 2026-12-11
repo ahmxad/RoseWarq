@@ -40,17 +40,17 @@ function App(): React.JSX.Element {
   const [saver] = useState(() =>
     createSaver((e) => setError(e === null ? '' : `Not saved: ${message(e)}`))
   )
-  // The open chapter's front matter and last saved Markdown. A rename changes the title, and later
-  // saves must use that.
-  const meta = useRef<(ChapterMeta & { saved: string }) | null>(null)
+  // The open chapter's front matter, last saved Markdown and file time. A rename changes the title,
+  // and later saves must use that.
+  const meta = useRef<(ChapterMeta & { saved: string; mtime?: number }) | null>(null)
   const keys = useRef(0)
   const book = library?.book
 
   const show = async (of: Book, id: number): Promise<void> => {
-    const text = await window.api.book.readChapter(id)
+    const { text, mtime } = await window.api.book.readChapter(id)
     const { meta: front, doc } = fromMarkdown(text, of)
     const lossy = !isLossless(text, of)
-    meta.current = { ...front, saved: toMarkdown(doc, front) }
+    meta.current = { ...front, saved: toMarkdown(doc, front), mtime }
     const { lang, dir } = front
     setChapter({ key: ++keys.current, id, lang, dir, content: doc, lossy, locked: lossy })
   }
@@ -123,10 +123,13 @@ function App(): React.JSX.Element {
     })
 
   const rename = (id: number, title: string): void => {
-    if (!meta.current || title === library?.titles[id]) return
-    meta.current.title = title
+    const front = meta.current
+    if (!front || title === library?.titles[id]) return
+    front.title = title
     setLibrary((old) => old && { ...old, titles: { ...old.titles, [id]: title } })
-    void saver.run(() => window.api.book.renameChapter(id, title))
+    void saver.run(async () => {
+      front.mtime = await window.api.book.renameChapter(id, title, front.mtime)
+    })
   }
 
   const move = (of: Book, id: number, offset: number): void => {
@@ -151,7 +154,7 @@ function App(): React.JSX.Element {
       const text = toMarkdown(doc.toJSON(), front)
       // The editor also changes the document by itself; that must not rewrite the file.
       if (text === front.saved) return
-      await window.api.book.writeChapter(id, text, lossy)
+      front.mtime = await window.api.book.writeChapter(id, text, lossy, front.mtime)
       front.saved = text
     })
   }
