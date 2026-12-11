@@ -79,3 +79,37 @@
     }
   }
 }
+
+/* PDF export: while printing, only the print view (all chapters) is shown. */
+.print-view {
+  display: none;
+}
+
+@page {
+  size: A4;
+  margin: 2cm 2.2cm;
+}
+
+@media print {
+  main {
+    max-width: none;
+    padding: 0;
+  }
+  main > :not(.print-view) {
+    display: none;
+  }
+  .print-view {
+    display: block;
+
+    .editor {
+      min-height: 0;
+    }
+    section + section {
+      break-before: page;
+    }
+    :is(p, li) {
+      orphans: 2;
+      widows: 2;
+    }
+  }
+}
