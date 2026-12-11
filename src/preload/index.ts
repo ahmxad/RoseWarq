@@ -5,7 +5,7 @@ import type { Api } from '../shared/types'
 const call =
   (channel: string) =>
   <T>(...args: unknown[]): Promise<T> =>
-    ipcRenderer.invoke(`book:${channel}`, ...args)
+    ipcRenderer.invoke(channel.includes(':') ? channel : `book:${channel}`, ...args)
 
 const api: Api = {
   book: {
@@ -18,6 +18,10 @@ const api: Api = {
     addChapter: call('addChapter'),
     setChapters: call('setChapters'),
     setFont: call('setFont')
+  },
+  pdf: {
+    choose: call('pdf:choose'),
+    print: call('pdf:print')
   }
 }
 

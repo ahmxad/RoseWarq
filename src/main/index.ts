@@ -3,6 +3,7 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { registerBookHandlers } from './book'
+import { registerPdfHandlers } from './pdf'
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -49,6 +50,7 @@ app.whenReady().then(() => {
   session.defaultSession.setSpellCheckerLanguages([])
 
   registerBookHandlers()
+  registerPdfHandlers()
   createWindow()
 
   app.on('activate', () => {
