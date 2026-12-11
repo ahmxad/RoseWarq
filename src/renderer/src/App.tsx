@@ -111,18 +111,19 @@ function App(): React.JSX.Element {
     })
   }
 
-  const openWith = (request: () => Promise<OpenedBook | null>): Promise<void> =>
-    swap(async () => {
+  const openWith = async (request: () => Promise<OpenedBook | null>): Promise<void> => {
+    await swap(async () => {
       const opened = await request()
       if (!opened) return
       // The main process is on the new book now, so the old chapter must not stay editable.
       setChapter(null)
       setLibrary(opened)
-      // Main has just put this book first in the recent list.
-      const { recent } = await window.api.settings.get()
-      setSettings((old) => ({ ...old, recent }))
       await show(opened.book, opened.book.chapters[0])
     })
+    // Main puts an opened book first and drops a recent book that failed to open.
+    const { recent } = await window.api.settings.get()
+    setSettings((old) => ({ ...old, recent }))
+  }
 
   useEffect(() => {
     window.api.settings.get().then(setSettings, (e) => setError(message(e)))

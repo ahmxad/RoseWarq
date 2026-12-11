@@ -56,7 +56,12 @@ export function registerBookHandlers(): void {
   ipcMain.handle('book:open', (event) => choose(event, 'Open book folder', files.openBook))
   ipcMain.handle('book:openRecent', async (_, folder: string) => {
     if (!(await getSettings()).recent.includes(folder)) throw new Error('Not a recent book')
-    return load(folder, files.openBook)
+    try {
+      return await load(folder, files.openBook)
+    } catch {
+      await updateSettings((old) => ({ ...old, recent: old.recent.filter((f) => f !== folder) }))
+      throw new Error(`Could not open ${folder}, so it was removed from recent books.`)
+    }
   })
   handle('book:readChapter', files.readChapter)
   handle('book:writeChapter', files.writeChapter)
