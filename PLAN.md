@@ -47,15 +47,15 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Risk: TipTap's `auto` mode fights the custom rule (empty-paragraph LTR); IME composition and ZWNJ edge cases.
 
 ## M3 — Book folder save/load
-- [ ] Goal: create/open a book folder, load and save one chapter, lossless round trip.
-- [ ] Files: `src/main/book.ts` (IPC: create, open via dialog, readChapter, writeChapter — atomic tmp+rename,
+- [x] Goal: create/open a book folder, load and save one chapter, lossless round trip.
+- [x] Files: `src/main/book.ts` (IPC: create, open via dialog, readChapter, writeChapter — atomic tmp+rename,
   every path checked to stay inside the open book folder); `src/preload/index.ts` (typed `api.book.*`);
   `src/shared/types.ts`; `src/renderer/src/book/markdown.ts` (front matter + rw markers ↔ TipTap JSON);
   `book/markdown.test.ts` (round trip keeps per-paragraph lang/dir, bold/italic/headings/lists/quotes).
-- [ ] Deps: `@tiptap/markdown@3.35.2`.
-- [ ] Accept: create book, write mixed Urdu/English with overrides, quit, reopen → identical; `.md` opens cleanly in
+- [x] Deps: `@tiptap/markdown@3.35.2`.
+- [x] Accept: create book, write mixed Urdu/English with overrides, quit, reopen → identical; `.md` opens cleanly in
   another editor; malformed `book.json` shows an error, never overwrites the file.
-- [ ] Risk: `@tiptap/markdown` can't attach the comment marker to the next paragraph → needs a custom tokenizer.
+- [x] Risk: `@tiptap/markdown` can't attach the comment marker to the next paragraph → needs a custom tokenizer.
 
 ## M4 — Chapter sidebar, autosave, word count
 - [ ] Goal: navigate/add/rename/reorder chapters; nothing is ever lost; live word count.
