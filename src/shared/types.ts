@@ -69,6 +69,8 @@ export interface Api {
     choose: (title: string, kind: ExportKind) => Promise<boolean>
     // Prints the current page to the chosen PDF file.
     pdf: () => Promise<void>
+    // Writes a built .docx file to the chosen file.
+    docx: (data: Uint8Array) => Promise<void>
   }
   search: {
     // The best matching chapters, at most 50; every word must match a word or word start.
