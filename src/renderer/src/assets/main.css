@@ -62,8 +62,9 @@
     min-height: 70vh;
     outline: none;
     font-family: 'Noto Nastaliq Urdu';
-    font-size: 1.25rem;
-    line-height: 2.2;
+    /* Set by App from the settings. */
+    font-size: var(--editor-size);
+    line-height: var(--editor-line);
 
     /* Both variables are set by App from the language config and the font switcher. */
     [lang='ur'] {

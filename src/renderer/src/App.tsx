@@ -3,12 +3,14 @@ import type { Node } from '@tiptap/pm/model'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
+import { defaults, type Settings as Values } from '../../shared/settings'
 import type { Book, OpenedBook } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
 import { createSaver } from './book/saver'
 import Sidebar from './book/Sidebar'
 import Editor from './editor/Editor'
 import { chapterHtml } from './export/print'
+import Settings from './Settings'
 
 const fontOf = (code: string): string => languages.find((l) => l.code === code)!.font
 
@@ -39,6 +41,7 @@ function App(): React.JSX.Element {
   const [newLang, setNewLang] = useState('ur')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [settings, setSettings] = useState<Values>(defaults)
   // Another program changed the open chapter; editing waits for the user's choice.
   const [conflict, setConflict] = useState(false)
   // HTML of every chapter, only while a PDF is being made.
@@ -116,6 +119,7 @@ function App(): React.JSX.Element {
     })
 
   useEffect(() => {
+    window.api.settings.get().then(setSettings, (e) => setError(message(e)))
     const request = window.api.book.startup()
     request.then(
       (opened) => opened && openWith(() => request),
@@ -151,6 +155,15 @@ function App(): React.JSX.Element {
       window.removeEventListener('beforeunload', onUnload)
     }
   }, [saver])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme
+  }, [settings.theme])
+
+  const changeSettings = (next: Values): void => {
+    setSettings(next)
+    window.api.settings.set(next).catch((e) => setError(message(e)))
+  }
 
   const addChapter = (of: Book): Promise<void> =>
     swap(async () => {
@@ -223,7 +236,9 @@ function App(): React.JSX.Element {
 
   const style = {
     '--font-ur': `'${fontOf('ur')}'`,
-    '--font-en': `'${book?.font ?? fontOf('en')}'`
+    '--font-en': `'${book?.font ?? fontOf('en')}'`,
+    '--editor-size': `${settings.fontSize}px`,
+    '--editor-line': settings.lineHeight
   } as React.CSSProperties
 
   return (
@@ -273,6 +288,9 @@ function App(): React.JSX.Element {
             <span dir="auto">{book.title}</span>
           </>
         )}
+      </div>
+      <div className="mb-3">
+        <Settings settings={settings} onChange={changeSettings} />
       </div>
       {error && (
         <p role="alert" className="mb-3 text-sm text-(--error)">
