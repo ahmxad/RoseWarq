@@ -77,6 +77,11 @@
     :is(li, blockquote):has(> p:first-child[dir='rtl']) {
       direction: rtl;
     }
+    /* An item against its list's direction has no list padding on its side: room for its bullet. */
+    :is(ul, ol):has(> li:first-child > p[dir='rtl']) > li:has(> p:first-child[dir='ltr']),
+    :is(ul, ol):has(> li:first-child > p[dir='ltr']) > li:has(> p:first-child[dir='rtl']) {
+      margin-inline-start: 1.5em;
+    }
   }
 }
 
