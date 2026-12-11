@@ -1,0 +1,4 @@
+[
+  { "code": "ur", "name": "Urdu", "dir": "rtl", "script": "Arab", "font": "Noto Nastaliq Urdu" },
+  { "code": "en", "name": "English", "dir": "ltr", "script": "Latn", "font": "Lora Variable" }
+]
