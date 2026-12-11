@@ -5,3 +5,39 @@
   font-weight: 400 700;
   src: url('./fonts/NotoNastaliqUrdu.ttf') format('truetype');
 }
+
+/* Tailwind's reset removes block styles; logical properties follow each block's `dir`. */
+@layer components {
+  .editor {
+    min-height: 70vh;
+    outline: none;
+    font-family: 'Noto Nastaliq Urdu';
+    font-size: 1.25rem;
+    line-height: 2.2;
+
+    h1 {
+      font-size: 1.6em;
+      font-weight: 700;
+    }
+    h2 {
+      font-size: 1.35em;
+      font-weight: 700;
+    }
+    h3 {
+      font-size: 1.15em;
+      font-weight: 700;
+    }
+    ul {
+      list-style: disc;
+      padding-inline-start: 1.5em;
+    }
+    ol {
+      list-style: decimal;
+      padding-inline-start: 1.5em;
+    }
+    blockquote {
+      border-inline-start: 3px solid #ccc;
+      padding-inline-start: 1em;
+    }
+  }
+}
