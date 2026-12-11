@@ -84,6 +84,9 @@ function App(): React.JSX.Element {
   const exportPdf = (of: Book): Promise<void> =>
     swap(async () => {
       if (!(await window.api.pdf.choose(of.title))) return
+      // Again, for text the editor committed while the dialog was open (an IME finishing a word).
+      // A failure shows its own reason (the changed-on-disk banner or "Not saved").
+      if (!(await saver.flush())) return
       try {
         const chapters: string[] = []
         for (const id of of.chapters) {
