@@ -2,7 +2,7 @@
 import { splitChapter } from '../shared/frontMatter'
 
 // Arabic yeh, kaf and heh become their Urdu forms. ھ and the alef forms (آ is its own letter) stay.
-const LETTERS: Record<string, string> = { 'ي': 'ی', 'ك': 'ک', 'ه': 'ہ' }
+const LETTERS: Record<string, string> = { ي: 'ی', ك: 'ک', ه: 'ہ' }
 // Harakat, superscript alef, tatweel, ZWNJ and ZWJ.
 const REMOVED = /[ً-ٰٟـ‌‍]/
 // Arabic-Indic and Extended Arabic-Indic (Persian/Urdu) digits.
