@@ -58,14 +58,14 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Risk: `@tiptap/markdown` can't attach the comment marker to the next paragraph → needs a custom tokenizer.
 
 ## M4 — Chapter sidebar, autosave, word count
-- [ ] Goal: navigate/add/rename/reorder chapters; nothing is ever lost; live word count.
-- [ ] Files: `src/renderer/src/book/Sidebar.tsx`; `src/main/book.ts` (addChapter = next free id, order/title updates);
+- [x] Goal: navigate/add/rename/reorder chapters; nothing is ever lost; live word count.
+- [x] Files: `src/renderer/src/book/Sidebar.tsx`; `src/main/book.ts` (addChapter = next free id, order/title updates);
   `book/wordCount.ts` (`Intl.Segmenter` `isWordLike`) + test; `Editor.tsx` (debounced 1 s autosave, flush on chapter
   switch and on window close via main `close` → renderer flush → close).
-- [ ] Deps: none.
-- [ ] Accept: kill -9 two seconds after typing → text on disk; switching chapters frees the old one (heap stable);
+- [x] Deps: none.
+- [x] Accept: kill -9 two seconds after typing → text on disk; switching chapters frees the old one (heap stable);
   Urdu word count matches a manual count on a sample paragraph; reorder changes only `book.json`.
-- [ ] Risk: close-race loses last keystrokes; reading titles from every chapter's front matter is slow on huge books.
+- [x] Risk: close-race loses last keystrokes; reading titles from every chapter's front matter is slow on huge books.
 
 ## M5 — PDF export
 - [ ] Goal: whole-book PDF that looks like the editor.
