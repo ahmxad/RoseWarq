@@ -29,14 +29,14 @@ export async function inside(root: string, path: string): Promise<string> {
 }
 
 // A crash leaves either the old file or the new one, never half of one.
-async function writeAtomic(root: string, path: string, text: string): Promise<void> {
+async function writeAtomic(root: string, path: string, data: string | Buffer): Promise<void> {
   const target = await inside(root, path)
   const temporary = `${target}.${randomUUID()}.tmp`
   try {
     // 'wx' never follows or reuses an existing file.
     const file = await open(temporary, 'wx')
     try {
-      await file.writeFile(text, 'utf8')
+      await file.writeFile(data, 'utf8')
       await file.sync()
     } finally {
       await file.close()
@@ -112,12 +112,20 @@ export async function writeChapter(
   root: string,
   id: number,
   text: string,
-  font: string
+  font: string,
+  keepOriginal = false
 ): Promise<void> {
   if (typeof text !== 'string' || typeof font !== 'string') throw new Error('Nothing to save')
   // Throws on a broken book.json, before anything is overwritten.
   const book = await readBook(root)
   if (!book.chapters.includes(id)) throw new Error('Unknown chapter')
+  // Chapters the editor cannot fully show are copied once, before their first change.
+  if (keepOriginal) {
+    const copy = `${chapterPath(id)}.orig`
+    if (!(await stat(await inside(root, copy)).catch(() => null))) {
+      await writeAtomic(root, copy, await readFile(await inside(root, chapterPath(id))))
+    }
+  }
   await writeAtomic(root, chapterPath(id), text)
   if (font !== book.font) {
     await writeAtomic(root, 'book.json', JSON.stringify({ ...book, font }, null, 2) + '\n')

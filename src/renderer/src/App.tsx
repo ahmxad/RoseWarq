@@ -3,7 +3,7 @@ import type { Node } from '@tiptap/pm/model'
 import { useEffect, useRef, useState } from 'react'
 import languages from '../../shared/languages.json'
 import type { OpenedBook } from '../../shared/types'
-import { type ChapterMeta, fromMarkdown, toMarkdown } from './book/markdown'
+import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
 import Editor from './editor/Editor'
 
 const fontOf = (code: string): string => languages.find((l) => l.code === code)!.font
@@ -24,6 +24,9 @@ interface Chapter {
   title: string
   meta: ChapterMeta
   content: JSONContent
+  // Saving would drop part of the file; read-only until the user accepts that.
+  lossy: boolean
+  locked: boolean
 }
 
 function App(): React.JSX.Element {
@@ -51,13 +54,16 @@ function App(): React.JSX.Element {
     setDirty(false)
     try {
       const { meta, doc } = fromMarkdown(text, book)
+      const lossy = !isLossless(text, book)
       setFont(book.font)
       setChapter((old) => ({
         key: (old?.key ?? 0) + 1,
         id: book.chapters[0],
         title: book.title,
         meta,
-        content: doc
+        content: doc,
+        lossy,
+        locked: lossy
       }))
     } catch (e) {
       // The main process has already moved to this book, so the old text must not stay on screen.
@@ -67,11 +73,11 @@ function App(): React.JSX.Element {
   }
 
   const save = async (): Promise<void> => {
-    if (!chapter) return
+    if (!chapter || chapter.locked) return
     const doc = edited.current
     try {
       const text = toMarkdown(doc?.toJSON() ?? chapter.content, chapter.meta)
-      await window.api.book.writeChapter(chapter.id, text, font)
+      await window.api.book.writeChapter(chapter.id, text, font, chapter.lossy)
       setError('')
       // Typing during the write leaves the chapter unsaved.
       if (edited.current === doc) setDirty(false)
@@ -163,13 +169,27 @@ function App(): React.JSX.Element {
           {error}
         </p>
       )}
+      {chapter?.locked && (
+        <p role="status" className="mb-3 rounded border border-amber-500 p-2 text-sm">
+          This chapter has content RoseWarq cannot keep (such as tables, images, code or HTML).{' '}
+          <button
+            type="button"
+            className={button}
+            onClick={() => setChapter({ ...chapter, locked: false })}
+          >
+            Edit anyway
+          </button>
+        </p>
+      )}
       {chapter && (
         <Editor
           key={chapter.key}
           lang={chapter.meta.lang}
           dir={chapter.meta.dir}
           content={chapter.content}
+          readOnly={chapter.locked}
           onChange={(doc) => {
+            if (chapter.locked) return
             edited.current = doc
             setDirty(true)
           }}

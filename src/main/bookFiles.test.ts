@@ -40,6 +40,13 @@ describe('book folder', () => {
     await expect(createBook(root, 'ur')).rejects.toThrow('already')
   })
 
+  it('keeps one copy of the original when asked', async () => {
+    const { book, text } = await createBook(root, 'ur')
+    await writeChapter(root, 1, 'second', book.font, true)
+    await writeChapter(root, 1, 'third', book.font, true)
+    expect(await readFile(join(root, 'chapters', '0001.md.orig'), 'utf8')).toBe(text)
+  })
+
   it('never overwrites a malformed book.json', async () => {
     await createBook(root, 'en')
     for (const broken of ['{', 'null', '{"formatVersion":1,"chapters":["../x"]}']) {
