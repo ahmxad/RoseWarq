@@ -1,18 +1,24 @@
-appId: com.electron.app
-productName: rosewarq-tmp
+appId: org.rosewarq.app
+productName: RoseWarq
 directories:
   buildResources: build
+# Allow-list: only the built app and its icon are packaged.
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - out/**
+  - resources/**
+asar: true
 asarUnpack:
   - resources/**
+electronLanguages:
+  - en-US
+# The OFL requires the license to travel with the font.
+extraResources:
+  - from: src/renderer/src/assets/fonts/OFL.txt
+    to: licenses/NotoNastaliqUrdu-OFL.txt
+  - from: LICENSE
+    to: licenses/RoseWarq-Apache-2.0.txt
 win:
-  executableName: rosewarq-tmp
+  executableName: rosewarq
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}
@@ -20,24 +26,15 @@ nsis:
   createDesktopShortcut: always
 mac:
   entitlementsInherit: build/entitlements.mac.plist
-  extendInfo:
-    - NSCameraUsageDescription: Application requests access to the device's camera.
-    - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
-    - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
-    - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
   notarize: false
 dmg:
   artifactName: ${name}-${version}.${ext}
 linux:
+  syncDesktopName: true
+  executableName: rosewarq
   target:
     - AppImage
-    - snap
-    - deb
-  maintainer: electronjs.org
-  category: Utility
+  category: Office
 appImage:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false
-publish:
-  provider: generic
-  url: https://example.com/auto-updates
