@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { registerBookHandlers } from './book'
 import { registerPdfHandlers } from './pdf'
+import { registerSearchHandlers } from './search'
 import { getSettings, registerSettingsHandlers } from './settings'
 import type { Theme } from '../shared/settings'
 
@@ -60,6 +61,7 @@ app.whenReady().then(() => {
   registerBookHandlers()
   registerPdfHandlers()
   registerSettingsHandlers()
+  registerSearchHandlers()
   void createWindow()
 
   app.on('activate', () => {

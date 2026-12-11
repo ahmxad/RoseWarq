@@ -52,7 +52,7 @@ const chapterPath = (id: number): string => join('chapters', `${String(id).padSt
 
 const isId = (id: unknown): id is number => Number.isSafeInteger(id) && (id as number) > 0
 
-async function readBook(root: string): Promise<Book> {
+export async function readBook(root: string): Promise<Book> {
   const text = await readFile(await inside(root, 'book.json'), 'utf8')
   let book: Partial<Book> | null
   try {
@@ -87,7 +87,7 @@ async function bookWith(root: string, id: number): Promise<Book> {
   return book
 }
 
-const mtimeOf = async (root: string, id: number): Promise<number> =>
+export const mtimeOf = async (root: string, id: number): Promise<number> =>
   (await stat(await inside(root, chapterPath(id)))).mtimeMs
 
 // `mtime` is the file's time when the editor last read or wrote it; undefined skips the check.

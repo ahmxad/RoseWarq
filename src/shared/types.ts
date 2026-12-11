@@ -25,6 +25,13 @@ export interface ChapterFile {
   mtime: number
 }
 
+export interface SearchResult {
+  // Chapter id.
+  id: number
+  // A few original words around the first match.
+  snippet: string
+}
+
 export interface Api {
   book: {
     // The book named on the command line, if any.
@@ -54,6 +61,10 @@ export interface Api {
     choose: (title: string) => Promise<boolean>
     // Writes the current page to the chosen file.
     print: () => Promise<void>
+  }
+  search: {
+    // The best matching chapters, at most 50; every word must match a word or word start.
+    query: (text: string) => Promise<SearchResult[]>
   }
   settings: {
     get: () => Promise<Settings>
