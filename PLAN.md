@@ -1,0 +1,103 @@
+# RoseWarq Plan
+
+Scope: Urdu and English only (other languages paused); Linux ships AppImage only until M8.
+
+Priorities: small installer > low RAM/CPU > correct Urdu/Nastaliq + bidi on 3 OSes > minimal code.
+Every milestone ends with: `npm run typecheck && npm run lint` (and `npx vitest run` once added),
+then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, all processes, sample book open, 60 s idle)**.
+
+## Assumptions (no answer needed unless wrong)
+- `CLAUDE.md` does not exist yet; M1 creates a short one from the brief's rules.
+- UI language is English only for now → i18next, Zustand, shadcn/ui, Motion, Lucide not needed in any milestone below.
+- Linux targets: AppImage + deb (snap dropped). macOS unsigned/not notarized. Windows NSIS.
+- Book format: `book.json` = `{ formatVersion: 1, title, lang, dir, font, chapters: [1, 3, 2] }`.
+  Chapter = `chapters/0001.md`, front matter `title`, `lang`, `dir`. `notes/`, `assets/` created, unused until needed.
+- Paragraph marker: `<!-- rw lang=en dir=ltr -->` on the line before a paragraph, written only when it differs from the chapter's lang/dir.
+- Front matter is 3 flat keys → small hand parser with a test, no `yaml` dependency.
+- Search index lives in `userData/index/<book-path-hash>.db`, never in the book folder.
+
+## M1 — Scaffold hygiene, security, Tailwind, fonts
+- [x] Goal: clean empty shell, locked down, three fonts bundled and checked against samples.
+- [x] Files: `src/main/index.ts` (sandbox: true, contextIsolation, nodeIntegration off, drop ping IPC),
+  `src/preload/index.ts` + `index.d.ts` (drop blanket `electronAPI`, expose empty typed `api`),
+  `src/renderer/index.html` (CSP: `default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'`),
+  delete `Versions.tsx`, `*.svg`, `base.css`; `main.css` → Tailwind + `@font-face`; `App.tsx` → sample text page;
+  `electron.vite.config.ts` (Tailwind plugin); `electron-builder.yml` (appId `org.rosewarq.app`, productName RoseWarq,
+  `asar: true`, `electronLanguages: [en-US]`, AppImage+deb, remove camera/mic entitlements, remove placeholder publish URL);
+  `scripts/measure.sh`; `CLAUDE.md`.
+- [x] Deps: `tailwindcss@4.3.5`, `@tailwindcss/vite@4.3.5` (dev); fonts `@fontsource/noto-nastaliq-urdu@5.3.1`,
+  `@fontsource/noto-naskh-arabic@5.3.1`, `@fontsource/scheherazade-new@5.3.1` — import only the arabic + latin subsets.
+  Check font version with `fc-scan --format '%{fontversion}'`; if Nastaliq < 4.000, vendor woff2 from the
+  notofonts release into `src/renderer/src/assets/fonts/` with `OFL.txt` instead.
+- [x] Accept: app shows Urdu, English, Arabic, Persian, Sindhi, Pashto, Shahmukhi lines in each font; no tofu, Nastaliq
+  joins and stacking look right; DevTools: no CSP errors, `window.require` undefined; packaged app opens fonts offline.
+- [x] Risk: Fontsource ships an older Noto Nastaliq build (pre-4.000).
+
+## M2 — Editor, direction, font switcher
+- [ ] Goal: one TipTap editor with correct per-paragraph direction and a book-level font choice.
+- [ ] Files: `src/shared/languages.json` (code, name, dir, font, script for ur, en);
+  `src/renderer/src/editor/Editor.tsx`; `editor/direction.ts` (pure `firstStrongDir(text)` + small extension);
+  `editor/direction.test.ts`; `App.tsx` (font select, LTR/RTL override button).
+- [ ] Direction rules: default from book lang; Enter copies previous paragraph's lang/dir; when a paragraph goes from
+  "no strong char" to "has one", set dir from it (lang = book lang if same script, else first language of that script);
+  after that only the override command changes it. Use TipTap's `textDirection`/`setTextDirection` where it already does this.
+- [ ] Deps: `@tiptap/react@3.35.2`, `@tiptap/pm@3.35.2`, `@tiptap/starter-kit@3.35.2`; `vitest@5.1.2` (dev).
+- [ ] Accept: Urdu book → type Urdu, Enter → caret stays right; type English on empty line → flips LTR, Enter keeps LTR;
+  override flips a paragraph and survives further typing; digits/punctuation don't flip; font switch is instant.
+- [ ] Risk: TipTap's `auto` mode fights the custom rule (empty-paragraph LTR); IME composition and ZWNJ edge cases.
+
+## M3 — Book folder save/load
+- [ ] Goal: create/open a book folder, load and save one chapter, lossless round trip.
+- [ ] Files: `src/main/book.ts` (IPC: create, open via dialog, readChapter, writeChapter — atomic tmp+rename,
+  every path checked to stay inside the open book folder); `src/preload/index.ts` (typed `api.book.*`);
+  `src/shared/types.ts`; `src/renderer/src/book/markdown.ts` (front matter + rw markers ↔ TipTap JSON);
+  `book/markdown.test.ts` (round trip keeps per-paragraph lang/dir, bold/italic/headings/lists/quotes).
+- [ ] Deps: `@tiptap/markdown@3.35.2`.
+- [ ] Accept: create book, write mixed Urdu/English with overrides, quit, reopen → identical; `.md` opens cleanly in
+  another editor; malformed `book.json` shows an error, never overwrites the file.
+- [ ] Risk: `@tiptap/markdown` can't attach the comment marker to the next paragraph → needs a custom tokenizer.
+
+## M4 — Chapter sidebar, autosave, word count
+- [ ] Goal: navigate/add/rename/reorder chapters; nothing is ever lost; live word count.
+- [ ] Files: `src/renderer/src/book/Sidebar.tsx`; `src/main/book.ts` (addChapter = next free id, order/title updates);
+  `book/wordCount.ts` (`Intl.Segmenter` `isWordLike`) + test; `Editor.tsx` (debounced 1 s autosave, flush on chapter
+  switch and on window close via main `close` → renderer flush → close).
+- [ ] Deps: none.
+- [ ] Accept: kill -9 two seconds after typing → text on disk; switching chapters frees the old one (heap stable);
+  Urdu word count matches a manual count on a sample paragraph; reorder changes only `book.json`.
+- [ ] Risk: close-race loses last keystrokes; reading titles from every chapter's front matter is slow on huge books.
+
+## M5 — PDF export
+- [ ] Goal: whole-book PDF that looks like the editor.
+- [ ] Files: `src/main/pdf.ts` (IPC: save dialog → `webContents.printToPDF` on the main window);
+  `src/renderer/src/export/PrintView.tsx` (renders all chapters via TipTap `generateHTML` into a print-only node, removed after);
+  `print.css` (`@media print`: hide UI, page size, margins, chapter page breaks).
+- [ ] Deps: none.
+- [ ] Accept: 3-chapter mixed book → PDF with correct Nastaliq, RTL alignment, one chapter per page start; RAM returns to
+  baseline after export. Known: Nastaliq text copies as separated letters (accepted).
+- [ ] Risk: long books make the print render slow/heavy.
+
+## M6 — Settings and themes
+- [ ] Goal: light/dark/sepia theme, editor font size and line height, recent books; persisted.
+- [ ] Files: `src/main/settings.ts` (`userData/settings.json`, validated on read); preload `api.settings`;
+  `main.css` (theme CSS variables); `src/renderer/src/Settings.tsx`.
+- [ ] Deps: none.
+- [ ] Accept: change theme/size, restart → kept; corrupt `settings.json` → defaults, no crash; reopen recent book works.
+- [ ] Risk: theme colors with low contrast for Nastaliq's thin strokes.
+
+## M7 — Search index
+- [ ] Goal: full-text search across the book, rebuildable any time.
+- [ ] Files: `src/main/search.ts` (FTS5 table, rebuild on open, update on chapter save); `src/shared/normalize.ts`
+  (Arabic-script folding: ي→ی, ك→ک, ه/ہ, strip harakat, ZWNJ/tatweel) + test; `src/renderer/src/Search.tsx`.
+- [ ] Deps: `better-sqlite3@13.2.0` — ask first: Electron's built-in `node:sqlite` may do FTS5 with zero install size and no native rebuild.
+- [ ] Accept: Urdu query finds words regardless of ی/ي variant; deleting the index file → rebuilt silently; click result opens chapter.
+- [ ] Risk: native module rebuild per OS/arch; FTS5 tokenizer splitting Urdu words wrongly.
+
+## M8 — DOCX/EPUB export and packaging
+- [ ] Goal: DOCX and EPUB that keep RTL and fonts; installers for all three OSes.
+- [ ] Files: `src/main/docx.ts` (bidi paragraphs, rightToLeft runs, font names); `src/main/epub.ts` (EPUB 3 zip: XHTML
+  with `dir`/`lang`, embedded fonts); `electron-builder.yml`; `.github/workflows/release.yml` (win/mac/linux matrix).
+- [ ] Deps: `docx@9.16.2`, `jszip@3.10.2`.
+- [ ] Accept: DOCX opens RTL in Word and LibreOffice; EPUB passes `epubcheck` and reads RTL in Calibre/Apple Books;
+  installers install and run on Windows, macOS, Fedora; sizes reported per OS.
+- [ ] Risk: e-readers ignore embedded Nastaliq font; unsigned macOS build blocked by Gatekeeper.
