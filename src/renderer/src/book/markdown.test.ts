@@ -68,9 +68,18 @@ describe('chapter Markdown', () => {
   it('keeps text that looks like Markdown syntax as text', () => {
     const lines = ['# a', '#', '- a', '+ a', '-', '---', '1. a', '2) a', '> a', '    a', '\ta']
     const more = ['* a', '<b>x</b>', '&amp;', '<!-- rw lang=en dir=ltr -->', '| a |', 'a_b `c`']
+    more.push('&#39; &x; & &; <3 < /> <? <!', 'a &amp;amp; b </p> <?xml')
     roundTrip(...[...lines, ...more].map((line) => p(ur, text(line))))
     roundTrip(p(en, text('| a |'), { type: 'hardBreak' }, text('|---|')))
     roundTrip(p(en, text('title'), { type: 'hardBreak' }, text('===')))
+  })
+
+  it('writes & and < plainly where they cannot start an entity or a tag', () => {
+    const markdown = toMarkdown(
+      { type: 'doc', content: [p(ur, text('Tom & Jerry <3, a &amp; b, <b>'))] },
+      chapter
+    )
+    expect(markdown.split('---\n\n')[1]).toBe('Tom & Jerry <3, a &amp;amp; b, &lt;b&gt;\n')
   })
 
   it('writes the marker only for paragraphs that differ from the chapter', () => {

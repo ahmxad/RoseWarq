@@ -39,6 +39,13 @@ const indentAfterMarker = (markdown: string): string =>
     (_, prefix: string, mark: string) => prefix + mark + prefix.replace(/[^>]/g, ' ')
   )
 
+// The library writes every & and < as an entity. Plain is easier to read, and is only unsafe
+// where it could start an entity (&amp;) or an HTML tag or comment (<b, </, <!, <?).
+const plainEntities = (markdown: string): string =>
+  markdown
+    .replace(/&amp;(?![a-z][a-z0-9]*;|#\d+;|#x[0-9a-f]+;)/gi, '&')
+    .replace(/&lt;(?![a-z/!?])/gi, '<')
+
 const escapeLineStarts = (markdown: string): string =>
   markdown
     .replace(/^( {0,3})(?=[-+=|:]|#{1,6}(?:\s|$))/gm, '$1\\')
@@ -117,7 +124,7 @@ export function toMarkdown(doc: JSONContent, chapter: ChapterMeta): string {
   // The editor adds an empty paragraph after a closing list or heading; it is not part of the book.
   const content = [...(doc.content ?? [])]
   while (content.at(-1)?.type === 'paragraph' && !content.at(-1)?.content?.length) content.pop()
-  const body = indentAfterMarker(manager(chapter).serialize({ ...doc, content }))
+  const body = plainEntities(indentAfterMarker(manager(chapter).serialize({ ...doc, content })))
   return `${frontMatter(title, lang, dir)}${body}\n`
 }
 
