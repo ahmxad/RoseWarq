@@ -34,17 +34,17 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Risk: Fontsource ships an older Noto Nastaliq build (pre-4.000).
 
 ## M2 — Editor, direction, font switcher
-- [ ] Goal: one TipTap editor with correct per-paragraph direction and a book-level font choice.
-- [ ] Files: `src/shared/languages.json` (code, name, dir, font, script for ur, en);
+- [x] Goal: one TipTap editor with correct per-paragraph direction and a book-level font choice.
+- [x] Files: `src/shared/languages.json` (code, name, dir, font, script for ur, en);
   `src/renderer/src/editor/Editor.tsx`; `editor/direction.ts` (pure `firstStrongDir(text)` + small extension);
   `editor/direction.test.ts`; `App.tsx` (font select, LTR/RTL override button).
-- [ ] Direction rules: default from book lang; Enter copies previous paragraph's lang/dir; when a paragraph goes from
+- [x] Direction rules: default from book lang; Enter copies previous paragraph's lang/dir; when a paragraph goes from
   "no strong char" to "has one", set dir from it (lang = book lang if same script, else first language of that script);
   after that only the override command changes it. Use TipTap's `textDirection`/`setTextDirection` where it already does this.
-- [ ] Deps: `@tiptap/react@3.35.2`, `@tiptap/pm@3.35.2`, `@tiptap/starter-kit@3.35.2`; `vitest@5.1.2` (dev).
-- [ ] Accept: Urdu book → type Urdu, Enter → caret stays right; type English on empty line → flips LTR, Enter keeps LTR;
+- [x] Deps: `@tiptap/react@3.35.2`, `@tiptap/pm@3.35.2`, `@tiptap/starter-kit@3.35.2`; `vitest@5.1.2` (dev).
+- [x] Accept: Urdu book → type Urdu, Enter → caret stays right; type English on empty line → flips LTR, Enter keeps LTR;
   override flips a paragraph and survives further typing; digits/punctuation don't flip; font switch is instant.
-- [ ] Risk: TipTap's `auto` mode fights the custom rule (empty-paragraph LTR); IME composition and ZWNJ edge cases.
+- [x] Risk: TipTap's `auto` mode fights the custom rule (empty-paragraph LTR); IME composition and ZWNJ edge cases.
 
 ## M3 — Book folder save/load
 - [ ] Goal: create/open a book folder, load and save one chapter, lossless round trip.
