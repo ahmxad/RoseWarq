@@ -93,11 +93,12 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Accept: Urdu query finds words regardless of ی/ي variant; deleting the index file → rebuilt silently; click result opens chapter.
 - [x] Risk: native module rebuild per OS/arch; FTS5 tokenizer splitting Urdu words wrongly.
 
-## M8 — DOCX/EPUB export and packaging
-- [ ] Goal: DOCX and EPUB that keep RTL and fonts; installers for all three OSes.
-- [ ] Files: `src/main/docx.ts` (bidi paragraphs, rightToLeft runs, font names); `src/main/epub.ts` (EPUB 3 zip: XHTML
-  with `dir`/`lang`, embedded fonts); `electron-builder.yml`; `.github/workflows/release.yml` (win/mac/linux matrix).
-- [ ] Deps: `docx@9.16.2`, `jszip@3.10.2`.
-- [ ] Accept: DOCX opens RTL in Word and LibreOffice; EPUB passes `epubcheck` and reads RTL in Calibre/Apple Books;
-  installers install and run on Windows, macOS, Fedora; sizes reported per OS.
+## M8 — Security hardening and DOCX export
+- [ ] Goal: fuses off (RunAsNode, NODE_OPTIONS, inspect args), app only from asar; DOCX keeps RTL and fonts.
+- [ ] Files: `electron-builder.yml` (`electronFuses`); `src/main/export.ts`; `src/renderer/src/export/docx.ts`. Deps: `docx@9.16.2`.
+- [ ] Accept: `ELECTRON_RUN_AS_NODE=1` gives no Node runtime; DOCX opens RTL in Word and LibreOffice.
+
+## M9 — EPUB export and packaging
+- [ ] Goal: EPUB 3 (XHTML with `dir`/`lang`, embedded fonts); installers for all three OSes (`.github/workflows/release.yml`).
+- [ ] Deps: `jszip@3.10.2`. Accept: `epubcheck` passes, RTL in Calibre/Apple Books; installers run; sizes per OS.
 - [ ] Risk: e-readers ignore embedded Nastaliq font; unsigned macOS build blocked by Gatekeeper.
