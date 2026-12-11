@@ -279,6 +279,7 @@ function App(): React.JSX.Element {
           {error}
         </p>
       )}
+      {!book && <p className="text-sm">Create or open a book to start writing.</p>}
       {library && book && (
         <div className="flex items-start gap-6">
           <Sidebar
