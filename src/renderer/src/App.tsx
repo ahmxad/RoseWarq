@@ -1,5 +1,9 @@
-import { useState } from 'react'
+import type { JSONContent } from '@tiptap/core'
+import type { Node } from '@tiptap/pm/model'
+import { useEffect, useRef, useState } from 'react'
 import languages from '../../shared/languages.json'
+import type { OpenedBook } from '../../shared/types'
+import { type ChapterMeta, fromMarkdown, toMarkdown } from './book/markdown'
 import Editor from './editor/Editor'
 
 const fontOf = (code: string): string => languages.find((l) => l.code === code)!.font
@@ -7,31 +11,170 @@ const fontOf = (code: string): string => languages.find((l) => l.code === code)!
 // Urdu has one bundled font, so only the English font can be switched.
 const englishFonts: string[] = [fontOf('en'), fontOf('ur')]
 
+const button = 'rounded border px-3 py-1 disabled:opacity-40'
+
+// Electron puts its own prefix before the message from the main process.
+const message = (error: unknown): string =>
+  String(error).replace(/^.*?Error invoking remote method '[^']*': (Error: )?/, '')
+
+interface Chapter {
+  // A new key gives each loaded chapter a fresh editor.
+  key: number
+  id: number
+  title: string
+  meta: ChapterMeta
+  content: JSONContent
+}
+
 function App(): React.JSX.Element {
-  const [englishFont, setEnglishFont] = useState<string>(fontOf('en'))
+  const [chapter, setChapter] = useState<Chapter | null>(null)
+  const [font, setFont] = useState<string>(fontOf('en'))
+  const [newLang, setNewLang] = useState('ur')
+  const [dirty, setDirty] = useState(false)
+  const [error, setError] = useState('')
+  // The latest edited document; null until the first edit.
+  const edited = useRef<Node | null>(null)
+
+  const load = async (request: () => Promise<OpenedBook | null>): Promise<void> => {
+    if (dirty && !window.confirm('Discard the unsaved changes?')) return
+    setError('')
+    let opened: OpenedBook | null
+    try {
+      opened = await request()
+    } catch (e) {
+      setError(message(e))
+      return
+    }
+    if (!opened) return
+    const { book, text } = opened
+    edited.current = null
+    setDirty(false)
+    try {
+      const { meta, doc } = fromMarkdown(text, book)
+      setFont(book.font)
+      setChapter((old) => ({
+        key: (old?.key ?? 0) + 1,
+        id: book.chapters[0],
+        title: book.title,
+        meta,
+        content: doc
+      }))
+    } catch (e) {
+      // The main process has already moved to this book, so the old text must not stay on screen.
+      setChapter(null)
+      setError(message(e))
+    }
+  }
+
+  const save = async (): Promise<void> => {
+    if (!chapter) return
+    const doc = edited.current
+    try {
+      const text = toMarkdown(doc?.toJSON() ?? chapter.content, chapter.meta)
+      await window.api.book.writeChapter(chapter.id, text, font)
+      setError('')
+      // Typing during the write leaves the chapter unsaved.
+      if (edited.current === doc) setDirty(false)
+    } catch (e) {
+      setError(`Not saved: ${message(e)}`)
+    }
+  }
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      // `code` is the physical key, so this also works with an Urdu keyboard layout.
+      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyS') {
+        event.preventDefault()
+        void save()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  useEffect(() => {
+    if (!dirty) return
+    const block = (event: BeforeUnloadEvent): void => event.preventDefault()
+    window.addEventListener('beforeunload', block)
+    return () => window.removeEventListener('beforeunload', block)
+  }, [dirty])
+
   const style = {
     '--font-ur': `'${fontOf('ur')}'`,
-    '--font-en': `'${englishFont}'`
+    '--font-en': `'${font}'`
   } as React.CSSProperties
 
   return (
     <main className="mx-auto max-w-3xl p-6" style={style}>
-      <label className="mb-3 block text-sm">
-        English font{' '}
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         <select
-          className="rounded border px-2 py-1"
-          value={englishFont}
-          onChange={(e) => setEnglishFont(e.target.value)}
+          className={button}
+          aria-label="New book language"
+          value={newLang}
+          onChange={(e) => setNewLang(e.target.value)}
         >
-          {englishFonts.map((font) => (
-            <option key={font} value={font}>
-              {font.replace(' Variable', '')}
+          {languages.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name}
             </option>
           ))}
         </select>
-      </label>
-      {/* The book language becomes a book setting in M3. */}
-      <Editor bookLang="ur" />
+        <button
+          type="button"
+          className={button}
+          onClick={() => load(() => window.api.book.create(newLang))}
+        >
+          New Book
+        </button>
+        <button type="button" className={button} onClick={() => load(window.api.book.open)}>
+          Open Book
+        </button>
+        <button type="button" className={button} disabled={!chapter} onClick={save}>
+          Save
+        </button>
+        {chapter && (
+          <>
+            <label>
+              English font{' '}
+              <select
+                className="rounded border px-2 py-1"
+                value={font}
+                onChange={(e) => {
+                  setFont(e.target.value)
+                  setDirty(true)
+                }}
+              >
+                {englishFonts.map((name) => (
+                  <option key={name} value={name}>
+                    {name.replace(' Variable', '')}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span dir="auto">
+              {chapter.title}
+              {dirty && ' •'}
+            </span>
+          </>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="mb-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {chapter && (
+        <Editor
+          key={chapter.key}
+          lang={chapter.meta.lang}
+          dir={chapter.meta.dir}
+          content={chapter.content}
+          onChange={(doc) => {
+            edited.current = doc
+            setDirty(true)
+          }}
+        />
+      )}
     </main>
   )
 }
