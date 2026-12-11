@@ -45,4 +45,10 @@ export interface Api {
     setChapters: (ids: number[]) => Promise<void>
     setFont: (font: string) => Promise<void>
   }
+  pdf: {
+    // Asks where to save; false = cancelled.
+    choose: (title: string) => Promise<boolean>
+    // Writes the current page to the chosen file.
+    print: () => Promise<void>
+  }
 }
