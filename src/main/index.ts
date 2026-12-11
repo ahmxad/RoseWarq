@@ -1,7 +1,8 @@
-import { app, BrowserWindow, session } from 'electron'
+import { app, BrowserWindow, dialog, session } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { registerBookHandlers } from './book'
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -29,6 +30,18 @@ function createWindow(): void {
     if (url !== mainWindow.webContents.getURL()) event.preventDefault()
   })
 
+  // The page blocks closing (and reload) while there are unsaved changes.
+  mainWindow.webContents.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(mainWindow, {
+      type: 'warning',
+      message: 'This chapter has unsaved changes.',
+      buttons: ['Keep editing', 'Discard changes'],
+      defaultId: 0,
+      cancelId: 0
+    })
+    if (choice === 1) event.preventDefault()
+  })
+
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
@@ -47,6 +60,7 @@ app.whenReady().then(() => {
   session.defaultSession.setSpellCheckerEnabled(false)
   session.defaultSession.setSpellCheckerLanguages([])
 
+  registerBookHandlers()
   createWindow()
 
   app.on('activate', () => {
