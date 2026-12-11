@@ -81,8 +81,11 @@ function App(): React.JSX.Element {
   }
 
   // Saves first, so the PDF is the book as it is on disk.
-  const exportPdf = (of: Book): Promise<void> =>
-    swap(async () => {
+  const exportPdf = async (of: Book): Promise<void> => {
+    // The unsaved chapter cannot be saved until the user chooses, so swap would do nothing.
+    if (conflict)
+      return setError('Export PDF waits for your choice: Reload from disk or Keep mine.')
+    await swap(async () => {
       if (!(await window.api.pdf.choose(of.title))) return
       // Again, for text the editor committed while the dialog was open (an IME finishing a word).
       // A failure shows its own reason (the changed-on-disk banner or "Not saved").
@@ -100,6 +103,7 @@ function App(): React.JSX.Element {
         setPrinting(null)
       }
     })
+  }
 
   const openWith = (request: () => Promise<OpenedBook | null>): Promise<void> =>
     swap(async () => {
@@ -212,6 +216,8 @@ function App(): React.JSX.Element {
   const reload = (of: Book, id: number): void => {
     saver.discard()
     setConflict(false)
+    // No save follows that would clear an Export PDF message.
+    setError('')
     void swap(() => show(of, id))
   }
 
