@@ -78,12 +78,12 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Risk: long books make the print render slow/heavy.
 
 ## M6 — Settings and themes
-- [ ] Goal: light/dark/sepia theme, editor font size and line height, recent books; persisted.
-- [ ] Files: `src/main/settings.ts` (`userData/settings.json`, validated on read); preload `api.settings`;
+- [x] Goal: light/dark/sepia theme, editor font size and line height, recent books; persisted.
+- [x] Files: `src/main/settings.ts` (`userData/settings.json`, validated on read); preload `api.settings`;
   `main.css` (theme CSS variables); `src/renderer/src/Settings.tsx`.
-- [ ] Deps: none.
-- [ ] Accept: change theme/size, restart → kept; corrupt `settings.json` → defaults, no crash; reopen recent book works.
-- [ ] Risk: theme colors with low contrast for Nastaliq's thin strokes.
+- [x] Deps: none.
+- [x] Accept: change theme/size, restart → kept; corrupt `settings.json` → defaults, no crash; reopen recent book works.
+- [x] Risk: theme colors with low contrast for Nastaliq's thin strokes.
 
 ## M7 — Search index
 - [ ] Goal: full-text search across the book, rebuildable any time.
