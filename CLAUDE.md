@@ -9,7 +9,8 @@ Windows, macOS, Linux. 4. Minimal code, no extra features.
 
 ## Rules
 - Ask before adding any dependency; pin exact versions.
-- TypeScript strict, explicit types, English comments. Tests only for pure logic.
+- TypeScript strict, explicit types, English comments. Tests: layers, helpers and rules in
+  `docs/TESTING.md` (real files and SQLite, E2E on the built app; no tests of React internals).
 - Security: contextIsolation, sandbox, no nodeIntegration, CSP; file access only via preload.
 - No network or CDN: bundle everything. Only fonts with clear licenses.
 - One milestone at a time. Before done: `npm run typecheck && npm run lint`, then
