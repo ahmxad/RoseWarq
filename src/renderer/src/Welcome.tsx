@@ -246,11 +246,14 @@ function Welcome(props: Props): React.JSX.Element {
         </div>
       </div>
       <Dialog open={help} title={t.helpTitle} onClose={() => setHelp(false)}>
-        <ol className="grid max-w-[34rem] list-decimal gap-2.5 ps-5 text-[14px] leading-relaxed">
-          {t.helpSteps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
+        <div className="flex items-start gap-4">
+          <img src={logo} alt="" width={44} height={44} className="shrink-0" />
+          <ol className="grid max-w-[34rem] list-decimal gap-2.5 ps-5 text-[14px] leading-relaxed">
+            {t.helpSteps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </div>
       </Dialog>
     </div>
   )
