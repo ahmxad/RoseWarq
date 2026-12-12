@@ -139,7 +139,7 @@ function Toolbar({ editor, lang, readOnly, font, fonts, onFont }: Props): React.
         >
           {state.dir === 'rtl' ? 'RTL' : 'LTR'}
         </span>
-        <span className="text-[12px] text-ink-muted max-lg:hidden">
+        <span className="text-[12px] text-ink-muted max-lg:sr-only">
           {state.dir === 'rtl' ? t.rtl : t.ltr}
         </span>
       </button>
