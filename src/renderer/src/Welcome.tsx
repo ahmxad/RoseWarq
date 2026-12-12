@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import languages from '../../shared/languages.json'
 import { type UiLang, uiLangs } from '../../shared/settings'
 import type { RecentBook } from '../../shared/types'
+import logo from './assets/logo.png'
 import { useStrings } from './strings'
 import Dialog from './ui/Dialog'
 import Icon from './ui/Icon'
@@ -55,14 +56,18 @@ function Welcome(props: Props): React.JSX.Element {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-[60rem] px-8 pt-14 pb-10">
         <header className="mb-10 flex items-start justify-between gap-6">
-          <div>
-            <h1
-              lang="en"
-              className="font-['Lora_Variable'] text-[30px] font-semibold tracking-tight"
-            >
-              RoseWarq
-            </h1>
-            <p className="mt-1 text-[14px] text-ink-muted">{t.tagline}</p>
+          <div className="flex items-center gap-3.5">
+            {/* Decorative: the title next to it already names the app. */}
+            <img src={logo} alt="" width={52} height={52} className="logo shrink-0" />
+            <div>
+              <h1
+                lang="en"
+                className="font-['Lora_Variable'] text-[30px] font-semibold tracking-tight"
+              >
+                RoseWarq
+              </h1>
+              <p className="mt-1 text-[14px] text-ink-muted">{t.tagline}</p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <div
