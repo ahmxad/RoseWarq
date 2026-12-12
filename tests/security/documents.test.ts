@@ -50,9 +50,8 @@ describe('odd book content', () => {
       '<!-- rw lang=en dir=ltr -->',
       '<!-- unclosed comment',
       '> > > > > > > > > > deep',
-      // Past about 350 levels the Markdown library overflows the stack; the app then shows an
-      // error for that chapter and writes nothing (docs/TESTING.md, known limits).
-      '- '.repeat(200) + 'nested',
+      // The deepest nesting allowed; one more is refused (markdown.test.ts, nesting limit).
+      '- '.repeat(100) + 'nested',
       '\u0000\u0001\u0002',
       ...odd
     ]

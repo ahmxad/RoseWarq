@@ -1,7 +1,14 @@
 import { getSchema, type JSONContent } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { describe, expect, it } from 'vitest'
-import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './markdown'
+import {
+  type ChapterMeta,
+  fromMarkdown,
+  isLossless,
+  MAX_NESTING,
+  nesting,
+  toMarkdown
+} from './markdown'
 
 const chapter: ChapterMeta = { title: 'باب: "اول"', lang: 'ur', dir: 'rtl' }
 const ur = { lang: 'ur', dir: 'rtl' }
@@ -150,5 +157,38 @@ describe('round-trip guard', () => {
       expect(() => schema.nodeFromJSON(doc).check(), body).not.toThrow()
     }
     expect(isLossless('---\nauthor: me\n---\ntext', chapter)).toBe(false)
+  })
+})
+
+describe('nesting limit', () => {
+  const deep = (levels: number): Record<string, string> => ({
+    bullets: '- '.repeat(levels) + 'x',
+    numbers: '1. '.repeat(levels) + 'x',
+    quotes: '> '.repeat(levels) + 'x',
+    'tight quotes': '>'.repeat(levels) + 'x',
+    indented: Array.from({ length: levels }, (_, i) => `${'  '.repeat(i)}- level ${i + 1}`).join(
+      '\n'
+    )
+  })
+
+  it(`opens ${MAX_NESTING} levels of lists and quotes`, () => {
+    for (const [kind, body] of Object.entries(deep(MAX_NESTING))) {
+      expect(nesting(body), kind).toBe(MAX_NESTING)
+      expect(() => fromMarkdown(body, chapter), kind).not.toThrow()
+    }
+  })
+
+  it('refuses one level more with a message, before parsing', () => {
+    for (const [kind, body] of Object.entries(deep(MAX_NESTING + 1))) {
+      expect(() => fromMarkdown(`---\ntitle: x\n---\n${body}`, chapter), kind).toThrow(
+        `nests lists or quotes ${MAX_NESTING + 1} levels deep, and RoseWarq opens at most ${MAX_NESTING}`
+      )
+    }
+  })
+
+  it('counts ordinary text, front matter and mixed signs sensibly', () => {
+    expect(nesting('plain\n\n# heading\n---')).toBe(0)
+    expect(nesting('- a\n  - b\n    > c\n')).toBe(3)
+    expect(nesting('> - 1. x')).toBe(3)
   })
 })

@@ -128,11 +128,36 @@ export function toMarkdown(doc: JSONContent, chapter: ChapterMeta): string {
   return `${frontMatter(title, lang, dir)}${body}\n`
 }
 
+// The Markdown library overflows the stack past about 350 nested lists or quotes; Word stops at 9.
+export const MAX_NESTING = 100
+
+// The deepest list or quote nesting: indentation (2 columns a level) plus "-", "1." and ">" signs.
+export function nesting(body: string): number {
+  let deepest = 0
+  for (const [, indent, signs] of body.matchAll(
+    /^([ \t]*)((?:(?:[-+*]|\d{1,9}[.)])[ \t]+|>[ \t]*)*)/gm
+  )) {
+    const columns = indent.replace(/\t/g, '    ').length
+    deepest = Math.max(
+      deepest,
+      Math.floor(columns / 2) + (signs.match(/[-+*>]|\d[.)]/g)?.length ?? 0)
+    )
+  }
+  return deepest
+}
+
 export function fromMarkdown(
   text: string,
   fallback: Omit<ChapterMeta, 'title'>
 ): { meta: ChapterMeta; doc: JSONContent } {
   const { values, body: raw } = splitChapter(text)
+  const depth = nesting(raw)
+  if (depth > MAX_NESTING) {
+    throw new Error(
+      `This chapter nests lists or quotes ${depth} levels deep, and RoseWarq opens at most ${MAX_NESTING}. ` +
+        'The file was not changed; reduce the nesting in another editor to open it.'
+    )
+  }
   const dir = values.get('dir')
   const meta: ChapterMeta = {
     title: readTitle(text),
