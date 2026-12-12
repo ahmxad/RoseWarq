@@ -51,6 +51,8 @@ async function createWindow(): Promise<void> {
 
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('org.rosewarq.app')
+  // Packaged macOS builds take the dock icon from icon.icns; in dev it would be Electron's.
+  if (is.dev) app.dock?.setIcon(icon)
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
