@@ -13,7 +13,9 @@ import Editor from './editor/Editor'
 import ExportDialog from './export/ExportDialog'
 import { chapterHtml } from './export/print'
 import Search from './Search'
+import Header from './Header'
 import Settings from './Settings'
+import StatusBar from './StatusBar'
 import Welcome from './Welcome'
 import { strings, StringsContext } from './strings'
 
@@ -22,7 +24,9 @@ const fontOf = (code: string): string => languages.find((l) => l.code === code)!
 // Urdu has one bundled font, so only the English font can be switched.
 const englishFonts: string[] = [fontOf('en'), fontOf('ur')]
 
-const button = 'rounded border px-3 py-1 disabled:opacity-40'
+// A bar above the manuscript for a problem that needs the user.
+const notice =
+  'flex shrink-0 items-center gap-3 border-b border-warning/40 bg-warning/10 px-4 py-2 text-[13px]'
 
 // Electron puts its own prefix before the message from the main process.
 const message = (error: unknown): string =>
@@ -56,6 +60,9 @@ function App(): React.JSX.Element {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [binderOpen, setBinderOpen] = useState(true)
+  // The open chapter's word count, from the editor.
+  const [words, setWords] = useState(0)
   // HTML of every chapter, only while a PDF is being made.
   const [printing, setPrinting] = useState<string[] | null>(null)
   const [saver] = useState(() =>
@@ -310,6 +317,9 @@ function App(): React.JSX.Element {
     void swap(() => show(of, id))
   }
 
+  const chapterIndex = chapter && book ? book.chapters.indexOf(chapter.id) + 1 : 0
+  const chapterName = (chapter && library?.titles[chapter.id]) || t.chapter(chapterIndex)
+
   const style = {
     '--font-ur': `'${fontOf('ur')}'`,
     '--font-en': `'${book?.font ?? fontOf('en')}'`,
@@ -336,86 +346,63 @@ function App(): React.JSX.Element {
           />
         )}
         {library && book && (
-          <main className="mx-auto max-w-5xl p-6">
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-              <button type="button" className={button} onClick={goLibrary}>
-                {t.library}
-              </button>
-              <button type="button" className={button} onClick={() => setSettingsOpen(true)}>
-                {t.settings}
-              </button>
-              {book && (
-                <>
-                  <button type="button" className={button} onClick={() => setExportOpen(true)}>
-                    {t.export}
-                  </button>
-                  <label>
-                    English font{' '}
-                    <select
-                      className="rounded border px-2 py-1"
-                      value={book.font}
-                      onChange={(e) => setFont(e.target.value)}
-                    >
-                      {englishFonts.map((name) => (
-                        <option key={name} value={name}>
-                          {name.replace(' Variable', '')}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <span dir="auto">{book.title}</span>
-                  <button
-                    type="button"
-                    className={button}
-                    aria-expanded={searchOpen}
-                    onClick={() => setSearchOpen((open) => !open)}
-                  >
-                    {t.search}
-                  </button>
-                </>
+          <div className="flex h-full flex-col">
+            <Header
+              title={book.title}
+              chapterTitle={chapterName}
+              binderOpen={binderOpen}
+              searchOpen={searchOpen}
+              onLibrary={goLibrary}
+              onBinder={() => setBinderOpen((open) => !open)}
+              onSearch={() => setSearchOpen((open) => !open)}
+              onExport={() => setExportOpen(true)}
+              onFocus={() => {}}
+              onSettings={() => setSettingsOpen(true)}
+            />
+            <div className="relative flex min-h-0 flex-1">
+              {binderOpen && (
+                <aside className="w-[232px] shrink-0 overflow-y-auto border-e border-border bg-sidebar p-3">
+                  <Sidebar
+                    chapters={book.chapters}
+                    titles={library.titles}
+                    activeId={chapter?.id}
+                    onSelect={(id) => swap(() => show(book, id))}
+                    onRename={(title) => chapter && rename(chapter.id, title)}
+                    onMove={(offset) => chapter && move(book, chapter.id, offset)}
+                    onAdd={() => addChapter(book)}
+                  />
+                </aside>
               )}
-            </div>
-            {error && (
-              <p role="alert" className="mb-3 text-sm text-danger">
-                {error}
-              </p>
-            )}
-            <div className="flex items-start gap-6">
-              <Sidebar
-                chapters={book.chapters}
-                titles={library.titles}
-                activeId={chapter?.id}
-                onSelect={(id) => swap(() => show(book, id))}
-                onRename={(title) => chapter && rename(chapter.id, title)}
-                onMove={(offset) => chapter && move(book, chapter.id, offset)}
-                onAdd={() => addChapter(book)}
-              />
-              <div className="min-w-0 flex-1">
+              <main className="flex min-w-0 flex-1 flex-col">
+                {error && (
+                  <p role="alert" className={`${notice} border-danger/40 bg-danger/5 text-danger`}>
+                    {error}
+                  </p>
+                )}
                 {chapter?.locked && (
-                  <p role="status" className="mb-3 rounded border border-warning p-2 text-sm">
-                    This chapter has content RoseWarq cannot keep (such as tables, images, code or
-                    HTML).{' '}
+                  <p role="status" className={notice}>
+                    <span>{t.lossy}</span>
                     <button
                       type="button"
-                      className={button}
+                      className="btn h-7 shrink-0"
                       onClick={() => setChapter({ ...chapter, locked: false })}
                     >
-                      Edit anyway
+                      {t.editAnyway}
                     </button>
                   </p>
                 )}
                 {chapter && conflict && (
-                  <p role="status" className="mb-3 rounded border border-warning p-2 text-sm">
-                    Another program changed this chapter on disk.{' '}
+                  <p role="status" className={notice}>
+                    <span>{t.conflict}</span>
                     <button
                       type="button"
-                      className={button}
+                      className="btn h-7 shrink-0"
                       onClick={() => reload(book, chapter.id)}
                     >
-                      Reload from disk
-                    </button>{' '}
-                    <button type="button" className={button} onClick={keepMine}>
-                      Keep mine
+                      {t.reload}
+                    </button>
+                    <button type="button" className="btn h-7 shrink-0" onClick={keepMine}>
+                      {t.keepMine}
                     </button>
                   </p>
                 )}
@@ -427,9 +414,14 @@ function App(): React.JSX.Element {
                     content={chapter.content}
                     readOnly={chapter.locked || conflict}
                     onChange={onChange}
+                    onWords={setWords}
+                    font={book.font}
+                    fonts={englishFonts}
+                    onFont={setFont}
                   />
                 )}
-              </div>
+                <StatusBar index={chapterIndex} count={book.chapters.length} words={words} />
+              </main>
               {searchOpen && (
                 <Search
                   key={openCount}
@@ -442,7 +434,7 @@ function App(): React.JSX.Element {
                 />
               )}
             </div>
-          </main>
+          </div>
         )}
         <Settings
           open={settingsOpen}

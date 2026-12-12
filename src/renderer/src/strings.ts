@@ -193,6 +193,9 @@ const ur: Strings = {
 
 export const strings: Record<UiLang, Strings> = { en, ur }
 
+// Shortcut labels: Cmd on macOS, Ctrl elsewhere, as the shortcuts in App check.
+export const mod = navigator.userAgent.includes('Mac') ? '⌘' : 'Ctrl+'
+
 export const StringsContext = createContext<Strings>(en)
 
 export const useStrings = (): Strings => useContext(StringsContext)
