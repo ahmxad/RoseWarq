@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto'
-import { BrowserWindow, dialog, ipcMain } from 'electron'
+import { BrowserWindow, dialog } from 'electron'
 import { rename, rm, writeFile } from 'fs/promises'
 import type { ExportKind } from '../shared/types'
+import * as ipc from './ipc'
 
 const filters: Record<ExportKind, Electron.FileFilter> = {
   pdf: { name: 'PDF', extensions: ['pdf'] },
@@ -28,7 +29,7 @@ async function writeChosen(kind: ExportKind, data: Uint8Array): Promise<void> {
 }
 
 export function registerExportHandlers(): void {
-  ipcMain.handle('export:choose', async (event, title: string, kind: ExportKind) => {
+  ipc.handle('export:choose', async (event, title: string, kind: ExportKind) => {
     if (!Object.hasOwn(filters, kind)) throw new Error('Unknown export')
     const name =
       String(title)
@@ -43,13 +44,13 @@ export function registerExportHandlers(): void {
   })
 
   // Prints the page as it is now: the renderer shows only the book while printing.
-  ipcMain.handle('export:pdf', async (event) =>
+  ipc.handle('export:pdf', async (event) =>
     writeChosen('pdf', await event.sender.printToPDF({ pageSize: 'A4', preferCSSPageSize: true }))
   )
 
   // The renderer builds the document; only its bytes come here.
   for (const kind of ['docx', 'epub'] as const) {
-    ipcMain.handle(`export:${kind}`, (_, data: unknown) => {
+    ipc.handle(`export:${kind}`, (_, data: unknown) => {
       if (!(data instanceof Uint8Array)) throw new Error('Not a document')
       return writeChosen(kind, data)
     })

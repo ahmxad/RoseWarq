@@ -1,7 +1,8 @@
-import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
 import { resolve } from 'path'
 import type { OpenedBook, RecentBook } from '../shared/types'
 import * as files from './bookFiles'
+import * as ipc from './ipc'
 import { openIndex, updateIndex } from './search'
 import { getSettings, updateSettings } from './settings'
 
@@ -41,7 +42,7 @@ function handle<A extends unknown[]>(
   channel: string,
   run: (folder: string, ...args: A) => Promise<unknown>
 ): void {
-  ipcMain.handle(channel, (_, ...args) => {
+  ipc.handle(channel, (_, ...args) => {
     if (!root) throw new Error('No book is open')
     return run(root, ...(args as A))
   })
@@ -61,17 +62,17 @@ function handleChange<A extends unknown[]>(
 
 export function registerBookHandlers(): void {
   // `--book=<folder>` opens that book on start.
-  ipcMain.handle('book:startup', () => {
+  ipc.handle('book:startup', () => {
     const folder = app.commandLine.getSwitchValue('book')
     return folder ? load(resolve(folder), files.openBook) : null
   })
-  ipcMain.handle('book:create', (event, lang: string, title: unknown, font: unknown) =>
+  ipc.handle('book:create', (event, lang: string, title: unknown, font: unknown) =>
     choose(event, 'New book: choose an empty folder', (folder) =>
       files.createBook(folder, lang, title, font)
     )
   )
-  ipcMain.handle('book:open', (event) => choose(event, 'Open book folder', files.openBook))
-  ipcMain.handle('book:openRecent', async (_, folder: string) => {
+  ipc.handle('book:open', (event) => choose(event, 'Open book folder', files.openBook))
+  ipc.handle('book:openRecent', async (_, folder: string) => {
     if (!(await getSettings()).recent.includes(folder)) throw new Error('Not a recent book')
     try {
       return await load(folder, files.openBook)
@@ -82,7 +83,7 @@ export function registerBookHandlers(): void {
   })
   // Title and language of each recent book, for the welcome screen. Reads only; a book that cannot
   // be read is listed as broken and left as it is.
-  ipcMain.handle('book:recentInfo', async (): Promise<RecentBook[]> =>
+  ipc.handle('book:recentInfo', async (): Promise<RecentBook[]> =>
     Promise.all(
       (await getSettings()).recent.map(async (folder) => {
         try {
