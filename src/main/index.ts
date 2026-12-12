@@ -71,6 +71,13 @@ app.whenReady().then(() => {
   })
 })
 
+// A quit waits for the last save (beforeunload), then the window closes itself. On macOS the app
+// must still quit then, not stay in the dock as it does when only the window is closed.
+let quitting = false
+app.on('before-quit', () => {
+  quitting = true
+})
+
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  if (process.platform !== 'darwin' || quitting) app.quit()
 })
