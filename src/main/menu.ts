@@ -352,8 +352,9 @@ export function contextTemplate(
   ]
 }
 
-export function registerMenuHandlers(): void {
-  const mac = process.platform === 'darwin'
+// `platform` is a parameter so tests can check the Windows and Linux bar on any OS.
+export function registerMenuHandlers(platform: NodeJS.Platform = process.platform): void {
+  const mac = platform === 'darwin'
   let state = validMenuState(null)
   let built = ''
   let overlay = ''
