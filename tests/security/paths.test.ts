@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, symlink, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
 import { inside, readBook, readChapter, writeChapter } from '../../src/main/bookFiles'
+import { createSnapshot, listSnapshots, removeSnapshot } from '../../src/main/snapshots'
 import { chapterFile, createTestBook } from '../support/factories'
 import { tempDir } from '../support/tempDir'
 
@@ -48,6 +49,32 @@ describe('paths inside the book folder', () => {
     await writeFile(join(parent, 'other.json'), '{}')
     await symlink(join(parent, 'other.json'), join(root, 'book.json'))
     await expect(readBook(root)).rejects.toThrow('outside')
+  })
+
+  it.skipIf(!posix)('never writes or lists snapshots through a link out of the book', async () => {
+    const parent = await tempDir()
+    const root = join(parent, 'book')
+    const elsewhere = join(parent, 'elsewhere')
+    await mkdir(elsewhere)
+    await mkdir(root)
+    await createTestBook(root)
+    await symlink(elsewhere, join(root, '.rosewarq'))
+    await expect(createSnapshot(root, 1, '')).rejects.toThrow('outside')
+    await expect(listSnapshots(root, 1)).rejects.toThrow('outside')
+    expect(await readdir(elsewhere)).toEqual([])
+
+    // A snapshot file that links out is skipped, and deleting it leaves the target alone.
+    const { rm } = await import('fs/promises')
+    await rm(join(root, '.rosewarq'))
+    const snap = await createSnapshot(root, 1, '')
+    const folder = join(root, '.rosewarq', 'snapshots', '0001')
+    const secret = join(elsewhere, 'secret.md')
+    await writeFile(secret, 'secret')
+    await rm(join(folder, `${snap.id}.md`))
+    await symlink(secret, join(folder, `${snap.id}.md`))
+    expect(await listSnapshots(root, 1)).toEqual([])
+    await expect(removeSnapshot(root, 1, snap.id)).rejects.toThrow('outside')
+    expect(await readFile(secret, 'utf8')).toBe('secret')
   })
 
   it('fails cleanly when a file is a folder, and keeps the folder', async () => {
