@@ -58,7 +58,7 @@ jobs:
       - run: npm ci
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npx electron-vite build
-      - run: xvfb-run -a npx playwright test --project e2e e2e/export.spec.ts
+      - run: xvfb-run -a npx playwright test --project=e2e e2e/export.spec.ts
       - name: Run EPUBCheck
         run: |
           curl -sSfL -o "$RUNNER_TEMP/epubcheck.zip" \
