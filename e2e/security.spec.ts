@@ -36,7 +36,7 @@ test.describe('Electron security @security', () => {
       process: 'undefined',
       module: 'undefined',
       electron: 'undefined',
-      api: ['book', 'export', 'search', 'settings']
+      api: ['book', 'export', 'menu', 'search', 'settings']
     })
     // The api is frozen by contextBridge: the page cannot swap a method.
     const replaced = await page.evaluate(() => {
