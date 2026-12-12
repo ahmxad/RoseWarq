@@ -1,4 +1,5 @@
-import { readFile, stat } from 'fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'fs/promises'
+import { join } from 'path'
 import { createTestBook, english, mixed } from '../tests/support/factories'
 import { docxParagraphs, epubFiles, pdfFacts, zipFirstName } from '../tests/support/exports'
 import { answerSave, editor, expect, test, type Launched } from './fixtures'
@@ -35,6 +36,10 @@ test.describe('Export', () => {
         { title: 'Second', body: english, lang: 'en', dir: 'ltr' }
       ]
     })
+    // Notes sit in the book folder but are never part of an export.
+    await mkdir(join(work, 'notes', 'chapters'), { recursive: true })
+    await writeFile(join(work, 'notes', 'book.md'), 'NOTE-TEXT for the book\n')
+    await writeFile(join(work, 'notes', 'chapters', '0001.md'), 'NOTE-TEXT نوٹ\n')
   })
 
   test('Given a two-chapter book, when the writer exports a PDF, then the file is a whole PDF with a page per chapter', async ({
@@ -63,6 +68,7 @@ test.describe('Export', () => {
     expect(texts.at(-1)).toBe(english)
     expect(paragraphs.find((p) => p.text.startsWith('یہ'))!.bidi).toBe(true)
     expect(paragraphs.find((p) => p.text === english)!.bidi).toBe(false)
+    expect(texts.join('\n')).not.toContain('NOTE-TEXT')
   })
 
   test('Given a two-chapter book, when the writer exports EPUB, then it is a valid package with the font', async ({
@@ -78,6 +84,7 @@ test.describe('Export', () => {
     expect(files['EPUB/content.opf']).toContain('<spine page-progression-direction="rtl">')
     expect(files['EPUB/chapter-1.xhtml']).toMatch(/<html [^>]*lang="ur" dir="rtl"/)
     expect(files['EPUB/chapter-2.xhtml']).toMatch(/<html [^>]*lang="en" dir="ltr"/)
+    expect(Object.values(files).join('\n')).not.toContain('NOTE-TEXT')
     expect(files['EPUB/fonts/NotoNastaliqUrdu.ttf']).toMatch(/^<\d+ bytes>$/)
     expect(files['EPUB/fonts/Lora-normal.woff2']).toMatch(/^<\d+ bytes>$/)
   })
