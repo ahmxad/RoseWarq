@@ -19,6 +19,8 @@ interface Props {
   font: string
   fonts: string[]
   onFont: (font: string) => void
+  // Focus mode: the manuscript alone, without the toolbar.
+  focus: boolean
 }
 
 function Editor(props: Props): React.JSX.Element {
@@ -59,14 +61,16 @@ function Editor(props: Props): React.JSX.Element {
 
   return (
     <>
-      <Toolbar
-        editor={editor}
-        lang={lang}
-        readOnly={readOnly}
-        font={props.font}
-        fonts={props.fonts}
-        onFont={props.onFont}
-      />
+      {!props.focus && (
+        <Toolbar
+          editor={editor}
+          lang={lang}
+          readOnly={readOnly}
+          font={props.font}
+          fonts={props.fonts}
+          onFont={props.onFont}
+        />
+      )}
       <div className="canvas" onMouseDown={onPaperDown}>
         <div className="paper" onMouseDown={onPaperDown}>
           <EditorContent editor={editor} />
