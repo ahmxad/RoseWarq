@@ -174,7 +174,8 @@ test.describe('Accessibility @a11y', () => {
   }) => {
     await createTestBook(work)
     const { page } = await launch(`--book=${work}`)
-    await expect(editor(page)).toBeVisible()
+    // The text takes the caret once the window is active; a key pressed before then is overtaken.
+    await expect(editor(page)).toBeFocused()
     for (const [button, dialog] of [
       ['Export', 'Export book'],
       [/^Settings/, 'Settings']

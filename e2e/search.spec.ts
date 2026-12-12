@@ -14,6 +14,8 @@ test('Given a book with Urdu and English chapters, when the writer searches, the
   })
   const { page } = await launch(`--book=${work}`)
   await expect(editor(page)).toContainText('گاؤں')
+  // The text takes the caret once the window is active; a key pressed before then is overtaken.
+  await expect(editor(page)).toBeFocused()
 
   await page.keyboard.press('ControlOrMeta+Shift+H')
   const panel = page.getByRole('complementary', { name: 'Inspector' })
