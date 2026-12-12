@@ -16,6 +16,15 @@ describe('firstStrongDir', () => {
     expect(firstStrongDir('1. "Book"')).toBe('ltr')
     expect(firstStrongDir('ـBook')).toBe('ltr')
   })
+
+  it('reads Arabic as right to left and looks past leading space, ZWNJ and marks', () => {
+    expect(firstStrongDir('بسم اللہ')).toBe('rtl')
+    expect(firstStrongDir('\u200C\u200D  \n\tکتاب')).toBe('rtl')
+    expect(firstStrongDir('   2024: The year')).toBe('ltr')
+    expect(firstStrongDir('🙂 ★ — … ۔ ؟')).toBeNull()
+    // A paragraph that starts with English in an Urdu book is left to right.
+    expect(firstStrongDir('“Hello” کہا')).toBe('ltr')
+  })
 })
 
 describe('langFor', () => {
