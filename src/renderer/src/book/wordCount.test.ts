@@ -14,6 +14,16 @@ describe('countWords', () => {
     expect(countWords('خوب‌صورت')).toBe(1)
     expect(countWords(' ، ۔ … ')).toBe(0)
   })
+
+  it('ignores runs of spaces and newlines, and counts mixed scripts', () => {
+    expect(countWords('')).toBe(0)
+    expect(countWords('one   two\n\nthree\tfour')).toBe(4)
+    expect(countWords('یہ English ہے\nاور 2 more')).toBe(6)
+  })
+
+  it('counts a long text without missing words', () => {
+    expect(countWords('کتاب book '.repeat(50_000))).toBe(100_000)
+  })
 })
 
 describe('chapterWords', () => {
