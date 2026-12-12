@@ -457,6 +457,7 @@ function App(): React.JSX.Element {
         if (theme) changeSettings({ ...settings, theme })
       }
     },
+    'insert.sceneBreak': edit((c) => c.setHorizontalRule()),
     'format.paragraph': edit((c) => c.setParagraph(), format?.block === 'p'),
     'format.heading1': edit((c) => c.setHeading({ level: 1 }), format?.block === '1'),
     'format.heading2': edit((c) => c.setHeading({ level: 2 }), format?.block === '2'),

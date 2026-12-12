@@ -37,7 +37,7 @@ const roundTrip = (...content: JSONContent[]): void => {
   // Compare through JSON, and ignore list attributes the editor fills with defaults.
   const plain = JSON.parse(
     JSON.stringify(loaded.doc.content, (key, value) =>
-      (key === 'attrs' && value && !('lang' in value)) || (key === 'content' && !value.length)
+      (key === 'attrs' && value && !('lang' in value)) || (key === 'content' && !value?.length)
         ? undefined
         : value
     )
@@ -70,6 +70,17 @@ describe('chapter Markdown', () => {
       wrap('blockquote', p(en, text('quoted')), p(ur, text('اقتباس'))),
       p(ur, text('بعد'))
     )
+  })
+
+  it('keeps scene breaks between paragraphs of either direction', () => {
+    const hr: JSONContent = { type: 'horizontalRule' }
+    roundTrip(p(ur, text('پہلا منظر')), hr, p(en, text('Second scene')), hr, p(ur, text('آخر')))
+    roundTrip(hr, p(ur, text('بعد')))
+    const markdown = toMarkdown(
+      { type: 'doc', content: [p(ur, text('ا')), hr, p(ur, text('ب'))] },
+      chapter
+    )
+    expect(markdown.slice(markdown.indexOf('---\n\n') + 5)).toBe('ا\n\n---\n\nب\n')
   })
 
   it('keeps text that looks like Markdown syntax as text', () => {
