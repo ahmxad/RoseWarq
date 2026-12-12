@@ -29,7 +29,9 @@ const bookOps: [string, ...unknown[]][] = [
   ['book:renameChapter', 1, 'x'],
   ['book:addChapter'],
   ['book:setChapters', [1]],
-  ['book:setFont', 'x']
+  ['book:setFont', 'x'],
+  ['book:readNote', 'book'],
+  ['book:writeNote', 'book', 'x']
 ]
 
 async function openBook(): Promise<string> {
@@ -75,6 +77,17 @@ describe('Given an open book', () => {
     }
     expect(await readFile(join(folder, 'chapters', '0001.md'), 'utf8')).toBe(before)
     expect(await readFile(join(folder, 'book.json'), 'utf8')).toBe(book)
+  })
+
+  it('keeps notes inside notes/', async () => {
+    const folder = await openBook()
+    const before = await readFile(join(folder, 'chapters', '0001.md'), 'utf8')
+    for (const target of [...badIds, 'notes', '../book.json', '/etc/passwd']) {
+      await expect(invoke('book:readNote', target), String(target)).rejects.toThrow()
+      await expect(invoke('book:writeNote', target, 'x'), String(target)).rejects.toThrow()
+    }
+    expect(await readFile(join(folder, 'chapters', '0001.md'), 'utf8')).toBe(before)
+    expect(await readdir(join(folder, 'notes'))).toEqual([])
   })
 
   it('reorders only the same chapters', async () => {

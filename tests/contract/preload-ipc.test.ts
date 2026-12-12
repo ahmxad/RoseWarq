@@ -38,7 +38,9 @@ describe('preload API', () => {
         'renameChapter',
         'addChapter',
         'setChapters',
-        'setFont'
+        'setFont',
+        'readNote',
+        'writeNote'
       ],
       export: ['choose', 'pdf', 'docx', 'epub'],
       search: ['query', 'rebuild'],

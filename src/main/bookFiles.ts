@@ -272,6 +272,43 @@ export async function setChapters(root: string, chapters: number[]): Promise<voi
   await writeBook(root, { ...book, chapters })
 }
 
+// Notes sit beside the chapters, never in book.json, so counts, search and exports never see them.
+export type NoteTarget = 'book' | number
+
+async function notePath(root: string, target: unknown): Promise<string> {
+  if (target === 'book') return join('notes', 'book.md')
+  await bookWith(root, target as number)
+  return join('notes', chapterPath(target as number))
+}
+
+const statOf = async (root: string, path: string): Promise<number | null> =>
+  (await stat(await inside(root, path)).catch(() => null))?.mtimeMs ?? null
+
+// null when the note was never written.
+export async function readNote(root: string, target: NoteTarget): Promise<ChapterFile | null> {
+  const path = await notePath(root, target)
+  const mtime = await statOf(root, path)
+  if (mtime === null) return null
+  return { text: await readFile(await inside(root, path), 'utf8'), mtime }
+}
+
+// `mtime` from the last read or write; null = the note must not exist yet; undefined skips the check.
+export async function writeNote(
+  root: string,
+  target: NoteTarget,
+  text: string,
+  mtime?: number | null
+): Promise<number> {
+  if (typeof text !== 'string') throw new Error('Nothing to save')
+  const path = await notePath(root, target)
+  if (mtime !== undefined && (await statOf(root, path)) !== mtime) {
+    throw new Error('This note was changed on disk by another program')
+  }
+  await mkdir(await inside(root, dirname(path)), { recursive: true })
+  await writeAtomic(root, path, text)
+  return (await statOf(root, path))!
+}
+
 export async function setFont(root: string, font: string): Promise<void> {
   if (typeof font !== 'string') throw new Error('Not a font')
   await writeBook(root, { ...(await readBook(root)), font })

@@ -2,7 +2,7 @@
 import { readdir, rm, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { describe, expect, it, vi } from 'vitest'
-import { writeChapter } from '../../src/main/bookFiles'
+import { writeChapter, writeNote } from '../../src/main/bookFiles'
 import type { SearchResults } from '../../src/shared/types'
 import { chapterFile, createTestBook, english, mixed, urdu } from '../support/factories'
 import { tempDir } from '../support/tempDir'
@@ -61,6 +61,14 @@ describe('Given an indexed book', () => {
     await updateIndex()
     expect(await ids('mountain')).toEqual([2])
     expect(await ids('village')).toEqual([3])
+  })
+
+  it('when notes hold a word, then searching finds no chapter for it', async () => {
+    const { root } = await openTestBook()
+    await writeNote(root, 'book', 'zebra\n')
+    await writeNote(root, 1, 'zebra\n')
+    await updateIndex()
+    expect(await ids('zebra')).toEqual([])
   })
 
   it('when a chapter leaves book.json, then it leaves the results', async () => {
