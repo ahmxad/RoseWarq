@@ -133,7 +133,8 @@ export function bookEpub(texts: string[], book: Book, fonts: FontFile[]): Uint8A
     const { meta, doc } = fromMarkdown(text, book)
     const title = readTitle(text) || `Chapter ${index + 1}`
     const name = `chapter-${index + 1}.xhtml`
-    const body = chapterXhtml(doc, meta.dir, meta.lang)
+    // The title has the chapter's direction and language, from the root element.
+    const body = `<h1>${escape(title)}</h1>\n${chapterXhtml(doc, meta.dir, meta.lang)}`
     return { name, title, file: xhtml(title, meta.lang, meta.dir, 'style.css', body) }
   })
   const toc = chapters
