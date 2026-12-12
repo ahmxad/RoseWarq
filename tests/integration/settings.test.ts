@@ -38,7 +38,12 @@ describe('settings file', () => {
       theme: 'sepia',
       uiLang: 'ur',
       fontSize: 26,
-      lineHeight: 2.6
+      lineHeight: 2.6,
+      inspector: true,
+      inspectorTab: 'statistics',
+      inspectorWidth: 360,
+      typewriter: true,
+      sessionGoal: 750
     }
     expect(await electron.invoke('settings:set', wanted)).toEqual(wanted)
     const second = await start(userData)
