@@ -131,6 +131,13 @@ function App(): React.JSX.Element {
       await window.api.export.docx(await bookDocx(texts, of))
     })
 
+  const exportEpub = (of: Book): Promise<void> =>
+    exportBook(of, 'epub', async (texts) => {
+      // Loaded on first use, like the DOCX code.
+      const { bookEpub, bookFonts } = await import('./export/epub')
+      await window.api.export.epub(bookEpub(texts, of, await bookFonts(of)))
+    })
+
   const openWith = async (request: () => Promise<OpenedBook | null>): Promise<void> => {
     await swap(async () => {
       const opened = await request()
@@ -333,6 +340,9 @@ function App(): React.JSX.Element {
             </button>
             <button type="button" className={button} onClick={() => exportDocx(book)}>
               Export DOCX
+            </button>
+            <button type="button" className={button} onClick={() => exportEpub(book)}>
+              Export EPUB
             </button>
             <label>
               English font{' '}
