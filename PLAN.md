@@ -124,9 +124,9 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Risk: a match across formatting boundaries; replacing in a chapter another program changed.
 
 ## M13 — Snapshots and import
-- [ ] Goal: chapter snapshots with compare and safe restore; Markdown and plain-text import.
-- [ ] Files: `.rosewarq/snapshots/0001/<time>.md` (atomic; restore snapshots the current text first); small line diff;
+- [x] Goal: chapter snapshots with compare and safe restore; Markdown and plain-text import.
+- [x] Files: `.rosewarq/snapshots/0001/<time>.md` (atomic; restore snapshots the current text first); small line diff;
   import preview, new chapter ids, atomic `book.json`, index update.
-- [ ] Deps: none.
-- [ ] Accept: snapshots never in chapters, counts, search or exports; restore is reversible; import never overwrites.
-- [ ] Risk: snapshot folders growing large (no automatic pruning).
+- [x] Deps: none.
+- [x] Accept: snapshots never in chapters, counts, search or exports; restore is reversible; import never overwrites.
+- [x] Risk: snapshot folders growing large (no automatic pruning).
