@@ -5,7 +5,8 @@ import type { ExportKind } from '../shared/types'
 
 const filters: Record<ExportKind, Electron.FileFilter> = {
   pdf: { name: 'PDF', extensions: ['pdf'] },
-  docx: { name: 'Word document', extensions: ['docx'] }
+  docx: { name: 'Word document', extensions: ['docx'] },
+  epub: { name: 'EPUB e-book', extensions: ['epub'] }
 }
 
 // The renderer never sends a path: it comes from the save dialog and stays here.
@@ -47,8 +48,10 @@ export function registerExportHandlers(): void {
   )
 
   // The renderer builds the document; only its bytes come here.
-  ipcMain.handle('export:docx', (_, data: unknown) => {
-    if (!(data instanceof Uint8Array)) throw new Error('Not a document')
-    return writeChosen('docx', data)
-  })
+  for (const kind of ['docx', 'epub'] as const) {
+    ipcMain.handle(`export:${kind}`, (_, data: unknown) => {
+      if (!(data instanceof Uint8Array)) throw new Error('Not a document')
+      return writeChosen(kind, data)
+    })
+  }
 }
