@@ -66,9 +66,8 @@ jobs:
             Installers for Linux (AppImage, deb, x64), Windows (x64) and macOS (dmg, separate arm64 and x64 builds).
 
             These builds are **not code-signed** and the macOS builds are **not notarized**.
-            Windows SmartScreen may warn before the installer runs ("More info", then "Run anyway").
-            macOS may say the app cannot be opened: right-click the app, choose Open, then confirm,
-            or allow it in System Settings > Privacy & Security.
+            Windows: if SmartScreen blocks the installer, choose "More info", then "Run anyway".
+            macOS: right-click the app and choose Open, or run `xattr -d com.apple.quarantine /Applications/RoseWarq.app`.
         run: >-
           gh release create "$GITHUB_REF_NAME" installers/*
           --repo "$GITHUB_REPOSITORY" --draft --verify-tag
