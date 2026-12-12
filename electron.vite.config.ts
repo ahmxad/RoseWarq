@@ -13,6 +13,7 @@ export default defineConfig({
       }
     },
     plugins: [react(), tailwindcss()],
-    build: { minify: true }
+    // license: writes .vite/license.md, the notices of every bundled package (shipped by electron-builder).
+    build: { minify: true, license: true }
   }
 })

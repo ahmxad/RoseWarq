@@ -8,7 +8,7 @@ files=$(npx --no-install @electron/asar list "$app/resources/app.asar")
 for font in NotoNastaliqUrdu- lora-latin-wght-normal- lora-latin-wght-italic-; do
   grep -q "/out/renderer/assets/$font" <<<"$files" || { echo "missing font $font" >&2; exit 1; }
 done
-for license in NotoNastaliqUrdu-OFL.txt Lora-OFL.txt RoseWarq-Apache-2.0.txt; do
+for license in NotoNastaliqUrdu-OFL.txt Lora-OFL.txt RoseWarq-Apache-2.0.txt THIRD-PARTY-NOTICES.md; do
   [ -s "$app/resources/licenses/$license" ] || { echo "missing license $license" >&2; exit 1; }
 done
 echo "fonts and licenses packaged"
