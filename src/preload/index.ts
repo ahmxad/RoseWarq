@@ -20,7 +20,9 @@ const api: Api = {
     renameChapter: call('renameChapter'),
     addChapter: call('addChapter'),
     setChapters: call('setChapters'),
-    setFont: call('setFont')
+    setFont: call('setFont'),
+    readNote: call('readNote'),
+    writeNote: call('writeNote')
   },
   export: {
     choose: call('export:choose'),

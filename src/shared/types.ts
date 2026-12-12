@@ -89,6 +89,10 @@ export interface Api {
     addChapter: () => Promise<number>
     setChapters: (ids: number[]) => Promise<void>
     setFont: (font: string) => Promise<void>
+    // Book notes ('book') or a chapter's notes; null when none were written yet.
+    readNote: (target: 'book' | number) => Promise<ChapterFile | null>
+    // `mtime` null: the note must not exist yet. Returns the new mtime.
+    writeNote: (target: 'book' | number, text: string, mtime?: number | null) => Promise<number>
   }
   export: {
     // Asks where to save; false = cancelled.
