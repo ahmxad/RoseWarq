@@ -34,6 +34,11 @@ export const commands = {
   'file.openRecent': { group: 'file', en: 'Open Recent', ur: 'حالیہ کتابیں', arg: true },
   'file.close': { group: 'file', en: 'Close Book', ur: 'کتاب بند کریں' },
   'file.save': { group: 'file', en: 'Save', ur: 'محفوظ کریں', keys: 'Mod+S' },
+  'file.import': {
+    group: 'file',
+    en: 'Import Markdown or Text…',
+    ur: 'مارک ڈاؤن یا متن درآمد کریں…'
+  },
   'file.exportPdf': { group: 'file', en: 'Export PDF…', ur: 'PDF برآمد کریں…' },
   'file.exportDocx': { group: 'file', en: 'Export Word (DOCX)…', ur: 'ورڈ (DOCX) برآمد کریں…' },
   'file.exportEpub': { group: 'file', en: 'Export EPUB…', ur: 'EPUB برآمد کریں…' },

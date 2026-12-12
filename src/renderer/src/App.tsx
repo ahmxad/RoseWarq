@@ -26,6 +26,8 @@ import { errorText } from './errors'
 import type { FindOptions } from './editor/find'
 import type { Format } from './editor/format'
 import ExportDialog from './export/ExportDialog'
+import ImportDialog from './book/ImportDialog'
+import { prepareImport } from './book/importFile'
 import { chapterHtml } from './export/print'
 import Inspector from './inspector/Inspector'
 import Notes from './inspector/Notes'
@@ -90,6 +92,8 @@ function App(): React.JSX.Element {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [palette, setPalette] = useState<'commands' | 'shortcuts' | 'chapters' | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
+  // The picked files, prepared for the import preview.
+  const [importing, setImporting] = useState<ReturnType<typeof prepareImport>[] | null>(null)
   // The chapter the inspector's notes stay on, or null to follow the open chapter.
   const [pinned, setPinned] = useState<number | null>(null)
   // The find bar is open while this is a number; each Find asks again with a new one.
@@ -450,6 +454,32 @@ function App(): React.JSX.Element {
     }
   }
 
+  // Asks for files and shows them in the import preview; the book is not changed yet.
+  const chooseImport = (of: Book): Promise<void> => {
+    if (conflict) {
+      setError(strings[uiLang()].importWaits)
+      return Promise.resolve()
+    }
+    return swap(async () => {
+      const sources = await window.api.import.choose()
+      if (sources.length) setImporting(sources.map((source) => prepareImport(source, of)))
+    })
+  }
+
+  // Adds the chapters after the others and opens the first one.
+  const runImport = async (
+    of: Book,
+    chapters: { text: string; title: string }[]
+  ): Promise<void> => {
+    if (!(await saver.flush())) throw new Error(strings[uiLang()].importWaits)
+    const ids = await window.api.book.importChapters(chapters.map(({ text }) => text))
+    const next = { ...of, chapters: [...of.chapters, ...ids] }
+    const added = Object.fromEntries(ids.map((id, i) => [id, chapters[i].title]))
+    setLibrary((old) => old && { book: next, titles: { ...old.titles, ...added } })
+    setImporting(null)
+    await swap(() => show(next, ids[0]))
+  }
+
   // Back to the welcome screen, after the last save.
   const goLibrary = (): Promise<void> =>
     swap(async () => {
@@ -601,6 +631,7 @@ function App(): React.JSX.Element {
     },
     'file.close': { run: () => void goLibrary(), enabled: studio },
     'file.save': { run: () => void saver.flush(), enabled: studio },
+    'file.import': { run: () => book && void chooseImport(book), enabled: studio },
     'file.exportPdf': { run: () => book && void exportPdf(book), enabled: studio },
     'file.exportDocx': { run: () => book && void exportDocx(book), enabled: studio },
     'file.exportEpub': { run: () => book && void exportEpub(book), enabled: studio },
@@ -987,6 +1018,14 @@ function App(): React.JSX.Element {
               ({ pdf: exportPdf, docx: exportDocx, epub: exportEpub })[kind](book)
             }
             onClose={() => setExportOpen(false)}
+          />
+        )}
+        {book && library && (
+          <ImportDialog
+            items={importing}
+            titles={book.chapters.map((id) => library.titles[id] ?? '')}
+            onImport={(chapters) => runImport(book, chapters)}
+            onClose={() => setImporting(null)}
           />
         )}
         {/* Shown only when printing (see main.css); each chapter starts a new page. */}

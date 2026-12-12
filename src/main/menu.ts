@@ -213,6 +213,7 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
       item('file.save'),
       item('file.close'),
       separator,
+      item('file.import'),
       {
         label: word('export'),
         submenu: [item('file.exportPdf'), item('file.exportDocx'), item('file.exportEpub')]

@@ -215,7 +215,29 @@ const en = {
   restoreWarning:
     'The chapter will be replaced by this snapshot. Its current text is saved as a snapshot first, so you can go back.',
   restored: 'Restored. The text it replaced is the newest snapshot.',
-  restoreStale: 'The chapter changed after the comparison, so nothing was restored. Compare again.'
+  restoreStale: 'The chapter changed after the comparison, so nothing was restored. Compare again.',
+  importTitle: 'Import chapters',
+  importNote:
+    'The checked files become new chapters after the last one, in this order. The files themselves are not changed.',
+  importInclude: (name: string): string => `Import ${name}`,
+  importChapterTitle: (name: string): string => `Chapter title for ${name}`,
+  importMoveUp: (name: string): string => `Move ${name} up`,
+  importMoveDown: (name: string): string => `Move ${name} down`,
+  importMarkdown: 'Markdown',
+  importText: 'Plain text',
+  importFrontMatter: (keys: string): string =>
+    `Front matter RoseWarq does not use stays in the file: ${keys}`,
+  importLanguage: (lang: string): string =>
+    `The language “${lang}” is not available, so the book’s language is used.`,
+  importLossy:
+    'Has content RoseWarq cannot edit (such as tables, images, code or HTML). It is kept and opens read-only; Edit anyway keeps a copy of the original.',
+  importChanged:
+    'Some spaces at the ends of lines cannot be kept. Check the chapter after importing.',
+  importEmpty: 'This file has no text.',
+  importDuplicate: 'Another chapter has this title.',
+  importAction: (n: number): string => `Import ${n} ${n === 1 ? 'chapter' : 'chapters'}`,
+  importNothing: 'Nothing to import',
+  importWaits: 'Import waits for your choice: Reload from disk or Keep mine.'
 }
 
 export type Strings = typeof en
@@ -431,7 +453,27 @@ const ur: Strings = {
   restoreWarning:
     'باب کی جگہ یہ نسخہ آ جائے گا۔ موجودہ متن پہلے ایک نسخے کے طور پر محفوظ ہوگا، تاکہ آپ واپس جا سکیں۔',
   restored: 'واپس آ گیا۔ جس متن کی جگہ یہ آیا وہ سب سے نیا نسخہ ہے۔',
-  restoreStale: 'موازنے کے بعد باب بدل گیا، اس لیے کچھ واپس نہیں لایا گیا۔ دوبارہ موازنہ کریں۔'
+  restoreStale: 'موازنے کے بعد باب بدل گیا، اس لیے کچھ واپس نہیں لایا گیا۔ دوبارہ موازنہ کریں۔',
+  importTitle: 'ابواب درآمد کریں',
+  importNote:
+    'نشان زدہ فائلیں اسی ترتیب سے آخری باب کے بعد نئے ابواب بن جائیں گی۔ خود فائلیں نہیں بدلتیں۔',
+  importInclude: (name) => `${name} درآمد کریں`,
+  importChapterTitle: (name) => `${name} سے بننے والے باب کا عنوان`,
+  importMoveUp: (name) => `${name} اوپر لے جائیں`,
+  importMoveDown: (name) => `${name} نیچے لے جائیں`,
+  importMarkdown: 'مارک ڈاؤن',
+  importText: 'سادہ متن',
+  importFrontMatter: (keys) =>
+    `ابتدائی معلومات جو RoseWarq استعمال نہیں کرتا، فائل میں رہیں گی: ${keys}`,
+  importLanguage: (lang) => `زبان ”${lang}“ دستیاب نہیں، اس لیے کتاب کی زبان استعمال ہوگی۔`,
+  importLossy:
+    'اس میں ایسا مواد ہے جو RoseWarq میں نہیں بدلا جا سکتا (جیسے جدول، تصویریں، کوڈ یا HTML)۔ یہ محفوظ رہے گا اور صرف پڑھنے کے لیے کھلے گا؛ ”پھر بھی بدلیں“ اصل کی نقل رکھتا ہے۔',
+  importChanged: 'سطروں کے آخر کی کچھ خالی جگہیں نہیں رکھی جا سکتیں۔ درآمد کے بعد باب دیکھ لیں۔',
+  importEmpty: 'اس فائل میں کوئی متن نہیں۔',
+  importDuplicate: 'کسی اور باب کا بھی یہی عنوان ہے۔',
+  importAction: (n) => `${n} ${n === 1 ? 'باب' : 'ابواب'} درآمد کریں`,
+  importNothing: 'درآمد کے لیے کچھ نہیں',
+  importWaits: 'درآمد آپ کے فیصلے کی منتظر ہے: ڈسک سے دوبارہ لائیں یا میرا متن رکھیں۔'
 }
 
 export const strings: Record<UiLang, Strings> = { en, ur }
