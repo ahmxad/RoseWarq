@@ -39,8 +39,12 @@ function label(snapshot: Snapshot, all: Snapshot[], t: Strings): string {
   return snapshot.title || t.snapshot
 }
 
+// Isolated left to right, so an Urdu interface does not show "KB 0.3".
 const size = (bytes: number, t: Strings): string =>
-  (bytes / 1024).toLocaleString(t.locale, { maximumFractionDigits: 1 }) + ' KB'
+  `\u2066${(bytes / 1024).toLocaleString(t.locale, { maximumFractionDigits: 1 })} KB\u2069`
+
+// A paragraph's direction marker: RoseWarq's own, not the writer's text.
+const MARKER = /^[ >]*(?:(?:[-+*]|\d+[.)]) +)*<!-- rw lang=[a-z]+ dir=(?:ltr|rtl) -->$/
 
 // The chapter's snapshots: take one, compare one with the current text, restore or delete it.
 function Snapshots(props: Props): React.JSX.Element {
@@ -122,9 +126,9 @@ function Snapshots(props: Props): React.JSX.Element {
     })
 
   const total = (list ?? []).reduce((sum, s) => sum + s.bytes, 0)
-  // Blank lines only separate paragraphs in Markdown, so they are not shown.
+  // Blank lines and direction markers only shape the Markdown, so they are not shown.
   const shown = comparing?.diff?.filter(
-    (line) => line.text.trim() && !(line.kind === 'same' && onlyChanges)
+    (line) => line.text.trim() && !MARKER.test(line.text) && !(line.kind === 'same' && onlyChanges)
   )
 
   return (
