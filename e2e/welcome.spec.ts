@@ -1,4 +1,7 @@
+import { spawn } from 'child_process'
+import electron from 'electron'
 import { readdir } from 'fs/promises'
+import { join } from 'path'
 import { answerFolder, expect, test } from './fixtures'
 
 test.describe('First launch @smoke', () => {
@@ -31,4 +34,24 @@ test.describe('First launch @smoke', () => {
     await expect(page.getByRole('heading', { name: 'New book' })).toBeVisible()
     expect(await readdir(work)).toEqual([])
   })
+})
+
+test('Given the app is open, when it is started again, then the second copy quits and the first stays', async ({
+  launch,
+  profile
+}) => {
+  const { app } = await launch()
+  const signalled = app.evaluate(
+    ({ app }) => new Promise<boolean>((done) => app.once('second-instance', () => done(true)))
+  )
+  // The same command a desktop shortcut runs, with the same profile.
+  const second = spawn(
+    electron as unknown as string,
+    [join(__dirname, '../out/main/index.js'), `--user-data-dir=${profile}`],
+    { env: { ...process.env, ELECTRON_RENDERER_URL: '' }, stdio: 'ignore' }
+  )
+  const exitCode = await new Promise<number | null>((done) => second.on('exit', done))
+  expect(exitCode).toBe(0)
+  expect(await signalled).toBe(true)
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1)
 })
