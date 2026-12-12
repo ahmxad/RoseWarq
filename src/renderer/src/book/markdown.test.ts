@@ -100,6 +100,20 @@ describe('chapter Markdown', () => {
     )
   })
 
+  it('gives each of several English paragraphs in a row its own marker', () => {
+    const content = [p(en, text('one')), p(en, text('two')), h(2, en, text('three'))]
+    roundTrip(...content, p(ur, text('چار')))
+    const markdown = toMarkdown({ type: 'doc', content }, chapter)
+    expect(markdown.match(/<!-- rw lang=en dir=ltr -->\n/g)).toHaveLength(3)
+  })
+
+  it('falls back to the book direction for a bad front matter value', () => {
+    const { meta } = fromMarkdown('---\ntitle: x\nlang: ur\ndir: up\n---\nمتن', ur)
+    expect(meta).toEqual({ title: 'x', lang: 'ur', dir: 'rtl' })
+    const unclosed = fromMarkdown('---\ntitle: x\nمتن', { lang: 'en', dir: 'ltr' })
+    expect(unclosed.meta).toEqual({ title: '', lang: 'en', dir: 'ltr' })
+  })
+
   it('opens an empty chapter and a file without front matter', () => {
     expect(fromMarkdown('', { lang: 'ur', dir: 'rtl' }).doc.content).toEqual([p(ur)])
     expect(fromMarkdown('Hi\r\n', { lang: 'en', dir: 'ltr' }).doc.content).toEqual([
