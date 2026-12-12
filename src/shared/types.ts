@@ -93,6 +93,8 @@ export interface Api {
     readNote: (target: 'book' | number) => Promise<ChapterFile | null>
     // `mtime` null: the note must not exist yet. Returns the new mtime.
     writeNote: (target: 'book' | number, text: string, mtime?: number | null) => Promise<number>
+    // Rewrites several chapters at once, or none if any changed since `mtime` or a write fails.
+    replaceChapters: (changes: { id: number; text: string; mtime: number }[]) => Promise<void>
   }
   export: {
     // Asks where to save; false = cancelled.

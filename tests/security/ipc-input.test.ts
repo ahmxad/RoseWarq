@@ -31,7 +31,8 @@ const bookOps: [string, ...unknown[]][] = [
   ['book:setChapters', [1]],
   ['book:setFont', 'x'],
   ['book:readNote', 'book'],
-  ['book:writeNote', 'book', 'x']
+  ['book:writeNote', 'book', 'x'],
+  ['book:replaceChapters', []]
 ]
 
 async function openBook(): Promise<string> {
@@ -79,12 +80,17 @@ describe('Given an open book', () => {
     expect(await readFile(join(folder, 'book.json'), 'utf8')).toBe(book)
   })
 
-  it('keeps notes inside notes/', async () => {
+  it('keeps notes inside notes/ and replaces only listed chapters', async () => {
     const folder = await openBook()
     const before = await readFile(join(folder, 'chapters', '0001.md'), 'utf8')
     for (const target of [...badIds, 'notes', '../book.json', '/etc/passwd']) {
       await expect(invoke('book:readNote', target), String(target)).rejects.toThrow()
       await expect(invoke('book:writeNote', target, 'x'), String(target)).rejects.toThrow()
+    }
+    for (const changes of [null, {}, [{ id: '../book.json', text: 'x', mtime: 1 }], [1, 2, 3]]) {
+      await expect(invoke('book:replaceChapters', changes)).rejects.toThrow(
+        'Not a list of chapter changes'
+      )
     }
     expect(await readFile(join(folder, 'chapters', '0001.md'), 'utf8')).toBe(before)
     expect(await readdir(join(folder, 'notes'))).toEqual([])
