@@ -19,6 +19,9 @@ export interface FakeElectron {
   handlers: Map<string, Handler>
   openDialog: Mock<(...args: unknown[]) => Promise<unknown>>
   saveDialog: Mock<(...args: unknown[]) => Promise<unknown>>
+  // What the preload gave the renderer, and the channels it invoked.
+  exposed: Record<string, unknown>
+  rendererInvoke: Mock<(channel: string, ...args: unknown[]) => Promise<unknown>>
   // Calls a registered handler the way ipcRenderer.invoke would.
   invoke: <T = unknown>(channel: string, ...args: unknown[]) => Promise<T>
   // The dialogs answer with this folder or file next time.
@@ -35,6 +38,8 @@ export function fakeElectron(): FakeElectron {
     handlers,
     openDialog: vi.fn(async () => ({ canceled: true, filePaths: [] })),
     saveDialog: vi.fn(async () => ({ canceled: true })),
+    exposed: {},
+    rendererInvoke: vi.fn(async () => undefined),
     module: {},
     invoke: async <T>(channel: string, ...args: unknown[]): Promise<T> => {
       const handler = handlers.get(channel)
@@ -67,7 +72,11 @@ export function fakeElectron(): FakeElectron {
       showOpenDialog: (...args: unknown[]) => fake.openDialog(...args),
       showSaveDialog: (...args: unknown[]) => fake.saveDialog(...args)
     },
-    BrowserWindow: { fromWebContents: () => ({}) }
+    BrowserWindow: { fromWebContents: () => ({}) },
+    contextBridge: {
+      exposeInMainWorld: (name: string, value: unknown) => (fake.exposed[name] = value)
+    },
+    ipcRenderer: { invoke: (...args: [string, ...unknown[]]) => fake.rendererInvoke(...args) }
   }
   return fake
 }
