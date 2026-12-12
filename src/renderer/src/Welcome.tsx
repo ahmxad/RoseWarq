@@ -3,6 +3,7 @@ import languages from '../../shared/languages.json'
 import { type UiLang, uiLangs } from '../../shared/settings'
 import type { RecentBook } from '../../shared/types'
 import { useStrings } from './strings'
+import Dialog from './ui/Dialog'
 import Icon from './ui/Icon'
 
 interface Props {
@@ -35,6 +36,7 @@ function Welcome(props: Props): React.JSX.Element {
   const [lang, setLang] = useState('ur')
   const [font, setFont] = useState(props.fonts[0])
   const [books, setBooks] = useState<RecentBook[] | null>(null)
+  const [help, setHelp] = useState(false)
 
   // Read again whenever the list changes (a book opened, or one removed after failing to open).
   const recentKey = props.recent.join('\n')
@@ -110,7 +112,18 @@ function Welcome(props: Props): React.JSX.Element {
               props.onCreate(lang, title, font)
             }}
           >
-            <h2 className="text-[16px] font-semibold">{t.newBook}</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-[16px] font-semibold">{t.newBook}</h2>
+              <button
+                type="button"
+                className="icon-btn -me-2"
+                aria-label={t.helpTitle}
+                title={t.helpTitle}
+                onClick={() => setHelp(true)}
+              >
+                <Icon name="info" />
+              </button>
+            </div>
             <label className="grid gap-1.5">
               <span className="label">{t.bookTitle}</span>
               <input
@@ -227,6 +240,13 @@ function Welcome(props: Props): React.JSX.Element {
           </section>
         </div>
       </div>
+      <Dialog open={help} title={t.helpTitle} onClose={() => setHelp(false)}>
+        <ol className="grid max-w-[34rem] list-decimal gap-2.5 ps-5 text-[14px] leading-relaxed">
+          {t.helpSteps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </Dialog>
     </div>
   )
 }

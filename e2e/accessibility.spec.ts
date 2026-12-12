@@ -51,6 +51,28 @@ test.describe('Accessibility @a11y', () => {
     }
   })
 
+  test('the help on the welcome screen opens from the keyboard, in English and in Urdu', async ({
+    launch
+  }) => {
+    const { page } = await launch()
+    const check = async (button: string, step: RegExp): Promise<void> => {
+      const opener = page.getByRole('button', { name: button })
+      await opener.focus()
+      await page.keyboard.press('Enter')
+      const help = page.getByRole('dialog', { name: button })
+      await expect(help.getByRole('listitem')).toHaveCount(5)
+      await expect(help).toContainText(step)
+      expect(await help.evaluate((d) => d.contains(document.activeElement))).toBe(true)
+      expect(await violations(page), button).toEqual([])
+      await page.keyboard.press('Escape')
+      await expect(help).toBeHidden()
+      await expect(opener).toBeFocused()
+    }
+    await check('How books work', /choose where to keep it/)
+    await page.getByRole('radiogroup', { name: 'Interface language' }).getByText('اردو').click()
+    await check('کتابیں کیسے کام کرتی ہیں', /چنیں کہ اسے کہاں رکھنا ہے/)
+  })
+
   test('dialogs take focus when they open and give it back when they close', async ({
     launch,
     work

@@ -16,6 +16,14 @@ const en = {
   createBook: 'Create book…',
   createHint: 'Next, choose where to keep it. RoseWarq makes a folder with the title there.',
   openBook: 'Open book…',
+  helpTitle: 'How books work',
+  helpSteps: [
+    'Give the book a title, choose its language and the font for English text.',
+    'Click Create book and choose where to keep it, such as your Documents folder. RoseWarq makes a folder with the book’s title there.',
+    'That folder is the book: book.json holds its details, and each chapter is a plain text file in its chapters folder. Back it up or copy it like any other folder.',
+    'To return to a book, pick it under Recent books, or click Open book and choose its folder.',
+    'Once a book is open, add and rename chapters in the Chapters panel.'
+  ],
   openHint: 'A folder with a book.json file.',
   recentBooks: 'Recent books',
   noRecent: 'Books you create or open will be listed here.',
@@ -113,6 +121,14 @@ const ur: Strings = {
   createBook: 'کتاب بنائیں…',
   createHint: 'پھر چنیں کہ کتاب کہاں رکھنی ہے۔ RoseWarq وہاں اس عنوان کا فولڈر بنا دے گا۔',
   openBook: 'کتاب کھولیں…',
+  helpTitle: 'کتابیں کیسے کام کرتی ہیں',
+  helpSteps: [
+    'کتاب کا عنوان لکھیں، اس کی زبان اور انگریزی متن کا فونٹ چنیں۔',
+    'کتاب بنائیں پر کلک کریں اور چنیں کہ اسے کہاں رکھنا ہے، جیسے Documents فولڈر۔ RoseWarq وہاں کتاب کے عنوان کا فولڈر بنا دے گا۔',
+    'وہی فولڈر آپ کی کتاب ہے: book.json میں اس کی تفصیل ہے، اور ہر باب chapters فولڈر میں ایک سادہ متن فائل ہے۔ اس کا بیک اپ یا نقل کسی بھی فولڈر کی طرح بنائیں۔',
+    'کتاب دوبارہ کھولنے کے لیے اسے حالیہ کتابوں میں سے چنیں، یا کتاب کھولیں پر کلک کر کے اس کا فولڈر چنیں۔',
+    'کتاب کھلنے کے بعد ابواب کے پینل میں نئے باب بنائیں اور ان کے نام بدلیں۔'
+  ],
   openHint: 'ایسا فولڈر جس میں book.json فائل ہو۔',
   recentBooks: 'حالیہ کتابیں',
   noRecent: 'آپ جو کتابیں بنائیں یا کھولیں گے، وہ یہاں نظر آئیں گی۔',
