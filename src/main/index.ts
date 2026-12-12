@@ -22,7 +22,8 @@ async function createWindow(): Promise<void> {
     show: false,
     backgroundColor: backgrounds[theme],
     autoHideMenuBar: true,
-    ...(process.platform === 'linux' ? { icon } : {}),
+    // Packaged Windows builds take the taskbar icon from the exe's icon.ico; in dev it is Electron's.
+    ...(process.platform === 'linux' || (process.platform === 'win32' && is.dev) ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,
