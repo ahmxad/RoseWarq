@@ -104,6 +104,7 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 | Replace All without a way back | `replace-chapters.test.ts` (one snapshot per changed chapter, shared operation; a failed snapshot replaces nothing; rollback; a failed rollback names the files and points to Snapshots) |
 | Snapshots in the binder, counts, search or exports | `snapshots.test.ts` (`openBook` unchanged), `search.test.ts`, E2E `snapshots.spec.ts` (binder, word count), `export.spec.ts` (DOCX, EPUB, PDF pages) |
 | Import overwriting or losing text | `import.test.ts` (ids skip listed and unlisted chapter files, notes and snapshot folders; a failed write leaves `book.json` and removes only its own files; limits; encodings), `importFile.test.ts` (Markdown kept verbatim when the editor cannot keep it; text that looks like Markdown stays text; differences reported); E2E `import.spec.ts` (sources byte for byte) |
+| Title bar covering, dragging or duplicating things (Window Controls Overlay) | `window.test.ts` (frame options per platform; button colors equal the `main.css` tokens); `menu.test.ts` (title bar groups pop up from the one menu, odd groups and coordinates refused; no in-window menu bar; button colors follow theme and focus mode); E2E `titlebar.spec.ts` (popups under their buttons, Alt + letter by physical key, ← →, drag and no-drag regions, nothing under the window buttons maximized, full screen, at 760 px and in Urdu), `menu.spec.ts`, `focus.spec.ts` |
 | Platform differences | the whole Vitest suite on 3 OSes; smoke on Windows and macOS each PR; full E2E on 3 OSes nightly |
 
 ## Coverage
@@ -230,6 +231,12 @@ The IPC sender check follows Electron's security checklist. The page is the `fil
   Spaces at the end of a text line before a line break are not kept, and the preview says so.
 - A crash during an import can leave chapter files that `book.json` does not list. They are never
   overwritten or deleted; import them again with File → Import.
+- The window buttons are drawn by the system, outside the page: Playwright cannot press them or
+  drag the window, so E2E drives minimize, maximize and full screen from main and checks the
+  page's drag regions and layout; real drags, double-clicks and edge resizes are in the UAT list.
+  On Linux the menu is kept in the window (`ELECTRON_FORCE_WINDOW_MENU_BAR`) and hidden there, so a
+  desktop's global menu panel (KDE on X11) does not show it a second time.
+- Dialog backdrops dim the page but not the window buttons over its corner.
 - axe runs in its legacy mode, because its default mode opens a page, which Electron forbids.
 - Screenshots at 1280×720, 1366×768, 1920×1080, 1024 and 760 px wide are attached to the
   layout test for people to look at; they are not compared, as fonts render differently per OS.
@@ -309,5 +316,14 @@ reviewed by a native speaker.
 | Narrow window (760 px): chapters panel usable | | | | | |
 | 1280×720, 1366×768, 1920×1080 | | | | | |
 | Focus mode easy to enter and leave | | | | | |
+| **Title bar** | | | | | |
+| Drag by empty title bar space; menus and buttons never start a drag | | | | | |
+| Double-click empty title bar space maximizes and restores | | | | | |
+| Resize from every edge and corner | | | | | |
+| Minimize, maximize, restore and close with the system buttons; close saves a pending edit | | | | | |
+| Windows 11: snap layouts on hovering maximize; high DPI (150 %) | | | | | |
+| macOS: traffic lights centered in the bar; File, Edit, … in the system menu bar only; full screen | | | | | |
+| GNOME and XFCE: buttons, drag and resize | | | | | |
+| Alt + underlined letter opens a menu; ← → move along the bar (English and Urdu) | | | | | |
 | Error messages say what happened and what to do | | | | | |
 | 200 % text zoom: nothing cut off | | | | | |
