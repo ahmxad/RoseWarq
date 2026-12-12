@@ -11,7 +11,7 @@ platform-only failure cannot reach a release unnoticed. The writer's files come 
 | Integration | `tests/integration/` | Vitest `integration` | Main-process modules on real temp folders and a real SQLite index, through their IPC handlers: book lifecycle, atomic saves under injected disk failures, settings files, search index, export writes. |
 | Contract | `tests/contract/` | Vitest `contract` | Promises that must not change by accident: `book.json` v1, chapter files and the `<!-- rw lang=xx dir=… -->` marker (a golden book compared byte for byte), the preload API equal to main's IPC handlers, DOCX and EPUB contents. |
 | Security | `tests/security/` | Vitest `security` | Hostile paths and symlinks, hostile IPC arguments, odd Unicode and malformed files, and the config lines (fuses, CSP, sandbox) that must stay. |
-| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes, refusing a too-deep chapter, the application menu (clicked in main), command palette, shortcuts reference and context menus. |
+| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes (also with the inspector open), refusing a too-deep chapter, the application menu (clicked in main), command palette, shortcuts reference and context menus; M12: chapter and book find and replace, notes, outline, inspector tabs and resize, quick open, session goal and typewriter mode. |
 | E2E tags | `@smoke`, `@security`, `@a11y` | Playwright `--grep` | Smoke: launch, write, save, reopen. Security: sandbox, isolation, no Node, CSP, no navigation or network. A11y: axe-core (WCAG 2.2 AA tags) and keyboard focus. |
 | Stress | `tests/stress/` | Vitest `stress` | 200,000-word and 300-chapter books, 200 quick saves, 50 book switches. Prints timings, no limits. |
 | Performance | `e2e/perf.spec.ts`, `scripts/measure.sh` | Playwright `perf`, shell | App timings on the 50,000-word book; installer size and memory (PSS). Reported, not judged. |
@@ -37,10 +37,10 @@ Rules for new tests:
 
 | Command | Runs | Needs a build |
 |---|---|---|
-| `npm test` | unit + integration + contract + security, 195 tests (about 15 s) | no |
+| `npm test` | unit + integration + contract + security, 241 tests (about 15 s) | no |
 | `npm run test:unit` / `test:integration` / `test:contract` | one Vitest group | no |
 | `npm run test:coverage` | `npm test` with V8 coverage → `coverage/` (text, HTML, LCOV); fails under the thresholds | no |
-| `npm run test:e2e` | every E2E test except performance, 35 tests (about 2 min) | builds `out/` |
+| `npm run test:e2e` | every E2E test except performance, 47 tests (about 5 min) | builds `out/` |
 | `npm run test:smoke` | E2E `@smoke` only | builds `out/` |
 | `npm run test:security` | Vitest security + E2E `@security` | builds `out/` |
 | `npm run test:accessibility` | E2E `@a11y` | builds `out/` |
@@ -95,6 +95,10 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 | Fonts missing offline | E2E checks Nastaliq is loaded (`document.fonts`); `check-package.sh` checks the packaged fonts and licenses |
 | A command that runs twice, on the wrong chapter or while disabled | `commands.test.ts` (one shortcut each, physical keys for an Urdu layout), `useCommands.test.ts`, `menu.test.ts` (shown, not registered, accelerators; context menus name their chapter); E2E `menu.spec.ts` |
 | Hostile menu IPC (`menu:state`, `menu:popup`, `command`) | `menu.test.ts`, `ipc-input.test.ts`, `preload-ipc.test.ts` |
+| Replace losing marks, direction or ZWNJ; matching across letter forms | `find.test.ts` (literal, case, whole word with Urdu marks and ZWNJ, first character's marks, one undo step), `replaceBook.test.ts` (through the Markdown reader; files it cannot keep are skipped); E2E `find.spec.ts` |
+| Book replace overwriting a chapter changed elsewhere, or half applied | `replace-chapters.test.ts` (every mtime checked before any write; a failed write puts the earlier chapters back); E2E `find.spec.ts` (changed on disk after the preview: nothing replaced) |
+| Notes leaking into the manuscript, counts, search or exports | `notes.test.ts`, `search.test.ts` (notes not indexed); E2E `inspector.spec.ts` (not in binder or word count), `export.spec.ts` (not in DOCX or EPUB) |
+| Session goal counting wrongly | `session.test.ts` (net of deletions, several chapters); E2E `writing.spec.ts` |
 | Platform differences | the whole Vitest suite on 3 OSes; smoke on Windows and macOS each PR; full E2E on 3 OSes nightly |
 
 ## Coverage
@@ -118,12 +122,13 @@ Two different things are called coverage here, and they do not add up:
 | After the testing foundation (146 tests) | 89.3 % | 79.1 % |
 | After the pre-CI review (154 tests) | 89.7 % | 79.3 % |
 | After M11, menu and commands (195 tests) | 90.5 % | 83.6 % |
+| After M12, writing tools (241 tests) | 92.6 % | 85.7 % |
 
-Thresholds are the measured floor (90 / 83 / 86 functions / 90 lines), with stricter gates for
+Thresholds are the measured floor (92 / 85 / 91 functions / 92 lines), with stricter gates for
 `bookFiles.ts` (≥ 99 / 98), `searchText.ts`, `markdown.ts`/`saver.ts`/`wordCount.ts` and
 `src/shared/*.ts` (100). Raise them when coverage grows; never lower them to pass. Known gaps:
 `direction.ts` (24 %: its TipTap plugin needs a DOM; the E2E writing tests exercise it),
-`print.ts`, `strings.ts`, and the `useCommands` hook body and `zoom.ts` (React and the page; the
+`print.ts`, the `typewriter.ts` and `find.ts` plugin views (E2E `writing.spec.ts`, `find.spec.ts`), and the `useCommands` hook body and `zoom.ts` (React and the page; the
 pure parts, `menuState`, `runCommand`, `commandForKey` and `formatOf`, are unit tested and E2E
 `menu.spec.ts` runs the rest). Excluded files are listed in `vitest.config.mts`.
 
@@ -138,6 +143,13 @@ prints the median. Compare only runs on the same machine, with the same build ty
 | 2026-12-12, Fedora, median of 3 (248 247 251 / 272 270 271) | 117.4 MiB | 93.6 MiB | 248 MiB | 271 MiB |
 | Before M11 (Electron 45.7), Fedora KDE Wayland, median of 3 (266 268 269) | 118.3 MiB | 95.6 MiB | | 268 MiB |
 | After M11, same machine, median of 3 (261 271 277) | 118.3 MiB | 95.6 MiB | | 271 MiB |
+| After M12, same machine, median of 3 (289 291 289 / 301 308 306) | 118.3 MiB | 95.6 MiB | 289 MiB | 306 MiB |
+| Same day: before M12 and after M12, alternating, from `/home` (308 309 308 / 304 302 302) | | | | 308 / 302 MiB |
+
+The M12 rise against the M11 row is the machine, not the code: the commit before M12, measured
+alternately with M12 on the same day and from the same disk, uses as much or more. The same build
+also measures about 30 MiB less when it runs from tmpfs (`/tmp`) than from the encrypted `/home`
+disk, so compare runs from the same folder.
 
 Stress and app timings are artifacts of the nightly run. Thresholds come later, once repeated runs
 show how much they vary; shared CI runners are too noisy for small memory differences.
