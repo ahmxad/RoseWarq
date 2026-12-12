@@ -9,23 +9,12 @@ interface Props {
   format: Format
   lang: string
   readOnly: boolean
-  font: string
-  fonts: string[]
-  onFont: (font: string) => void
 }
 
 const divider = <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border" />
 
 // Only what the book's Markdown keeps. Every state is read from the editor's selection.
-function Toolbar({
-  editor,
-  format: state,
-  lang,
-  readOnly,
-  font,
-  fonts,
-  onFont
-}: Props): React.JSX.Element {
+function Toolbar({ editor, format: state, lang, readOnly }: Props): React.JSX.Element {
   const t = useStrings()
 
   const toggle = (
@@ -137,19 +126,6 @@ function Toolbar({
           {state.dir === 'rtl' ? t.rtl : t.ltr}
         </span>
       </button>
-      <select
-        className="field ms-auto h-7 w-36 shrink-0"
-        aria-label={t.englishFont}
-        title={t.englishFont}
-        value={font}
-        onChange={(e) => onFont(e.target.value)}
-      >
-        {fonts.map((name) => (
-          <option key={name} value={name}>
-            {name.replace(' Variable', '')}
-          </option>
-        ))}
-      </select>
     </div>
   )
 }

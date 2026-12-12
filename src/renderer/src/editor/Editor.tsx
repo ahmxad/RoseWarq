@@ -16,10 +16,6 @@ interface Props {
   readOnly: boolean
   onChange: (doc: Node) => void
   onWords: (words: number) => void
-  // The book's English font and the fonts it can use.
-  font: string
-  fonts: string[]
-  onFont: (font: string) => void
   // Focus mode: the manuscript alone, without the toolbar.
   focus: boolean
   // The editor, for the menu commands; null once it is gone.
@@ -74,17 +70,7 @@ function Editor(props: Props): React.JSX.Element {
 
   return (
     <>
-      {!props.focus && (
-        <Toolbar
-          editor={editor}
-          format={format}
-          lang={lang}
-          readOnly={readOnly}
-          font={props.font}
-          fonts={props.fonts}
-          onFont={props.onFont}
-        />
-      )}
+      {!props.focus && <Toolbar editor={editor} format={format} lang={lang} readOnly={readOnly} />}
       <div className="canvas" onMouseDown={onPaperDown}>
         <div className="paper" onMouseDown={onPaperDown}>
           <EditorContent editor={editor} />

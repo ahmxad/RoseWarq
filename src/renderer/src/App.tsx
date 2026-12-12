@@ -476,6 +476,10 @@ function App(): React.JSX.Element {
       enabled: writable,
       checked: writable && format?.dir === 'rtl'
     },
+    'format.font': {
+      run: (font) => typeof font === 'string' && englishFonts.includes(font) && setFont(font),
+      enabled: studio
+    },
     'format.textSettings': { run: () => setSettingsOpen(true) },
     'book.newChapter': { run: () => book && void addChapter(book), enabled: studio },
     'book.rename': { run: startRename, enabled: chapter !== null },
@@ -514,6 +518,10 @@ function App(): React.JSX.Element {
       'view.theme': {
         items: themes.map((theme) => ({ value: theme, label: t.themes[theme] })),
         current: settings.theme
+      },
+      'format.font': {
+        items: englishFonts.map((font) => ({ value: font, label: font.replace(' Variable', '') })),
+        current: book?.font
       },
       'navigate.goto': {
         items: (book?.chapters ?? []).map((id, index) => ({
@@ -641,9 +649,6 @@ function App(): React.JSX.Element {
                     readOnly={chapter.locked || conflict}
                     onChange={onChange}
                     onWords={(count) => onWords(chapter.id, count)}
-                    font={book.font}
-                    fonts={englishFonts}
-                    onFont={setFont}
                     focus={focus}
                     onEditor={onEditor}
                     onFormat={setFormat}
