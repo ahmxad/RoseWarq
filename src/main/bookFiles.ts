@@ -34,7 +34,11 @@ export async function inside(root: string, path: string): Promise<string> {
 }
 
 // A crash leaves either the old file or the new one, never half of one.
-async function writeAtomic(root: string, path: string, data: string | Buffer): Promise<void> {
+export async function writeAtomic(
+  root: string,
+  path: string,
+  data: string | Buffer
+): Promise<void> {
   const target = await inside(root, path)
   const temporary = `${target}.${randomUUID()}.tmp`
   try {
@@ -67,7 +71,8 @@ async function replace(from: string, to: string): Promise<void> {
   }
 }
 
-const chapterPath = (id: number): string => join('chapters', `${String(id).padStart(4, '0')}.md`)
+export const chapterPath = (id: number): string =>
+  join('chapters', `${String(id).padStart(4, '0')}.md`)
 
 const isId = (id: unknown): id is number => Number.isSafeInteger(id) && (id as number) > 0
 
@@ -97,7 +102,7 @@ export async function readBook(root: string): Promise<Book> {
   return book as Book
 }
 
-async function writeBook(root: string, book: Book): Promise<void> {
+export async function writeBook(root: string, book: Book): Promise<void> {
   await writeAtomic(root, 'book.json', JSON.stringify(book, null, 2) + '\n')
 }
 
@@ -105,7 +110,7 @@ const readFileOf = async (root: string, id: number): Promise<string> =>
   readFile(await inside(root, chapterPath(id)), 'utf8')
 
 // The ids from the renderer are only used if book.json lists them.
-async function bookWith(root: string, id: number): Promise<Book> {
+export async function bookWith(root: string, id: number): Promise<Book> {
   const book = await readBook(root)
   if (!book.chapters.includes(id)) throw new Error('Unknown chapter')
   return book
@@ -115,7 +120,11 @@ export const mtimeOf = async (root: string, id: number): Promise<number> =>
   (await stat(await inside(root, chapterPath(id)))).mtimeMs
 
 // `mtime` is the file's time when the editor last read or wrote it; undefined skips the check.
-async function unchanged(root: string, id: number, mtime: number | undefined): Promise<void> {
+export async function unchanged(
+  root: string,
+  id: number,
+  mtime: number | undefined
+): Promise<void> {
   if (mtime !== undefined && (await mtimeOf(root, id)) !== mtime) {
     throw new Error('This chapter was changed on disk by another program')
   }
@@ -138,7 +147,7 @@ export async function openBook(root: string): Promise<OpenedBook> {
   return { book, titles: Object.fromEntries(titles) }
 }
 
-const exists = async (root: string, path: string): Promise<boolean> =>
+export const exists = async (root: string, path: string): Promise<boolean> =>
   (await stat(await inside(root, path)).catch(() => null)) !== null
 
 // An empty title gives the folder's name; no font gives the bundled English font.

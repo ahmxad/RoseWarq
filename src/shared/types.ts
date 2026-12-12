@@ -31,6 +31,26 @@ export interface ChapterFile {
   mtime: number
 }
 
+// A saved copy of a chapter file (.rosewarq/snapshots/<chapter>/<id>.md and .json).
+export interface Snapshot {
+  id: string
+  // When it was taken, as an ISO time in UTC.
+  created: string
+  // The writer's label; '' for none.
+  title: string
+  // Taken by the writer, before a Replace All, or before a restore.
+  reason: 'manual' | 'replace' | 'restore'
+  // Replace All: the operation's id, shared by its snapshots, and how many chapters it changed.
+  operation?: string
+  chapters?: number
+  // Restore: the id of the snapshot that was restored.
+  restored?: string
+  // Size of the chapter file.
+  bytes: number
+  // Its metadata is missing or unreadable, or the text no longer matches it; the text is kept.
+  damaged?: true
+}
+
 export interface SearchResult {
   // Chapter id.
   id: number
