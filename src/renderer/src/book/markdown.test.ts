@@ -108,7 +108,10 @@ describe('chapter Markdown', () => {
   })
 
   it('falls back to the book direction for a bad front matter value', () => {
-    const { meta } = fromMarkdown('---\ntitle: x\nlang: ur\ndir: up\n---\nمتن', ur)
+    const { meta } = fromMarkdown('---\ntitle: x\nlang: ur\ndir: up\n---\nمتن', {
+      lang: 'ur',
+      dir: 'rtl'
+    })
     expect(meta).toEqual({ title: 'x', lang: 'ur', dir: 'rtl' })
     const unclosed = fromMarkdown('---\ntitle: x\nمتن', { lang: 'en', dir: 'ltr' })
     expect(unclosed.meta).toEqual({ title: '', lang: 'en', dir: 'ltr' })
