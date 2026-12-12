@@ -185,9 +185,10 @@ describe('new book folder', () => {
     await expect(createBookIn(root, 'fr', 'x')).rejects.toThrow('Unknown language')
     await expect(createBookIn(join(root, 'missing', 'deeper'), 'ur', 'x')).rejects.toThrow('ENOENT')
     await expect(createBook(root, 'ur', {})).rejects.toThrow('Not a title')
-    // A file where the folder should be: realpath fails with something other than ENOENT.
+    // A file where the folder should be: ENOTDIR on macOS and Linux, ENOENT on Windows.
     await writeFile(join(temporary, 'file'), '')
-    await expect(createBookIn(join(temporary, 'file'), 'ur', 'x')).rejects.toThrow('ENOTDIR')
+    await expect(createBookIn(join(temporary, 'file'), 'ur', 'x')).rejects.toThrow(/ENOTDIR|ENOENT/)
+    expect(await readFile(join(temporary, 'file'), 'utf8')).toBe('')
     await rm(join(temporary, 'file'))
     expect(await readdir(root)).toEqual([])
   })
