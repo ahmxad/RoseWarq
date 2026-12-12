@@ -34,6 +34,12 @@ test('Given a book with Urdu and English chapters, when the writer searches, the
   await expect(editor(page)).toHaveText('یہ کتاب میری ہے۔')
   await expect(page.getByRole('banner')).toContainText('تیسرا')
 
+  // A look at another tab keeps the search.
+  await panel.getByRole('tab', { name: 'Notes' }).click()
+  await panel.getByRole('tab', { name: 'Search' }).click()
+  await expect(box).toHaveValue('كتاب')
+  await expect(results).toHaveText([/یہ کتاب میری/])
+
   await box.fill('nothing-like-this')
   await expect(panel.getByText('No matches')).toBeVisible()
   await panel.getByRole('button', { name: 'Close inspector' }).click()

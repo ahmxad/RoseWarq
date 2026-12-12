@@ -151,8 +151,6 @@ function Search(props: Props): React.JSX.Element {
           <input
             type="search"
             dir="auto"
-            // The tab opens to type in it.
-            autoFocus
             className="field book-search min-w-0 flex-1"
             aria-label={t.searchBook}
             placeholder={t.searchBook}
