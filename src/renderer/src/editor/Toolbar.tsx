@@ -1,11 +1,12 @@
-import { type Editor, useEditorState } from '@tiptap/react'
-import type { Dir } from '../../../shared/types'
+import type { Editor } from '@tiptap/react'
 import { mod, useStrings } from '../strings'
+import type { Block, Format } from './format'
 import Icon from '../ui/Icon'
 import { toggleDirection } from './direction'
 
 interface Props {
   editor: Editor
+  format: Format
   lang: string
   readOnly: boolean
   font: string
@@ -13,26 +14,19 @@ interface Props {
   onFont: (font: string) => void
 }
 
-type Block = 'p' | '1' | '2' | '3'
-
 const divider = <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border" />
 
 // Only what the book's Markdown keeps. Every state is read from the editor's selection.
-function Toolbar({ editor, lang, readOnly, font, fonts, onFont }: Props): React.JSX.Element {
+function Toolbar({
+  editor,
+  format: state,
+  lang,
+  readOnly,
+  font,
+  fonts,
+  onFont
+}: Props): React.JSX.Element {
   const t = useStrings()
-  const state = useEditorState({
-    editor,
-    selector: ({ editor: e }) => ({
-      block: (['1', '2', '3'].find((level) => e.isActive('heading', { level: Number(level) })) ??
-        'p') as Block,
-      bold: e.isActive('bold'),
-      italic: e.isActive('italic'),
-      quote: e.isActive('blockquote'),
-      bullets: e.isActive('bulletList'),
-      numbers: e.isActive('orderedList'),
-      dir: (e.state.selection.$from.parent.attrs.dir ?? 'rtl') as Dir
-    })
-  })
 
   const toggle = (
     label: string,

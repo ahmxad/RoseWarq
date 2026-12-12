@@ -1,11 +1,12 @@
 import type { JSONContent } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
-import { EditorContent, useEditor } from '@tiptap/react'
+import { type Editor as TipTap, EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import { useEffect, useRef } from 'react'
 import type { Dir } from '../../../shared/types'
 import { countWords } from '../book/wordCount'
 import { useStrings } from '../strings'
 import { bookExtensions } from './extensions'
+import { type Format, formatOf } from './format'
 import Toolbar from './Toolbar'
 
 interface Props {
@@ -21,6 +22,9 @@ interface Props {
   onFont: (font: string) => void
   // Focus mode: the manuscript alone, without the toolbar.
   focus: boolean
+  // The editor, for the menu commands; null once it is gone.
+  onEditor: (editor: TipTap | null) => void
+  onFormat: (format: Format) => void
 }
 
 function Editor(props: Props): React.JSX.Element {
@@ -48,6 +52,15 @@ function Editor(props: Props): React.JSX.Element {
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
+  // The same object while nothing changed, so the menu is told only about changes.
+  const format = useEditorState({ editor, selector: ({ editor: e }) => formatOf(e) })
+  const { onEditor, onFormat } = props
+  useEffect(() => onFormat(format), [format, onFormat])
+  useEffect(() => {
+    onEditor(editor)
+    return () => onEditor(null)
+  }, [editor, onEditor])
+
   // `false`: unlocking is not an edit.
   useEffect(() => editor.setEditable(!readOnly, false), [editor, readOnly])
 
@@ -64,6 +77,7 @@ function Editor(props: Props): React.JSX.Element {
       {!props.focus && (
         <Toolbar
           editor={editor}
+          format={format}
           lang={lang}
           readOnly={readOnly}
           font={props.font}

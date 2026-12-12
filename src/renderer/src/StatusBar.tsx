@@ -1,4 +1,5 @@
 import { useStrings } from './strings'
+import { zooms } from './zoom'
 import Icon from './ui/Icon'
 
 interface Props {
@@ -12,8 +13,6 @@ interface Props {
   zoom: number
   onZoom: (zoom: number) => void
 }
-
-const zooms = [0.8, 0.9, 1, 1.1, 1.25, 1.5]
 
 // A quiet line under the manuscript. Tabular digits, so numbers do not shift as they change.
 function StatusBar({ save, index, count, words, session, zoom, onZoom }: Props): React.JSX.Element {

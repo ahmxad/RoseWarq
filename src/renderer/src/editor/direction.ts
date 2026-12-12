@@ -77,8 +77,7 @@ export const ParagraphDirection = Extension.create<{ bookLang: string }>({
 })
 
 // The user's choice; detection never changes it afterwards.
-export function toggleDirection(editor: Editor, bookLang: string): void {
-  const dir: Dir = editor.state.selection.$from.parent.attrs.dir === 'rtl' ? 'ltr' : 'rtl'
+export function setDirection(editor: Editor, bookLang: string, dir: Dir): void {
   const attrs = { lang: langFor(dir, bookLang), dirSet: 'manual' }
   editor
     .chain()
@@ -88,3 +87,10 @@ export function toggleDirection(editor: Editor, bookLang: string): void {
     .updateAttributes('heading', attrs)
     .run()
 }
+
+export const toggleDirection = (editor: Editor, bookLang: string): void =>
+  setDirection(
+    editor,
+    bookLang,
+    editor.state.selection.$from.parent.attrs.dir === 'rtl' ? 'ltr' : 'rtl'
+  )
