@@ -116,6 +116,7 @@ function Welcome(props: Props): React.JSX.Element {
               <input
                 className="field h-9 text-[14px]"
                 dir="auto"
+                required
                 value={title}
                 placeholder={t.titleHint}
                 onChange={(e) => setTitle(e.target.value)}
