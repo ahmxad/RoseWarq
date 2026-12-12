@@ -24,17 +24,17 @@ async function load(
   return opened
 }
 
-async function choose(
+// The folder the writer picks, or null if they cancel.
+async function pick(
   event: IpcMainInvokeEvent,
-  title: string,
-  read: (folder: string) => Promise<OpenedBook>
-): Promise<OpenedBook | null> {
+  options: Electron.OpenDialogOptions
+): Promise<string | null> {
   const window = BrowserWindow.fromWebContents(event.sender)!
   const { canceled, filePaths } = await dialog.showOpenDialog(window, {
-    title,
+    ...options,
     properties: ['openDirectory', 'createDirectory']
   })
-  return canceled || !filePaths[0] ? null : load(filePaths[0], read)
+  return canceled || !filePaths[0] ? null : filePaths[0]
 }
 
 // An operation on the open book. bookFiles validates every argument.
@@ -66,12 +66,20 @@ export function registerBookHandlers(): void {
     const folder = app.commandLine.getSwitchValue('book')
     return folder ? load(resolve(folder), files.openBook) : null
   })
-  ipc.handle('book:create', (event, lang: string, title: unknown, font: unknown) =>
-    choose(event, 'New book: choose an empty folder', (folder) =>
-      files.createBook(folder, lang, title, font)
-    )
-  )
-  ipc.handle('book:open', (event) => choose(event, 'Open book folder', files.openBook))
+  ipc.handle('book:create', async (event, lang: string, title: unknown, font: unknown) => {
+    const parent = await pick(event, {
+      title: 'Choose where to keep the new book',
+      buttonLabel: 'Create book here',
+      defaultPath: app.getPath('documents')
+    })
+    if (!parent) return null
+    const { folder, opened } = await files.createBookIn(parent, lang, title, font)
+    return load(folder, async () => opened)
+  })
+  ipc.handle('book:open', async (event) => {
+    const folder = await pick(event, { title: 'Open book folder' })
+    return folder ? load(folder, files.openBook) : null
+  })
   ipc.handle('book:openRecent', async (_, folder: string) => {
     if (!(await getSettings()).recent.includes(folder)) throw new Error('Not a recent book')
     try {

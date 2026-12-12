@@ -119,16 +119,18 @@ export async function answerSave(app: ElectronApplication, file: string | null):
 export const editor = (page: Page): Locator => page.getByLabel('Chapter text')
 
 // Creates a book in `folder` through the welcome screen and waits for its first chapter.
+// Creates a book in `parent` through the welcome form, and returns the book's folder.
 export async function createBook(
   { app, page }: Launched,
-  folder: string,
-  { title = '', lang = 'English' }: { title?: string; lang?: 'English' | 'Urdu' } = {}
-): Promise<void> {
-  await answerFolder(app, folder)
+  parent: string,
+  { title = 'Book', lang = 'English' }: { title?: string; lang?: 'English' | 'Urdu' } = {}
+): Promise<string> {
+  await answerFolder(app, parent)
   await page.getByLabel('Title').fill(title)
   await page.getByRole('group', { name: 'Language' }).getByText(lang, { exact: true }).click()
   await page.getByRole('button', { name: 'Create book…' }).click()
   await expect(editor(page)).toBeVisible()
+  return join(parent, title)
 }
 
 // The chapter file on disk, once it contains `text`: the real end of a save, not a timer.

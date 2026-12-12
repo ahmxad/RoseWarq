@@ -1,10 +1,22 @@
-import { mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'fs/promises'
+import {
+  chmod,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  utimes,
+  writeFile
+} from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   addChapter,
   createBook,
+  createBookIn,
+  folderName,
   inside,
   openBook,
   readChapter,
@@ -140,5 +152,49 @@ describe('book folder', () => {
       await expect(createBook(root, 'en')).rejects.toThrow('already')
       expect(await readFile(join(root, 'book.json'), 'utf8')).toBe(broken)
     }
+  })
+})
+
+describe('new book folder', () => {
+  it('names the folder after the title, as every OS accepts', () => {
+    expect(folderName('میری کتاب')).toBe('میری کتاب')
+    expect(folderName(' Part 1: "Rain" / Sun? ')).toBe('Part 1 Rain Sun')
+    expect(folderName('The end...')).toBe('The end')
+    expect(folderName('a\u0000b\tc')).toBe('a b c')
+    expect(folderName('x'.repeat(150))).toHaveLength(100)
+    for (const bad of ['..', '.', '???', 'CON', 'nul.txt', 'COM1', 'lpt9']) {
+      expect(folderName(bad), bad).toBe('')
+    }
+    expect(folderName('Console')).toBe('Console')
+  })
+
+  it('creates the book in its own new folder and never reuses one', async () => {
+    const { folder, opened } = await createBookIn(temporary, 'ur', 'Rain: a story')
+    expect(folder).toBe(join(await realpath(temporary), 'Rain a story'))
+    expect(opened.book.title).toBe('Rain: a story')
+    await expect(createBookIn(temporary, 'en', 'Rain a story')).rejects.toThrow(
+      'A folder named "Rain a story" is already there'
+    )
+    expect(JSON.parse(await readFile(join(folder, 'book.json'), 'utf8')).lang).toBe('ur')
+  })
+
+  it('refuses unusable titles and leaves no folder behind on failure', async () => {
+    await expect(createBookIn(root, 'ur', '  ')).rejects.toThrow('A book needs a title.')
+    await expect(createBookIn(root, 'ur', 7)).rejects.toThrow('A book needs a title.')
+    await expect(createBookIn(root, 'ur', 'aux')).rejects.toThrow('can be a folder name')
+    await expect(createBookIn(root, 'fr', 'x')).rejects.toThrow('Unknown language')
+    await expect(createBookIn(join(root, 'missing', 'deeper'), 'ur', 'x')).rejects.toThrow('ENOENT')
+    await expect(createBook(root, 'ur', {})).rejects.toThrow('Not a title')
+    // A file where the folder should be: realpath fails with something other than ENOENT.
+    await writeFile(join(temporary, 'file'), '')
+    await expect(createBookIn(join(temporary, 'file'), 'ur', 'x')).rejects.toThrow('ENOTDIR')
+    await rm(join(temporary, 'file'))
+    expect(await readdir(root)).toEqual([])
+  })
+
+  it.skipIf(process.platform === 'win32')('passes on a folder it cannot write to', async () => {
+    await chmod(root, 0o500)
+    await expect(createBookIn(root, 'ur', 'x')).rejects.toThrow('EACCES')
+    await chmod(root, 0o700)
   })
 })

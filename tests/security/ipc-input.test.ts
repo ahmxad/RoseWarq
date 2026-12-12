@@ -32,9 +32,10 @@ const bookOps: [string, ...unknown[]][] = [
 
 async function openBook(): Promise<string> {
   electron.userData ||= await tempDir()
-  const folder = await tempDir()
-  electron.chooseFolder(folder)
+  const parent = await tempDir()
+  electron.chooseFolder(parent)
   await invoke('book:create', 'ur', 'کتاب', 'Lora Variable')
+  const folder = join(parent, 'کتاب')
   await invoke('book:addChapter')
   await invoke('search:query', 'x')
   return folder
@@ -93,11 +94,14 @@ describe('Given an open book', () => {
     }
   })
 
-  it('creates books only in a known language with string title and font', async () => {
+  it('creates books only in a known language with a usable title and string font', async () => {
     const folder = await tempDir()
     for (const args of [
       ['fr', 'x', 'f'],
       ['ur', {}, 'f'],
+      ['ur', '   ', 'f'],
+      ['ur', '...', 'f'],
+      ['ur', 'NUL', 'f'],
       ['ur', 'x', 7],
       [null, 'x', 'f']
     ]) {
@@ -105,6 +109,18 @@ describe('Given an open book', () => {
       await expect(invoke('book:create', ...args), JSON.stringify(args)).rejects.toThrow()
     }
     expect(await readdir(folder)).toEqual([])
+  })
+
+  it('makes the folder from a hostile title inside the chosen folder', async () => {
+    electron.userData ||= await tempDir()
+    for (const title of ['../evil', 'a/b', '\\\\server\\share', 'C:\\x', '/etc/passwd']) {
+      const parent = await tempDir()
+      electron.chooseFolder(parent)
+      await invoke('book:create', 'en', title, 'Lora Variable')
+      const [made] = await readdir(parent)
+      expect(made, title).not.toMatch(/[\\/:]/)
+      expect(await readdir(join(parent, made))).toContain('book.json')
+    }
   })
 })
 

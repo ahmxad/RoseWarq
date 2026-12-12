@@ -1,7 +1,7 @@
 // The book IPC handlers on real folders, with the folder dialog answered by the test.
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
-import { join } from 'path'
+import { dirname, join } from 'path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { registerBookHandlers } from '../../src/main/book'
 import { registerSearchHandlers } from '../../src/main/search'
@@ -33,15 +33,15 @@ async function create(
   lang = 'ur',
   title = 'میری کتاب'
 ): Promise<{ folder: string; opened: OpenedBook }> {
-  const folder = await tempDir()
-  electron.chooseFolder(folder)
+  const parent = await tempDir()
+  electron.chooseFolder(parent)
   const opened = await invoke<OpenedBook>('book:create', lang, title, 'Lora Variable')
   await settled()
-  return { folder, opened }
+  return { folder: join(parent, title.trim()), opened }
 }
 
-describe('Given an empty folder', () => {
-  it('when the writer creates an Urdu book, then the folder holds a version 1 book', async () => {
+describe('Given a place to keep a new book', () => {
+  it('when the writer creates an Urdu book, then a folder with its title holds a version 1 book', async () => {
     const { folder, opened } = await create('ur', '  میری کتاب  ')
     const onDisk = JSON.parse(await readFile(join(folder, 'book.json'), 'utf8'))
     expect(onDisk).toEqual({
@@ -53,6 +53,10 @@ describe('Given an empty folder', () => {
       chapters: [1]
     })
     expect(opened).toEqual({ book: onDisk, titles: { 1: '' } })
+    expect(electron.openDialog).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ buttonLabel: 'Create book here', defaultPath: '/documents' })
+    )
     expect((await readdir(folder)).sort()).toEqual(['assets', 'book.json', 'chapters', 'notes'])
     expect(await readFile(join(folder, chapterFile(1)), 'utf8')).toBe(
       '---\ntitle: ""\nlang: ur\ndir: rtl\n---\n\n'
@@ -61,10 +65,22 @@ describe('Given an empty folder', () => {
     expect(recent[0]).toEqual({ folder, title: 'میری کتاب', lang: 'ur' })
   })
 
-  it('when the title is empty, then the book is named after its folder', async () => {
-    const { folder, opened } = await create('en', '')
-    expect(opened.book.title).toBe(folder.split(/[\\/]/).pop())
-    expect(opened.book.dir).toBe('ltr')
+  it('when the title is empty, then nothing is created', async () => {
+    const parent = await tempDir()
+    electron.chooseFolder(parent)
+    await expect(invoke('book:create', 'en', ' ', 'Lora Variable')).rejects.toThrow(
+      'A book needs a title.'
+    )
+    expect(await readdir(parent)).toEqual([])
+  })
+
+  it('when the title has characters a folder cannot, then the folder drops them and the title keeps them', async () => {
+    const parent = await tempDir()
+    electron.chooseFolder(parent)
+    const opened = await invoke<OpenedBook>('book:create', 'en', 'Part 1: Rain?', 'Lora Variable')
+    await settled()
+    expect(opened.book.title).toBe('Part 1: Rain?')
+    expect(await readdir(parent)).toEqual(['Part 1 Rain'])
   })
 
   it('when the writer cancels the dialog, then nothing is created and the open book stays', async () => {
@@ -77,11 +93,13 @@ describe('Given an empty folder', () => {
     expect(await readFile(join(folder, chapterFile(1)), 'utf8')).toBe('still here')
   })
 
-  it('when the folder already holds a book, then it is left exactly as it was', async () => {
+  it('when a folder with that title is already there, then it is left exactly as it was', async () => {
     const { folder } = await create()
     const before = await readFile(join(folder, 'book.json'), 'utf8')
-    electron.chooseFolder(folder)
-    await expect(invoke('book:create', 'en', 'x', 'Lora Variable')).rejects.toThrow('already')
+    electron.chooseFolder(dirname(folder))
+    await expect(invoke('book:create', 'en', 'میری کتاب', 'Lora Variable')).rejects.toThrow(
+      'A folder named "میری کتاب" is already there. Choose another place or title.'
+    )
     expect(await readFile(join(folder, 'book.json'), 'utf8')).toBe(before)
   })
 })

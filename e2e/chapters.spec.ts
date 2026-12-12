@@ -7,7 +7,7 @@ test('Given a book, when chapters are added, renamed, moved and opened, then the
   work
 }) => {
   const first = await launch()
-  await createBook(first, work, { title: 'Chapters' })
+  const folder = await createBook(first, work, { title: 'Chapters' })
   const { page } = first
   const binder = page.getByRole('complementary', { name: 'Chapters' })
   const rows = binder.getByRole('listitem')
@@ -26,7 +26,7 @@ test('Given a book, when chapters are added, renamed, moved and opened, then the
     await page.keyboard.press('Enter')
     await expect(rows.nth(index)).toContainText(title)
   }
-  await savedChapter(work, 3, 'Text of three')
+  await savedChapter(folder, 3, 'Text of three')
 
   // Three moves up to the top, by button and by keyboard.
   await binder.getByRole('button', { name: 'Move chapter up' }).click()
@@ -36,11 +36,11 @@ test('Given a book, when chapters are added, renamed, moved and opened, then the
   await expect(editor(page)).toHaveText('Text of two')
   await expect(page.getByRole('banner')).toContainText('Two')
   await expect
-    .poll(async () => JSON.parse(await readFile(join(work, 'book.json'), 'utf8')).chapters)
+    .poll(async () => JSON.parse(await readFile(join(folder, 'book.json'), 'utf8')).chapters)
     .toEqual([3, 1, 2])
   await first.app.close()
 
-  const second = await launch(`--book=${work}`)
+  const second = await launch(`--book=${folder}`)
   const reopened = second.page
     .getByRole('complementary', { name: 'Chapters' })
     .getByRole('listitem')
