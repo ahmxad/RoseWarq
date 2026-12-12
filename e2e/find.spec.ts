@@ -14,6 +14,8 @@ test('Given a chapter, the writer finds, steps through and replaces matches, kee
   })
   const { page } = await launch(`--book=${work}`)
   await expect(editor(page)).toContainText('cat')
+  // The text takes the caret once the window is active; a key pressed before then is overtaken.
+  await expect(editor(page)).toBeFocused()
 
   await page.keyboard.press('ControlOrMeta+F')
   const bar = page.getByRole('search', { name: 'Find in chapter' })
