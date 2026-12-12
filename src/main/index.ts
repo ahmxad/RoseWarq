@@ -50,6 +50,11 @@ async function createWindow(): Promise<void> {
   }
 }
 
+// KDE Plasma and other desktops with a global menu service take Electron's menu out of the
+// window; without a global menu widget in the panel it is then nowhere. Keep it in the window.
+// Read when a window is created.
+if (process.platform === 'linux') process.env['ELECTRON_FORCE_WINDOW_MENU_BAR'] = '1'
+
 // One copy of the app per profile: starting it again brings the open window forward instead, so
 // two copies never edit the same book.
 const primary = app.requestSingleInstanceLock()
