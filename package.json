@@ -31,7 +31,8 @@
     "test:e2e": "electron-vite build && playwright test --project e2e",
     "test:smoke": "electron-vite build && playwright test --project e2e --grep @smoke",
     "test:performance": "electron-vite build && playwright test --project perf",
-    "test:ci": "npm run test:coverage && npm run test:e2e"
+    "test:ci": "npm run test:coverage && npm run test:e2e",
+    "test:security": "vitest run --project security && electron-vite build && playwright test --project e2e --grep @security"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0"
