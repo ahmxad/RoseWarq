@@ -104,6 +104,25 @@ describe('book folder', () => {
     expect((await createBook(other, 'ur', ' ')).book.title).toMatch(/^named-/)
   })
 
+  it('refuses a chapter listed twice, and keeps any order of unique ids', async () => {
+    await createBook(root, 'en')
+    await addChapter(root)
+    await addChapter(root)
+    const book = JSON.parse(await readFile(join(root, 'book.json'), 'utf8'))
+    for (const [chapters, twice] of [
+      [[1, 1, 2, 3], 1],
+      [[3, 1, 2, 3], 3]
+    ] as const) {
+      const text = JSON.stringify({ ...book, chapters })
+      await writeFile(join(root, 'book.json'), text)
+      await expect(openBook(root)).rejects.toThrow(`chapter ${twice} more than once`)
+      await expect(writeChapter(root, 2, 'x')).rejects.toThrow('more than once')
+      expect(await readFile(join(root, 'book.json'), 'utf8')).toBe(text)
+    }
+    await writeFile(join(root, 'book.json'), JSON.stringify({ ...book, chapters: [3, 1, 2] }))
+    expect((await openBook(root)).book.chapters).toEqual([3, 1, 2])
+  })
+
   it('never overwrites a malformed book.json', async () => {
     await createBook(root, 'en')
     for (const broken of ['{', 'null', '{"formatVersion":1,"chapters":["../x"]}']) {

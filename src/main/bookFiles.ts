@@ -73,6 +73,11 @@ export async function readBook(root: string): Promise<Book> {
   if (typeof book.font !== 'string') return bad('font')
   const { chapters } = book
   if (!Array.isArray(chapters) || !chapters.length || !chapters.every(isId)) return bad('chapters')
+  // Never repaired here: which copy the writer meant is theirs to decide.
+  const twice = chapters.find((id, index) => chapters.indexOf(id) !== index)
+  if (twice !== undefined) {
+    throw new Error(`book.json lists chapter ${twice} more than once; remove one to open the book`)
+  }
   return book as Book
 }
 
