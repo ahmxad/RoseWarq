@@ -6,6 +6,8 @@ directories:
 files:
   - out/**
   - resources/**
+  # Not needed at run time: type declarations and source maps of the packaged modules.
+  - '!**/*.{map,d.ts,d.cts,d.mts}'
 asar: true
 asarUnpack:
   - resources/**
