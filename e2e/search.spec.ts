@@ -27,7 +27,8 @@ test('Given a book with Urdu and English chapters, when the writer searches, the
 
   // The Arabic spelling (ك ي) finds the Urdu word (ک ی).
   await box.fill('كتاب')
-  await expect(results).toHaveCount(1)
+  // Wait for the new results, not the count: the earlier search also had one.
+  await expect(results).toHaveText([/یہ کتاب میری/])
   await results.getByRole('button').click()
   await expect(editor(page)).toHaveText('یہ کتاب میری ہے۔')
   await expect(page.getByRole('banner')).toContainText('تیسرا')
