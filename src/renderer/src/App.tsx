@@ -124,6 +124,13 @@ function App(): React.JSX.Element {
       }
     })
 
+  const exportDocx = (of: Book): Promise<void> =>
+    exportBook(of, 'docx', async (texts) => {
+      // Loaded on first use: the DOCX library is not needed at startup.
+      const { bookDocx } = await import('./export/docx')
+      await window.api.export.docx(await bookDocx(texts, of))
+    })
+
   const openWith = async (request: () => Promise<OpenedBook | null>): Promise<void> => {
     await swap(async () => {
       const opened = await request()
@@ -323,6 +330,9 @@ function App(): React.JSX.Element {
           <>
             <button type="button" className={button} onClick={() => exportPdf(book)}>
               Export PDF
+            </button>
+            <button type="button" className={button} onClick={() => exportDocx(book)}>
+              Export DOCX
             </button>
             <label>
               English font{' '}
