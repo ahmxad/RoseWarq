@@ -99,6 +99,9 @@ test.describe('Writing', () => {
 
     await page.keyboard.press('Enter')
     await toolbar.getByRole('button', { name: 'Bullet list' }).click()
+    // A toolbar click hands focus back to the editor a moment later; keys typed before are lost.
+    await expect(editor(page).locator('ul')).toBeVisible()
+    await expect(editor(page)).toBeFocused()
     await page.keyboard.type('an item')
     await expect(toolbar.getByRole('button', { name: 'Bullet list' })).toHaveAttribute(
       'aria-pressed',
@@ -107,6 +110,8 @@ test.describe('Writing', () => {
     await page.keyboard.press('Enter')
     await page.keyboard.press('Enter')
     await toolbar.getByRole('button', { name: 'Quote' }).click()
+    await expect(editor(page).locator('blockquote')).toBeVisible()
+    await expect(editor(page)).toBeFocused()
     await page.keyboard.type('quoted')
     await expect(editor(page).locator('blockquote')).toHaveText('quoted')
 
