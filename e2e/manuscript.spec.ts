@@ -123,6 +123,11 @@ test.describe('Writing', () => {
     await expect(editor(page)).toBeFocused()
     await page.keyboard.type(' still')
     await expect(editor(page).locator('blockquote p')).toHaveAttribute('dir', 'rtl')
+    // Below 1024px the "Right to left" text is not shown, but screen readers must still hear it.
+    await launched.app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].setContentSize(1000, 700)
+    )
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1000)
     await expect(
       toolbar.getByRole('button', { name: /^Switch paragraph direction/ })
     ).toHaveAccessibleName('Switch paragraph direction: RTL Right to left')
