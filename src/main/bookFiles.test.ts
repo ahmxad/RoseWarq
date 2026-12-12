@@ -108,14 +108,15 @@ describe('book folder', () => {
     await createBook(root, 'en')
     for (const broken of ['{', 'null', '{"formatVersion":1,"chapters":["../x"]}']) {
       await writeFile(join(root, 'book.json'), broken)
+      // Started one at a time: a promise that rejects before it is awaited is unhandled.
       for (const attempt of [
-        openBook(root),
-        writeChapter(root, 1, 'x'),
-        addChapter(root),
-        setFont(root, 'other'),
-        setChapters(root, [1])
+        () => openBook(root),
+        () => writeChapter(root, 1, 'x'),
+        () => addChapter(root),
+        () => setFont(root, 'other'),
+        () => setChapters(root, [1])
       ]) {
-        await expect(attempt).rejects.toThrow('book.json')
+        await expect(attempt()).rejects.toThrow('book.json')
       }
       await expect(createBook(root, 'en')).rejects.toThrow('already')
       expect(await readFile(join(root, 'book.json'), 'utf8')).toBe(broken)
