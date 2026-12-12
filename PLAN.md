@@ -116,12 +116,12 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Risk: GTK menus may not mirror for Urdu; macOS key equivalents depend on the keyboard layout.
 
 ## M12 — Writing tools
-- [ ] Goal: find and replace, outliner, inspector with book and chapter notes, statistics, session goal, typewriter mode.
-- [ ] Files: find/replace on ProseMirror text (chapter) and on parsed chapter files (book, after a flush, with a preview);
+- [x] Goal: find and replace, outliner, inspector with book and chapter notes, statistics, session goal, typewriter mode.
+- [x] Files: find/replace on ProseMirror text (chapter) and on parsed chapter files (book, after a flush, with a preview);
   outliner from `OpenedBook` + `chapterWords`; `notes/book.md`, `notes/chapters/0001.md` via path-checked IPC.
-- [ ] Deps: none.
-- [ ] Accept: replacement keeps marks, lang/dir and ZWNJ; notes never exported, counted or searched; goal counts deletions.
-- [ ] Risk: a match across formatting boundaries; replacing in a chapter another program changed.
+- [x] Deps: none.
+- [x] Accept: replacement keeps marks, lang/dir and ZWNJ; notes never exported, counted or searched; goal counts deletions.
+- [x] Risk: a match across formatting boundaries; replacing in a chapter another program changed.
 
 ## M13 — Snapshots and import
 - [ ] Goal: chapter snapshots with compare and safe restore; Markdown and plain-text import.
