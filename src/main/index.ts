@@ -69,6 +69,14 @@ app.on('second-instance', () => {
 app.whenReady().then(() => {
   if (!primary) return
   electronApp.setAppUserModelId('org.rosewarq.app')
+  // Help › About; without it Linux and Windows show an empty panel named after Electron.
+  app.setAboutPanelOptions({
+    applicationName: 'RoseWarq',
+    applicationVersion: app.getVersion(),
+    copyright: 'Apache-2.0 · RoseWarq contributors',
+    website: 'https://github.com/ahmxad/RoseWarq',
+    iconPath: icon
+  })
   // Packaged macOS builds take the dock icon from icon.icns; in dev it would be Electron's.
   if (is.dev) app.dock?.setIcon(icon)
 
