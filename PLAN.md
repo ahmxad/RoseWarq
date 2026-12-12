@@ -100,5 +100,5 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 
 ## M9 — EPUB export and packaging
 - [x] Goal: EPUB 3 (XHTML with `dir`/`lang`, embedded fonts); installers for all three OSes (`.github/workflows/release.yml`).
-- [x] Deps: `jszip@3.10.2`. Accept: `epubcheck` passes, RTL in Calibre/Apple Books; installers run; sizes per OS.
+- [ ] Deps: `jszip@3.10.2`. Accept: `epubcheck` passes, RTL in Calibre/Apple Books; installers run; sizes per OS.
 - [x] Risk: e-readers ignore embedded Nastaliq font; unsigned macOS build blocked by Gatekeeper.
