@@ -51,6 +51,7 @@ function App(): React.JSX.Element {
   )
   // Another program changed the open chapter; editing waits for the user's choice.
   const [conflict, setConflict] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   // HTML of every chapter, only while a PDF is being made.
   const [printing, setPrinting] = useState<string[] | null>(null)
   const [saver] = useState(() =>
@@ -343,6 +344,9 @@ function App(): React.JSX.Element {
               ))}
             </select>
           )}
+          <button type="button" className={button} onClick={() => setSettingsOpen(true)}>
+            {t.settings}
+          </button>
           {book && (
             <>
               <button type="button" className={button} onClick={() => exportPdf(book)}>
@@ -378,9 +382,6 @@ function App(): React.JSX.Element {
               />
             </>
           )}
-        </div>
-        <div className="mb-3">
-          <Settings settings={settings} onChange={changeSettings} />
         </div>
         {error && (
           <p role="alert" className="mb-3 text-sm text-danger">
@@ -437,6 +438,12 @@ function App(): React.JSX.Element {
             </div>
           </div>
         )}
+        <Settings
+          open={settingsOpen}
+          settings={settings}
+          onChange={changeSettings}
+          onClose={() => setSettingsOpen(false)}
+        />
         {/* Shown only when printing (see main.css); each chapter starts a new page. */}
         {printing && (
           <div className="print-view">

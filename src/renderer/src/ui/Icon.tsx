@@ -1,0 +1,41 @@
+// Small line icons drawn on a 24-unit grid, in the text color. Decorative: the control that holds
+// one carries the label.
+const paths = {
+  library: 'M4 4.5h3.5v15H4zM9.5 4.5H13v15H9.5zM15 5.4l3.3-.9 3.2 14.5-3.4.9z',
+  binder: 'M4 5h16v14H4zM9.5 5v14M6 8.5h1.5M6 11h1.5',
+  search: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5',
+  export: 'M12 4v11M7.5 8.5 12 4l4.5 4.5M5 14v5h14v-5',
+  focus: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  plus: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6 6 18',
+  up: 'M6 14l6-6 6 6',
+  down: 'M6 10l6 6 6-6',
+  refresh: 'M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5',
+  quote: 'M5 7h5v5c0 2.5-1.5 4-4 4.5M14 7h5v5c0 2.5-1.5 4-4 4.5',
+  bullets: 'M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01',
+  numbers:
+    'M10 7h10M10 12h10M10 17h10M4 6l1.5-1v4M4 15.5c.3-.6 2.5-.9 2.5.3 0 1-2.5 1.7-2.5 3.2h2.5',
+  minus: 'M5 12h14'
+} as const
+
+export type IconName = keyof typeof paths
+
+function Icon({ name, className = '' }: { name: IconName; className?: string }): React.JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={`size-4 shrink-0 ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={paths[name]} />
+    </svg>
+  )
+}
+
+export default Icon
