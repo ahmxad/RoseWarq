@@ -20,8 +20,11 @@
   --warning: #8a5a00;
   --danger: #b3261e;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.1);
+  /* The app's own labels use the system's font; only the manuscript uses the book's fonts. */
+  --font-ui: system-ui, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', sans-serif;
   background: var(--canvas);
   color: var(--ink);
+  font-family: var(--font-ui);
 }
 /* Until the theme is known, the window's own background (set from the theme) shows through. */
 :root:not([data-theme]) {
