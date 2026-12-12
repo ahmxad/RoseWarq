@@ -16,15 +16,20 @@ function Dialog({ open, title, onClose, children }: Props): React.JSX.Element {
 
   useEffect(() => {
     const dialog = ref.current!
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      // The dialog, not its close button: Tab still reaches every control in order.
+      dialog.focus()
+    }
     if (!open && dialog.open) dialog.close()
   }, [open])
 
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className="dialog outline-none"
       aria-label={title}
+      tabIndex={-1}
       onClose={onClose}
       // A click on the backdrop lands on the dialog element itself.
       onClick={(e) => e.target === e.currentTarget && onClose()}
