@@ -6,3 +6,6 @@ tsconfig.json
 tsconfig.*.json
 # Hand-written docs; PLAN.md only gets its boxes ticked.
 *.md
+coverage
+test-results
+playwright-report
