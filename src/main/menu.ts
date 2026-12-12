@@ -367,14 +367,28 @@ export function registerMenuHandlers(): void {
     const send = commandSender(event.sender)
     Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(state, mac, send)))
   })
-  ipc.handle('menu:popup', (event, kind: unknown, id: unknown) => {
+  ipc.handle('menu:popup', (event, kind: unknown, id: unknown, x: unknown, y: unknown) => {
+    const window = BrowserWindow.fromWebContents(event.sender) ?? undefined
+    const send = commandSender(event.sender)
+    if (kind === 'bar') {
+      // A title bar button: its group of the menu bar ('all' for every group), below the button.
+      const template = menuTemplate(state, mac, send)
+      const index = Object.keys(groups).indexOf(id as string)
+      const submenu =
+        id === 'all' ? template : index >= 0 && template[index + (mac ? 1 : 0)].submenu
+      const at = (value: unknown): number =>
+        typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.round(value)) : NaN
+      if (!Array.isArray(submenu) || Number.isNaN(at(x)) || Number.isNaN(at(y))) {
+        throw new Error('Unknown menu')
+      }
+      Menu.buildFromTemplate(submenu).popup({ window, x: at(x), y: at(y) })
+      return
+    }
     const chapters = state.choices['navigate.goto']?.items.map((c) => c.value) ?? []
     if (kind !== 'editor' && !(kind === 'chapter' && chapters.includes(id as number))) {
       throw new Error('Unknown context menu')
     }
-    const template = contextTemplate(state, kind, id as number, commandSender(event.sender))
-    const window = BrowserWindow.fromWebContents(event.sender) ?? undefined
-    Menu.buildFromTemplate(template).popup({ window })
+    Menu.buildFromTemplate(contextTemplate(state, kind, id as number, send)).popup({ window })
   })
 }
 

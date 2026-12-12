@@ -1,4 +1,4 @@
-import type { CommandId, CommandMessage } from './commands'
+import type { CommandId, CommandMessage, Group } from './commands'
 import type { Settings, UiLang } from './settings'
 
 export type Dir = 'ltr' | 'rtl'
@@ -157,8 +157,12 @@ export interface Api {
   menu: {
     // Rebuilds the menu bar when anything in it changed.
     setState: (state: MenuState) => Promise<void>
-    // Shows a context menu for the text, or for the chapter `id` in the binder.
-    popup: (kind: 'editor' | 'chapter', id?: number) => Promise<void>
+    // Shows a context menu for the text, or for the chapter `id` in the binder; or, for a title
+    // bar button, a group of the menu bar ('all' for every group) at x, y in the page.
+    popup: {
+      (kind: 'editor' | 'chapter', id?: number): Promise<void>
+      (kind: 'bar', group: Group | 'all', x: number, y: number): Promise<void>
+    }
     // Calls `run` for each menu command; returns the function that stops it.
     onCommand: (run: (message: CommandMessage) => void) => () => void
   }
