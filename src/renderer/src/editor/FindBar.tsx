@@ -20,6 +20,10 @@ interface Props {
   onClose: () => void
 }
 
+// What the bar last searched for and the last request it answered. A chapter switch gives a new
+// editor and bar: the search carries over, and the focus stays in the text.
+const last = { query: '', options: { caseSensitive: false, wholeWord: false }, request: 0 }
+
 // Find and replace in the open chapter, as a bar above the page. Matches are exact text; the page
 // highlights them all and the current one.
 function FindBar({ editor, readOnly, request, onClose }: Props): React.JSX.Element {
@@ -46,6 +50,12 @@ function FindBar({ editor, readOnly, request, onClose }: Props): React.JSX.Eleme
 
   // Short selected text becomes the query, as in other editors; a longer one can be searched in.
   useEffect(() => {
+    if (request === last.request) {
+      // A new chapter's bar: the same search, and the focus stays in the text.
+      dispatch({ query: last.query, options: last.options })
+      return
+    }
+    last.request = request
     const { from, to, empty } = editor.state.selection
     const text = editor.state.doc.textBetween(from, to, '\n')
     if (!empty && !text.includes('\n') && text.length <= 100) {
@@ -53,12 +63,20 @@ function FindBar({ editor, readOnly, request, onClose }: Props): React.JSX.Eleme
         query: text,
         current: matchAfter(findMatches(editor.state.doc, text, options), from)
       })
+    } else if (!query && last.query) {
+      dispatch({ query: last.query, options: last.options })
     }
     input.current?.focus()
     input.current?.select()
     // Each request only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request])
+
+  // After the effect above, which reads the last search first.
+  useEffect(() => {
+    last.query = query
+    last.options = options
+  }, [query, options])
 
   // Closing clears the highlights; a chapter switch removes the editor itself.
   useEffect(
