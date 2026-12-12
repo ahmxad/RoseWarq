@@ -5,8 +5,8 @@ import { useEffect, useRef } from 'react'
 import type { Dir } from '../../../shared/types'
 import { countWords } from '../book/wordCount'
 import { useStrings } from '../strings'
-import { toggleDirection } from './direction'
 import { bookExtensions } from './extensions'
+import Toolbar from './Toolbar'
 
 interface Props {
   lang: string
@@ -41,7 +41,7 @@ function Editor(props: Props): React.JSX.Element {
     },
     autofocus: !readOnly,
     editable: !readOnly,
-    editorProps: { attributes: { class: 'editor', 'aria-label': 'Chapter text' } }
+    editorProps: { attributes: { class: 'editor', 'aria-label': t.chapterText } }
   })
 
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -59,29 +59,14 @@ function Editor(props: Props): React.JSX.Element {
 
   return (
     <>
-      <div className="flex h-10 shrink-0 items-center border-b border-border-subtle bg-surface px-3">
-        <button
-          type="button"
-          disabled={readOnly}
-          className="btn h-7"
-          onClick={() => toggleDirection(editor, lang)}
-        >
-          Switch paragraph direction (LTR/RTL)
-        </button>
-        <select
-          className="field ms-auto h-7"
-          aria-label={t.englishFont}
-          title={t.englishFont}
-          value={props.font}
-          onChange={(e) => props.onFont(e.target.value)}
-        >
-          {props.fonts.map((name) => (
-            <option key={name} value={name}>
-              {name.replace(' Variable', '')}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Toolbar
+        editor={editor}
+        lang={lang}
+        readOnly={readOnly}
+        font={props.font}
+        fonts={props.fonts}
+        onFont={props.onFont}
+      />
       <div className="canvas" onMouseDown={onPaperDown}>
         <div className="paper" onMouseDown={onPaperDown}>
           <EditorContent editor={editor} />
