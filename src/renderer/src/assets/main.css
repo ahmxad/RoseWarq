@@ -164,6 +164,26 @@ body,
   opacity: 1;
 }
 
+/* Narrow windows: the binder and the search panel lie over the page instead of squeezing it. */
+@media (max-width: 899px) {
+  .binder {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 20;
+    box-shadow: var(--shadow);
+  }
+}
+@media (max-width: 1099px) {
+  .search-panel {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    z-index: 20;
+    box-shadow: var(--shadow);
+  }
+}
+
 /* Search snippets in the book's fonts. */
 .snippet {
   font-size: 13px;

@@ -32,6 +32,9 @@ const uiLang = (): UiLang => (document.documentElement.lang === 'ur' ? 'ur' : 'e
 
 const isMac = navigator.userAgent.includes('Mac')
 
+// Same width as the binder's overlay rule in main.css.
+const narrow = matchMedia('(max-width: 899px)')
+
 const fontOf = (code: string): string => languages.find((l) => l.code === code)!.font
 
 // Urdu has one bundled font, so only the English font can be switched.
@@ -73,7 +76,8 @@ function App(): React.JSX.Element {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [binderOpen, setBinderOpen] = useState(true)
+  // On a narrow window the binder lies over the page (main.css), so it starts closed there.
+  const [binderOpen, setBinderOpen] = useState(() => !narrow.matches)
   const [binderWidth, setBinderWidth] = useState(232)
   // Only the manuscript is shown.
   const [focus, setFocus] = useState(false)
@@ -448,7 +452,10 @@ function App(): React.JSX.Element {
                   chapters={book.chapters}
                   titles={library.titles}
                   activeId={chapter?.id}
-                  onSelect={(id) => swap(() => show(book, id))}
+                  onSelect={(id) => {
+                    if (narrow.matches) setBinderOpen(false)
+                    void swap(() => show(book, id))
+                  }}
                   onRename={(title) => chapter && rename(chapter.id, title)}
                   onMove={(offset) => chapter && move(book, chapter.id, offset)}
                   onAdd={() => addChapter(book)}
