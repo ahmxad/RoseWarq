@@ -75,7 +75,7 @@ jobs:
 
             These builds are **not code-signed** and the macOS builds are **not notarized**.
             Windows: if SmartScreen blocks the installer, choose "More info", then "Run anyway".
-            macOS: right-click the app and choose Open, or run `xattr -d com.apple.quarantine /Applications/RoseWarq.app`.
+            macOS: open the app once, then in System Settings → Privacy & Security choose "Open Anyway". If macOS says the app is damaged, run `xattr -d com.apple.quarantine /Applications/RoseWarq.app` in Terminal.
         run: >-
           gh release create "$GITHUB_REF_NAME" installers/*
           --repo "$GITHUB_REPOSITORY" --draft --verify-tag
