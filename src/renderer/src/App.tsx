@@ -514,8 +514,7 @@ function App(): React.JSX.Element {
   const chapterName = (chapter && library?.titles[chapter.id]) || t.chapter(chapterIndex)
 
   const openSearch = (): void => {
-    showTab('search', false)
-    // Already open: back to its box.
+    flushSync(() => showTab('search', false))
     document.querySelector<HTMLInputElement>('.book-search')?.focus()
   }
 
@@ -894,7 +893,11 @@ function App(): React.JSX.Element {
                       onOpen={goTo}
                     />
                   )}
-                  {settings.inspectorTab === 'search' && (
+                  {/* Stays mounted, so a search and its results survive a look at another tab. */}
+                  <div
+                    hidden={settings.inspectorTab !== 'search'}
+                    className="flex min-h-0 flex-1 flex-col"
+                  >
                     <Search
                       key={openCount}
                       chapters={book.chapters}
@@ -906,7 +909,7 @@ function App(): React.JSX.Element {
                       apply={() => applyReplace(book)}
                       readOnly={conflict}
                     />
-                  )}
+                  </div>
                 </Inspector>
               )}
             </div>
