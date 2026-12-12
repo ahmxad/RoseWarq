@@ -1,5 +1,5 @@
 import { createHash } from 'crypto'
-import { app, ipcMain } from 'electron'
+import { app } from 'electron'
 import { existsSync } from 'fs'
 import { mkdir, rm } from 'fs/promises'
 import { DatabaseSync } from 'node:sqlite'
@@ -7,6 +7,7 @@ import { join } from 'path'
 import { readTitle } from '../shared/frontMatter'
 import type { SearchResults } from '../shared/types'
 import * as files from './bookFiles'
+import * as ipc from './ipc'
 import { ftsQuery, normalize, plainText, snippet } from './searchText'
 
 // One row per chapter (rowid = chapter id). `title` and `body` are normalized for matching; `text`
@@ -114,13 +115,13 @@ export const openIndex = (folder: string): Promise<void> =>
 export const updateIndex = (): Promise<void> => queued(() => withIndex(() => {}))
 
 export function registerSearchHandlers(): void {
-  ipcMain.handle('search:rebuild', () =>
+  ipc.handle('search:rebuild', () =>
     queued(async () => {
       if (!root) throw new Error('No book is open')
       await rebuild(() => {})
     })
   )
-  ipcMain.handle('search:query', (_, query: string) =>
+  ipc.handle('search:query', (_, query: string) =>
     queued(async (): Promise<SearchResults> => {
       const match = ftsQuery(String(query))
       if (!root || !match) return { results: [], skipped: 0 }

@@ -41,6 +41,14 @@ describe('security configuration', () => {
     }
   })
 
+  it('registers every IPC handler through the sender check', async () => {
+    for (const file of await sources('src/main')) {
+      if (file.endsWith('ipc.ts')) continue
+      const text = await readFile(file, 'utf8')
+      expect(text, file).not.toMatch(/ipcMain\.(handle|on)\b/)
+    }
+  })
+
   it('has a strict CSP and loads nothing from the network', async () => {
     const html = await read('src/renderer/index.html')
     const csp = /Content-Security-Policy"\s+content="([^"]+)"/.exec(html)?.[1]

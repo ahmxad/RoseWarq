@@ -1,7 +1,8 @@
-import { app, ipcMain } from 'electron'
+import { app } from 'electron'
 import { readFile, rename, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { type Settings, validSettings } from '../shared/settings'
+import * as ipc from './ipc'
 
 const file = (): string => join(app.getPath('userData'), 'settings.json')
 
@@ -29,9 +30,9 @@ export function updateSettings(change: (old: Settings) => Settings): Promise<Set
 }
 
 export function registerSettingsHandlers(): void {
-  ipcMain.handle('settings:get', getSettings)
+  ipc.handle('settings:get', getSettings)
   // Only main changes the recent books.
-  ipcMain.handle('settings:set', (_, value: unknown) =>
+  ipc.handle('settings:set', (_, value: unknown) =>
     updateSettings((old) => ({ ...validSettings(value), recent: old.recent }))
   )
 }

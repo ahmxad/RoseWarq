@@ -2,13 +2,27 @@
 // SQLite. Only the parts main uses. Use it with:
 //   const electron = await vi.hoisted(() => import('../support/electron').then((m) => m.fakeElectron()))
 //   vi.mock('electron', () => electron.module)
+import { join } from 'path'
+import { pathToFileURL } from 'url'
 import { type Mock, vi } from 'vitest'
 
 type Handler = (event: FakeEvent, ...args: unknown[]) => unknown
 
 export interface FakeEvent {
-  sender: { printToPDF: () => Promise<Uint8Array> }
+  // `window: false`: web contents that belong to no BrowserWindow.
+  sender: { printToPDF: () => Promise<Uint8Array>; window?: false }
+  senderFrame: { url: string; parent: object | null } | null
 }
+
+// What the app's own window sends: its top frame showing src/renderer/index.html, where
+// src/main/ipc.ts expects the page when it runs from source.
+export const appEvent = (): FakeEvent => ({
+  sender: { printToPDF: async () => new TextEncoder().encode('%PDF-') },
+  senderFrame: {
+    url: `${pathToFileURL(join(__dirname, '../../src/renderer/index.html')).href}?theme=light`,
+    parent: null
+  }
+})
 
 export interface FakeElectron {
   module: Record<string, unknown>
@@ -22,8 +36,9 @@ export interface FakeElectron {
   // What the preload gave the renderer, and the channels it invoked.
   exposed: Record<string, unknown>
   rendererInvoke: Mock<(channel: string, ...args: unknown[]) => Promise<unknown>>
-  // Calls a registered handler the way ipcRenderer.invoke would.
+  // Calls a registered handler the way ipcRenderer.invoke would, from the app's window.
   invoke: <T = unknown>(channel: string, ...args: unknown[]) => Promise<T>
+  invokeFrom: <T = unknown>(event: FakeEvent, channel: string, ...args: unknown[]) => Promise<T>
   // The dialogs answer with this folder or file next time.
   chooseFolder: (folder: string | null) => void
   chooseFile: (file: string | null) => void
@@ -31,7 +46,6 @@ export interface FakeElectron {
 
 export function fakeElectron(): FakeElectron {
   const handlers = new Map<string, Handler>()
-  const event: FakeEvent = { sender: { printToPDF: async () => new TextEncoder().encode('%PDF-') } }
   const fake: FakeElectron = {
     userData: '',
     switches: {},
@@ -41,7 +55,9 @@ export function fakeElectron(): FakeElectron {
     exposed: {},
     rendererInvoke: vi.fn(async () => undefined),
     module: {},
-    invoke: async <T>(channel: string, ...args: unknown[]): Promise<T> => {
+    invoke: <T>(channel: string, ...args: unknown[]): Promise<T> =>
+      fake.invokeFrom<T>(appEvent(), channel, ...args),
+    invokeFrom: async <T>(event: FakeEvent, channel: string, ...args: unknown[]): Promise<T> => {
       const handler = handlers.get(channel)
       if (!handler) throw new Error(`No handler for ${channel}`)
       return (await handler(event, ...args)) as T
@@ -56,6 +72,7 @@ export function fakeElectron(): FakeElectron {
   }
   fake.module = {
     app: {
+      isPackaged: false,
       getPath: (name: string) => {
         if (name !== 'userData' || !fake.userData) throw new Error(`No test path for ${name}`)
         return fake.userData
@@ -72,7 +89,9 @@ export function fakeElectron(): FakeElectron {
       showOpenDialog: (...args: unknown[]) => fake.openDialog(...args),
       showSaveDialog: (...args: unknown[]) => fake.saveDialog(...args)
     },
-    BrowserWindow: { fromWebContents: () => ({}) },
+    BrowserWindow: {
+      fromWebContents: (sender: FakeEvent['sender']) => (sender.window === false ? null : {})
+    },
     contextBridge: {
       exposeInMainWorld: (name: string, value: unknown) => (fake.exposed[name] = value)
     },
