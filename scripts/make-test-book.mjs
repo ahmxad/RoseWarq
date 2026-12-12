@@ -1,5 +1,5 @@
-// Usage: node scripts/make-test-book.mjs <new folder>
-// Writes a book of about 50,000 mixed Urdu/English words in 20 chapters, for measuring.
+// Usage: node scripts/make-test-book.mjs <new folder> [words] [chapters]
+// Writes a book of mixed Urdu/English words, by default about 50,000 in 20 chapters, for measuring.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -15,8 +15,8 @@ The village was small, and everyone knew the way to the river. In the **evening*
 - پہلی بات
 - دوسری بات
 `
-const CHAPTERS = 20
-const WORDS = 50_000
+const WORDS = Number(process.argv[3] ?? 50_000)
+const CHAPTERS = Number(process.argv[4] ?? 20)
 
 const folder = process.argv[2]
 if (!folder) throw new Error('Give a folder for the new book')
@@ -25,7 +25,7 @@ const segmenter = new Intl.Segmenter('ur', { granularity: 'word' })
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 const words = (text) =>
   [...segmenter.segment(text.replace(/<!--.*-->/g, ''))].filter((part) => part.isWordLike).length
-const repeats = Math.round(WORDS / CHAPTERS / words(sample))
+const repeats = Math.max(1, Math.round(WORDS / CHAPTERS / words(sample)))
 
 mkdirSync(join(folder, 'chapters'), { recursive: true })
 const chapters = Array.from({ length: CHAPTERS }, (_, i) => i + 1)
