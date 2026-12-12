@@ -14,6 +14,7 @@ import ExportDialog from './export/ExportDialog'
 import { chapterHtml } from './export/print'
 import Search from './Search'
 import Settings from './Settings'
+import Welcome from './Welcome'
 import { strings, StringsContext } from './strings'
 
 const fontOf = (code: string): string => languages.find((l) => l.code === code)!.font
@@ -42,7 +43,6 @@ interface Chapter {
 function App(): React.JSX.Element {
   const [library, setLibrary] = useState<OpenedBook | null>(null)
   const [chapter, setChapter] = useState<Chapter | null>(null)
-  const [newLang, setNewLang] = useState('ur')
   const [busy, setBusy] = useState(false)
   // Counts opened books, so the search starts empty for each.
   const [openCount, setOpenCount] = useState(0)
@@ -233,6 +233,13 @@ function App(): React.JSX.Element {
     window.api.settings.set(next).catch((e) => setError(message(e)))
   }
 
+  // Back to the welcome screen, after the last save.
+  const goLibrary = (): Promise<void> =>
+    swap(async () => {
+      setChapter(null)
+      setLibrary(null)
+    })
+
   const addChapter = (of: Book): Promise<void> =>
     swap(async () => {
       const id = await window.api.book.addChapter()
@@ -311,138 +318,118 @@ function App(): React.JSX.Element {
 
   return (
     <StringsContext.Provider value={t}>
-      <main className="mx-auto max-w-5xl p-6" style={style} inert={busy}>
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-          <select
-            className={button}
-            aria-label="New book language"
-            value={newLang}
-            onChange={(e) => setNewLang(e.target.value)}
-          >
-            {languages.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className={button}
-            onClick={() => openWith(() => window.api.book.create(newLang, '', fontOf('en')))}
-          >
-            New Book
-          </button>
-          <button type="button" className={button} onClick={() => openWith(window.api.book.open)}>
-            Open Book
-          </button>
-          {settings.recent.length > 0 && (
-            <select
-              className={button}
-              aria-label="Open a recent book"
-              value=""
-              onChange={(e) => {
-                // Read now: the select is back to "" by the time the request runs.
-                const folder = e.target.value
-                void openWith(() => window.api.book.openRecent(folder))
-              }}
-            >
-              <option value="" disabled>
-                Recent books
-              </option>
-              {settings.recent.map((folder) => (
-                <option key={folder} value={folder}>
-                  {folder}
-                </option>
-              ))}
-            </select>
-          )}
-          <button type="button" className={button} onClick={() => setSettingsOpen(true)}>
-            {t.settings}
-          </button>
-          {book && (
-            <>
-              <button type="button" className={button} onClick={() => setExportOpen(true)}>
-                {t.export}
-              </button>
-              <label>
-                English font{' '}
-                <select
-                  className="rounded border px-2 py-1"
-                  value={book.font}
-                  onChange={(e) => setFont(e.target.value)}
-                >
-                  {englishFonts.map((name) => (
-                    <option key={name} value={name}>
-                      {name.replace(' Variable', '')}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <span dir="auto">{book.title}</span>
-              <Search
-                key={openCount}
-                chapters={book.chapters}
-                titles={library.titles}
-                search={search}
-                onOpen={(id) => swap(() => show(book, id))}
-              />
-            </>
-          )}
-        </div>
-        {error && (
-          <p role="alert" className="mb-3 text-sm text-danger">
-            {error}
-          </p>
+      <div className="app h-screen" style={style} inert={busy}>
+        {!library && (
+          <Welcome
+            uiLang={settings.uiLang}
+            recent={settings.recent}
+            fonts={englishFonts}
+            error={error}
+            onCreate={(lang, title, font) =>
+              openWith(() => window.api.book.create(lang, title, font))
+            }
+            onOpen={() => openWith(window.api.book.open)}
+            onOpenRecent={(folder) => openWith(() => window.api.book.openRecent(folder))}
+            onUiLang={(uiLang) => changeSettings({ ...settings, uiLang })}
+            onSettings={() => setSettingsOpen(true)}
+          />
         )}
-        {!book && <p className="text-sm">Create or open a book to start writing.</p>}
         {library && book && (
-          <div className="flex items-start gap-6">
-            <Sidebar
-              chapters={book.chapters}
-              titles={library.titles}
-              activeId={chapter?.id}
-              onSelect={(id) => swap(() => show(book, id))}
-              onRename={(title) => chapter && rename(chapter.id, title)}
-              onMove={(offset) => chapter && move(book, chapter.id, offset)}
-              onAdd={() => addChapter(book)}
-            />
-            <div className="min-w-0 flex-1">
-              {chapter?.locked && (
-                <p role="status" className="mb-3 rounded border border-warning p-2 text-sm">
-                  This chapter has content RoseWarq cannot keep (such as tables, images, code or
-                  HTML).{' '}
-                  <button
-                    type="button"
-                    className={button}
-                    onClick={() => setChapter({ ...chapter, locked: false })}
-                  >
-                    Edit anyway
+          <main className="mx-auto max-w-5xl p-6">
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+              <button type="button" className={button} onClick={goLibrary}>
+                {t.library}
+              </button>
+              <button type="button" className={button} onClick={() => setSettingsOpen(true)}>
+                {t.settings}
+              </button>
+              {book && (
+                <>
+                  <button type="button" className={button} onClick={() => setExportOpen(true)}>
+                    {t.export}
                   </button>
-                </p>
-              )}
-              {chapter && conflict && (
-                <p role="status" className="mb-3 rounded border border-warning p-2 text-sm">
-                  Another program changed this chapter on disk.{' '}
-                  <button type="button" className={button} onClick={() => reload(book, chapter.id)}>
-                    Reload from disk
-                  </button>{' '}
-                  <button type="button" className={button} onClick={keepMine}>
-                    Keep mine
-                  </button>
-                </p>
-              )}
-              {chapter && (
-                <Editor
-                  key={chapter.key}
-                  lang={chapter.lang}
-                  dir={chapter.dir}
-                  content={chapter.content}
-                  readOnly={chapter.locked || conflict}
-                  onChange={onChange}
-                />
+                  <label>
+                    English font{' '}
+                    <select
+                      className="rounded border px-2 py-1"
+                      value={book.font}
+                      onChange={(e) => setFont(e.target.value)}
+                    >
+                      {englishFonts.map((name) => (
+                        <option key={name} value={name}>
+                          {name.replace(' Variable', '')}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <span dir="auto">{book.title}</span>
+                  <Search
+                    key={openCount}
+                    chapters={book.chapters}
+                    titles={library.titles}
+                    search={search}
+                    onOpen={(id) => swap(() => show(book, id))}
+                  />
+                </>
               )}
             </div>
-          </div>
+            {error && (
+              <p role="alert" className="mb-3 text-sm text-danger">
+                {error}
+              </p>
+            )}
+            <div className="flex items-start gap-6">
+              <Sidebar
+                chapters={book.chapters}
+                titles={library.titles}
+                activeId={chapter?.id}
+                onSelect={(id) => swap(() => show(book, id))}
+                onRename={(title) => chapter && rename(chapter.id, title)}
+                onMove={(offset) => chapter && move(book, chapter.id, offset)}
+                onAdd={() => addChapter(book)}
+              />
+              <div className="min-w-0 flex-1">
+                {chapter?.locked && (
+                  <p role="status" className="mb-3 rounded border border-warning p-2 text-sm">
+                    This chapter has content RoseWarq cannot keep (such as tables, images, code or
+                    HTML).{' '}
+                    <button
+                      type="button"
+                      className={button}
+                      onClick={() => setChapter({ ...chapter, locked: false })}
+                    >
+                      Edit anyway
+                    </button>
+                  </p>
+                )}
+                {chapter && conflict && (
+                  <p role="status" className="mb-3 rounded border border-warning p-2 text-sm">
+                    Another program changed this chapter on disk.{' '}
+                    <button
+                      type="button"
+                      className={button}
+                      onClick={() => reload(book, chapter.id)}
+                    >
+                      Reload from disk
+                    </button>{' '}
+                    <button type="button" className={button} onClick={keepMine}>
+                      Keep mine
+                    </button>
+                  </p>
+                )}
+                {chapter && (
+                  <Editor
+                    key={chapter.key}
+                    lang={chapter.lang}
+                    dir={chapter.dir}
+                    content={chapter.content}
+                    readOnly={chapter.locked || conflict}
+                    onChange={onChange}
+                  />
+                )}
+              </div>
+            </div>
+          </main>
         )}
         <Settings
           open={settingsOpen}
@@ -469,7 +456,7 @@ function App(): React.JSX.Element {
             ))}
           </div>
         )}
-      </main>
+      </div>
     </StringsContext.Provider>
   )
 }

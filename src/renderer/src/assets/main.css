@@ -285,11 +285,10 @@
     --ink: #000000;
     --border: #c8c8c8;
   }
-  main {
-    max-width: none;
-    padding: 0;
+  .app {
+    height: auto;
   }
-  main > :not(.print-view) {
+  .app > :not(.print-view) {
     display: none;
   }
   .print-view {
