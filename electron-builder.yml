@@ -42,8 +42,8 @@ dmg:
   artifactName: ${name}-${version}-${arch}.${ext}
 linux:
   syncDesktopName: true
-  # deb needs a maintainer; the project page instead of a personal email.
-  maintainer: RoseWarq contributors <https://github.com/ahmxad/RoseWarq/issues>
+  # deb needs a maintainer as "Name <email>".
+  maintainer: RoseWarq contributors <ahmxad@users.noreply.github.com>
   executableName: rosewarq
   target:
     - AppImage
