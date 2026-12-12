@@ -96,6 +96,7 @@ test.describe('Writing', () => {
     await page.keyboard.type('A heading')
     await toolbar.getByLabel('Text style').selectOption({ label: 'Heading 2' })
     await expect(editor(page).locator('h2')).toHaveText('A heading')
+    await expect(editor(page)).toBeFocused()
 
     await page.keyboard.press('Enter')
     await toolbar.getByRole('button', { name: 'Bullet list' }).click()
@@ -117,6 +118,9 @@ test.describe('Writing', () => {
 
     // The direction switch flips this paragraph only, and stays after more typing.
     await toolbar.getByRole('button', { name: /^Switch paragraph direction/ }).click()
+    await expect(editor(page).locator('blockquote p')).toHaveAttribute('dir', 'rtl')
+    // Typed while the button still had focus, the leading space would press it again.
+    await expect(editor(page)).toBeFocused()
     await page.keyboard.type(' still')
     await expect(editor(page).locator('blockquote p')).toHaveAttribute('dir', 'rtl')
     await expect(
