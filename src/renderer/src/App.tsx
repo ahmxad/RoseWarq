@@ -30,6 +30,8 @@ type SaveState = 'saved' | 'saving' | 'failed'
 // The interface language App last set, for handlers that outlive a render.
 const uiLang = (): UiLang => (document.documentElement.lang === 'ur' ? 'ur' : 'en')
 
+const isMac = navigator.userAgent.includes('Mac')
+
 const fontOf = (code: string): string => languages.find((l) => l.code === code)!.font
 
 // Urdu has one bundled font, so only the English font can be switched.
@@ -248,6 +250,28 @@ function App(): React.JSX.Element {
   }, [settings.uiLang])
 
   const t = strings[settings.uiLang]
+
+  // Studio shortcuts, by physical key (`code`), so they also work with an Urdu keyboard layout.
+  const studio = library !== null
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      const mod = isMac ? event.metaKey : event.ctrlKey
+      if (mod && event.code === 'Comma') setSettingsOpen(true)
+      else if (studio && mod && event.code === 'KeyF') {
+        if (event.shiftKey) setFocus((on) => !on)
+        else {
+          setFocus(false)
+          setSearchOpen(true)
+          // Already open: back to its box.
+          document.querySelector<HTMLInputElement>('.search-panel input')?.focus()
+        }
+      } else if (studio && event.shiftKey && event.code === 'F8') setBinderOpen((open) => !open)
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [studio])
 
   useEffect(() => {
     if (!focus) return
