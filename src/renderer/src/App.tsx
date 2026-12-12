@@ -31,6 +31,7 @@ import Inspector from './inspector/Inspector'
 import Notes from './inspector/Notes'
 import Outline from './inspector/Outline'
 import Search, { type ReplacePreview } from './inspector/Search'
+import Snapshots from './inspector/Snapshots'
 import Statistics from './inspector/Statistics'
 import Palette from './Palette'
 import Header from './Header'
@@ -423,6 +424,32 @@ function App(): React.JSX.Element {
     }
   }
 
+  // Snapshots are of the file on disk, so the open chapter is saved first.
+  const saveForSnapshot = async (): Promise<void> => {
+    if (conflict || !(await saver.flush())) throw new Error(strings[uiLang()].snapshotWaits)
+  }
+
+  // The chapter shows the snapshot's text, and the binder its title.
+  const restoreSnapshot = async (
+    of: Book,
+    id: number,
+    snapshot: string,
+    mtime: number
+  ): Promise<void> => {
+    setBusy(true)
+    try {
+      await saveForSnapshot()
+      await window.api.book.restoreSnapshot(id, snapshot, mtime).catch((e) => {
+        throw String(e).includes('changed on disk') ? new Error(strings[uiLang()].restoreStale) : e
+      })
+      await show(of, id, false)
+      const { title } = meta.current!
+      setLibrary((old) => old && { ...old, titles: { ...old.titles, [id]: title } })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   // Back to the welcome screen, after the last save.
   const goLibrary = (): Promise<void> =>
     swap(async () => {
@@ -603,6 +630,11 @@ function App(): React.JSX.Element {
       run: () => showTab('search'),
       enabled: studio,
       checked: inspectorOn('search')
+    },
+    'view.snapshots': {
+      run: () => showTab('snapshots'),
+      enabled: studio,
+      checked: inspectorOn('snapshots')
     },
     'view.typewriter': {
       run: () => changeSettings({ ...settings, typewriter: !settings.typewriter }),
@@ -907,6 +939,19 @@ function App(): React.JSX.Element {
                       readOnly={conflict}
                     />
                   </div>
+                  {settings.inspectorTab === 'snapshots' && chapter && (
+                    <Snapshots
+                      key={chapter.id}
+                      chapterId={chapter.id}
+                      chapterName={chapterName}
+                      revision={chapter.key}
+                      prepare={saveForSnapshot}
+                      restore={(snapshot, mtime) =>
+                        restoreSnapshot(book, chapter.id, snapshot, mtime)
+                      }
+                      readOnly={conflict}
+                    />
+                  )}
                 </Inspector>
               )}
             </div>

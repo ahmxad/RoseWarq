@@ -345,6 +345,9 @@ body,
     color: var(--ink);
     box-shadow: var(--shadow);
   }
+  .dialog-wide {
+    width: min(60rem, calc(100vw - 2rem));
+  }
   .dialog::backdrop {
     background: rgb(0 0 0 / 0.28);
   }
