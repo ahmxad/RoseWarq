@@ -11,7 +11,7 @@ platform-only failure cannot reach a release unnoticed. The writer's files come 
 | Integration | `tests/integration/` | Vitest `integration` | Main-process modules on real temp folders and a real SQLite index, through their IPC handlers: book lifecycle, atomic saves under injected disk failures, settings files, search index, export writes. |
 | Contract | `tests/contract/` | Vitest `contract` | Promises that must not change by accident: `book.json` v1, chapter files and the `<!-- rw lang=xx dir=… -->` marker (a golden book compared byte for byte), the preload API equal to main's IPC handlers, DOCX and EPUB contents. |
 | Security | `tests/security/` | Vitest `security` | Hostile paths and symlinks, hostile IPC arguments, odd Unicode and malformed files, and the config lines (fuses, CSP, sandbox) that must stay. |
-| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes. |
+| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes, refusing a too-deep chapter. |
 | E2E tags | `@smoke`, `@security`, `@a11y` | Playwright `--grep` | Smoke: launch, write, save, reopen. Security: sandbox, isolation, no Node, CSP, no navigation or network. A11y: axe-core (WCAG 2.2 AA tags) and keyboard focus. |
 | Stress | `tests/stress/` | Vitest `stress` | 200,000-word and 300-chapter books, 200 quick saves, 50 book switches. Prints timings, no limits. |
 | Performance | `e2e/perf.spec.ts`, `scripts/measure.sh` | Playwright `perf`, shell | App timings on the 50,000-word book; installer size and memory (PSS). Reported, not judged. |
@@ -36,10 +36,10 @@ Rules for new tests:
 
 | Command | Runs | Needs a build |
 |---|---|---|
-| `npm test` | unit + integration + contract + security (about 10 s) | no |
+| `npm test` | unit + integration + contract + security, 154 tests (about 15 s) | no |
 | `npm run test:unit` / `test:integration` / `test:contract` | one Vitest group | no |
 | `npm run test:coverage` | `npm test` with V8 coverage → `coverage/` (text, HTML, LCOV); fails under the thresholds | no |
-| `npm run test:e2e` | every E2E test except performance (about 2 min) | builds `out/` |
+| `npm run test:e2e` | every E2E test except performance, 22 tests (about 2 min) | builds `out/` |
 | `npm run test:smoke` | E2E `@smoke` only | builds `out/` |
 | `npm run test:security` | Vitest security + E2E `@security` | builds `out/` |
 | `npm run test:accessibility` | E2E `@a11y` | builds `out/` |
@@ -64,7 +64,7 @@ sandbox also needs `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=
 | npm audit | | `security` (high and above), dependency review on PRs | `audit` (any level) | |
 | E2E | `test:e2e` | `e2e`, Linux | `e2e`, 3 OSes | |
 | Smoke | `test:smoke` | `smoke`, Windows and macOS | (in E2E) | 3 OSes |
-| Packaged app | `scripts/check-package.sh` | `package`, Linux unpacked | `package`, all installers | all installers + Linux launch check |
+| Packaged app (fonts, licenses, IPC, stays up) | `scripts/check-package.sh` | `package`, Linux unpacked | `package`, all installers | all installers + Linux launch check |
 | EPUBCheck 5.4.0 | by hand | | `epubcheck` | |
 | Stress, performance, memory | on demand | | `stress`, `performance` | |
 
@@ -97,18 +97,29 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 ## Coverage
 
 Measured by `npm run test:coverage` over `src/**`, without the React components, `src/main/index.ts`
-(window wiring) and type declarations: those run only inside Electron and E2E covers them.
-Coverage is a diagnostic: a gap is a question, not a reason for an empty assertion.
+(window wiring) and type declarations. Coverage is a diagnostic: a gap is a question, not a reason
+for an empty assertion.
+
+Two different things are called coverage here, and they do not add up:
+
+- **Code coverage** (the percentages below) comes only from Vitest: V8 counts the lines and branches
+  the unit, integration, contract and security tests run. Nothing else feeds it.
+- **Behavioural coverage** comes from the Playwright E2E tests: they prove workflows in the real
+  app (the components, `index.ts`, the editor plugin, IPC from the real page) but are **not
+  instrumented**, so they add nothing to the percentages. "E2E covers it" below means a workflow test
+  exercises that code, not that its lines are counted.
 
 | | Statements | Branches |
 |---|---|---|
 | Before this work (47 tests) | 55.4 % | 52.5 % |
-| Now (146 tests) | 89.3 % | 79.1 % |
+| After the testing foundation (146 tests) | 89.3 % | 79.1 % |
+| After the pre-CI review (154 tests) | 89.7 % | 79.3 % |
 
 Thresholds are the measured floor (89 / 79 / 85 functions / 89 lines), with stricter gates for
 `bookFiles.ts` (≥ 99 / 98), `searchText.ts`, `markdown.ts`/`saver.ts`/`wordCount.ts` and
 `src/shared/*.ts` (100). Raise them when coverage grows; never lower them to pass. Known gaps:
-`direction.ts` (24 %: its TipTap plugin needs a DOM; E2E covers it), `print.ts`, `strings.ts`.
+`direction.ts` (24 %: its TipTap plugin needs a DOM; the E2E writing tests exercise it),
+`print.ts`, `strings.ts`. Excluded files are listed in `vitest.config.mts`.
 
 ## Performance and memory
 
@@ -123,20 +134,40 @@ prints the median. Compare only runs on the same machine, with the same build ty
 Stress and app timings are artifacts of the nightly run. Thresholds come later, once repeated runs
 show how much they vary; shared CI runners are too noisy for small memory differences.
 
+## Security checks
+
+| Property | Checked by |
+|---|---|
+| Renderer sandboxed, isolated, no Node (`require`, `process` undefined) | E2E `security.spec.ts` (`@security`), `packaging-config.test.ts` |
+| Strict CSP, no inline script, no network request, no navigation or popups | E2E `security.spec.ts`, `packaging-config.test.ts` |
+| Only `window.api` is exposed, equal to main's IPC channels | `preload-ipc.test.ts` |
+| Every IPC call comes from our window's top frame showing our page | `src/main/ipc.ts`; `ipc-sender.test.ts` (no frame, iframe, web page, other file, no window); `packaging-config.test.ts` (no handler bypasses it); E2E and `check-package.sh` (real, packaged page accepted) |
+| Hostile IPC arguments refused before any file is touched | `ipc-input.test.ts` |
+| Paths, UNC paths and symlinks stay inside the book | `paths.test.ts`, `bookFiles.test.ts` |
+| Malformed or duplicate-id `book.json`, odd Unicode, too-deep chapters never rewrite files | `book-format.test.ts`, `book-lifecycle.test.ts`, `documents.test.ts`, E2E `invalid.spec.ts` |
+| Fuses off, app only from asar | `packaging-config.test.ts` |
+| Dependencies | `npm audit --audit-level=high` in CI and nightly; dependency review on PRs; Dependabot |
+
+The IPC sender check follows Electron's security checklist. The page is the `file://` URL of
+`out/renderer/index.html` (packaged or `npm start`) or the dev server's origin (`npm run dev`), as
+`index.ts` loads it; query and hash are ignored. All three were checked by hand on Linux on 2026-12-12.
+
 ## Known limits
 
 - The packaged app cannot be driven by Playwright: its fuses turn off the inspector. E2E drives the
   same code built to `out/` with the development Electron; the packaged app gets a start-and-stay-up
-  check and a font listing (`scripts/check-package.sh`).
+  check, a font listing and a book opened over IPC (`scripts/check-package.sh`).
 - PDF checks cover the header, page count and end marker. Nastaliq text extracts from the PDF as
   separate letters (accepted in M5), so its text is not compared; check PDFs by eye (below).
-- More than about 350 nested list levels overflow the Markdown library's stack. The chapter then
-  shows an error and nothing is written. Tested to 200 levels.
-- `readBook` accepts duplicate chapter ids in a hand-edited `book.json` (`[1, 1]`). Not a data
-  risk; the wanted behaviour (refuse or repair) is not decided.
-- IPC handlers do not check the sender frame. With one window, blocked navigation and popups
-  and a strict CSP, only the app's own page can call them; revisit if a second window or remote
-  content is ever added.
+- Chapters nested more than 100 levels deep (lists or quotes, by sign or by indentation) are
+  refused with a message, before parsing; the file is never written. The Markdown library itself
+  overflows at about 350. Tested at 100 and 101 (`markdown.test.ts`, E2E `invalid.spec.ts`).
+- A `book.json` that lists a chapter twice is refused with "book.json lists chapter N more than
+  once"; it is never repaired or renumbered.
+- `tar` is pinned to 8.1.7 with `overrides` in `package.json`: electron-builder 26.18 still asks for
+  tar 7, which has high-severity advisories. Remove the override when electron-builder moves to
+  tar 8. Eleven moderate advisories (glob, minimatch in electron-builder) have no fix yet; they are
+  build tools, not shipped.
 - On Windows the search index file stays open, so tests that delete it are skipped there and temp
   cleanup tolerates `EBUSY`.
 - axe runs in its legacy mode, because its default mode opens a page, which Electron forbids.
@@ -164,8 +195,10 @@ Automated (the E2E test names use these words):
 - Given focus mode, when the writer types and presses Escape, then the text is intact. (`focus`)
 - Given a book, when the writer exports PDF, DOCX or EPUB, then each file is whole and keeps order,
   language and direction. (`export`, nightly EPUBCheck)
-- Given an invalid book, when it is opened, then an error shows and no file changes.
-  (`book-lifecycle`, `book-format`)
+- Given an invalid book (bad JSON, a chapter listed twice) or a chapter nested too deep, when it is
+  opened, then an error says why and no file changes. (`book-lifecycle`, `book-format`, `invalid`)
+- Given unsaved text on macOS, when the writer quits, then the text is saved and the app quits.
+  (`persistence`, CI smoke on macOS)
 
 ## Manual UAT checklist
 
