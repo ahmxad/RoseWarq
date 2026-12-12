@@ -12,13 +12,29 @@ describe('validSettings', () => {
       uiLang: 'ur',
       fontSize: 24,
       lineHeight: 2.5,
+      inspector: true,
+      inspectorTab: 'outline',
+      inspectorWidth: 400,
+      typewriter: true,
+      sessionGoal: 500,
       recent: ['/a', '/b']
     }
     expect(validSettings(valid)).toEqual(valid)
   })
 
   it('replaces each bad value with its default', () => {
-    const raw = { theme: 'neon', uiLang: 'fr', fontSize: 400, lineHeight: '2', recent: 'x' }
+    const raw = {
+      theme: 'neon',
+      uiLang: 'fr',
+      fontSize: 400,
+      lineHeight: '2',
+      inspector: 'yes',
+      inspectorTab: 'toString',
+      inspectorWidth: 2000,
+      typewriter: 1,
+      sessionGoal: -5,
+      recent: 'x'
+    }
     expect(validSettings(raw)).toEqual(defaults)
     expect(validSettings({ theme: 'dark', fontSize: Number.NaN }).fontSize).toBe(defaults.fontSize)
   })
@@ -35,6 +51,11 @@ describe('validSettings', () => {
     expect(validSettings({ fontSize: 40, lineHeight: 1.6 })).toMatchObject({
       fontSize: 40,
       lineHeight: 1.6
+    })
+    // Widths and goals are whole numbers.
+    expect(validSettings({ inspectorWidth: 300.4, sessionGoal: 499.6 })).toMatchObject({
+      inspectorWidth: 300,
+      sessionGoal: 500
     })
     for (const fontSize of [13.9, 40.1, Infinity, -20]) {
       expect(validSettings({ fontSize }).fontSize, String(fontSize)).toBe(defaults.fontSize)
