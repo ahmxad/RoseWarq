@@ -119,3 +119,23 @@ test('Given a preview, when a chapter changes on disk before it is applied, then
   expect(await readFile(path, 'utf8')).toBe(changed)
   expect(await readFile(join(work, 'chapters', '0001.md'), 'utf8')).toContain('one word')
 })
+
+test('Given the find bar is open, opening another chapter keeps the search and leaves the focus in the text', async ({
+  launch,
+  work
+}) => {
+  await createTestBook(work, {
+    chapters: [{ body: 'دریا کا پانی' }, { title: 'دوسرا', body: 'دریا اور دریا' }]
+  })
+  const { page } = await launch(`--book=${work}`)
+  await expect(editor(page)).toContainText('دریا')
+  await page.keyboard.press('ControlOrMeta+F')
+  const bar = page.getByRole('search', { name: 'Find in chapter' })
+  await bar.getByRole('searchbox').fill('دریا')
+  await expect(bar.getByRole('status')).toHaveText('1 of 1')
+  await page.keyboard.press('ControlOrMeta+PageDown')
+  await expect(editor(page)).toContainText('دریا اور دریا')
+  await expect(bar.getByRole('searchbox')).toHaveValue('دریا')
+  await expect(bar.getByRole('status')).toHaveText('1 of 2')
+  await expect(editor(page)).toBeFocused()
+})
