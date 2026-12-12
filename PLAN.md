@@ -94,9 +94,9 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Risk: native module rebuild per OS/arch; FTS5 tokenizer splitting Urdu words wrongly.
 
 ## M8 — Security hardening and DOCX export
-- [ ] Goal: fuses off (RunAsNode, NODE_OPTIONS, inspect args), app only from asar; DOCX keeps RTL and fonts.
-- [ ] Files: `electron-builder.yml` (`electronFuses`); `src/main/export.ts`; `src/renderer/src/export/docx.ts`. Deps: `docx@9.16.2`.
-- [ ] Accept: `ELECTRON_RUN_AS_NODE=1` gives no Node runtime; DOCX opens RTL in Word and LibreOffice.
+- [x] Goal: fuses off (RunAsNode, NODE_OPTIONS, inspect args), app only from asar; DOCX keeps RTL and fonts.
+- [x] Files: `electron-builder.yml` (`electronFuses`); `src/main/export.ts`; `src/renderer/src/export/docx.ts`. Deps: `docx@9.16.2`.
+- [x] Accept: `ELECTRON_RUN_AS_NODE=1` gives no Node runtime; DOCX opens RTL in Word and LibreOffice.
 
 ## M9 — EPUB export and packaging
 - [ ] Goal: EPUB 3 (XHTML with `dir`/`lang`, embedded fonts); installers for all three OSes (`.github/workflows/release.yml`).
