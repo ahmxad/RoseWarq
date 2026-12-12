@@ -107,4 +107,6 @@ test('Typewriter mode keeps the caret line at the same height while typing and m
   await page.getByRole('dialog', { name: 'Commands' }).getByRole('combobox').fill('Typewriter')
   await page.keyboard.press('Enter')
   await expect(page.locator('.app')).not.toHaveClass(/typewriter/)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+  await savedChapter(work, 1, 'نیا')
 })
