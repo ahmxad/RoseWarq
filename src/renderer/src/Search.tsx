@@ -38,7 +38,7 @@ function Search({ chapters, titles, search, onOpen }: Props): React.JSX.Element 
       {found && (
         <ol aria-label="Search results" className="max-h-60 basis-full overflow-y-auto">
           {found.skipped > 0 && (
-            <li className="text-(--error)">
+            <li className="text-danger">
               {/* Its file could not be read, so it was not searched. */}
               {found.skipped} {found.skipped === 1 ? 'chapter' : 'chapters'} skipped
             </li>
@@ -48,11 +48,11 @@ function Search({ chapters, titles, search, onOpen }: Props): React.JSX.Element 
             <li key={id}>
               <button
                 type="button"
-                className="w-full rounded px-2 py-1 text-start hover:bg-(--hover)"
+                className="w-full rounded px-2 py-1 text-start hover:bg-hover"
                 onClick={() => onOpen(id)}
               >
                 <b dir="auto">{titles[id] || `Chapter ${chapters.indexOf(id) + 1}`}</b>{' '}
-                <span dir="auto" className="text-(--muted)">
+                <span dir="auto" className="text-ink-muted">
                   {snippet}
                 </span>
               </button>
