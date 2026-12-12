@@ -95,7 +95,7 @@ function Inspector(props: Props): React.JSX.Element {
           <Icon name="close" />
         </button>
       </div>
-      {(tab === 'notes' || pinned) && (
+      {tab === 'notes' && (
         <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border-subtle ps-4 pe-2 text-[12px]">
           <span
             dir="auto"
