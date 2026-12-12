@@ -36,3 +36,41 @@ test('Given each common window size, the manuscript fits without sideways scroll
     })
   }
 })
+
+test('Given the inspector open on each tab, no window size scrolls sideways and the page keeps room to write', async ({
+  launch,
+  work
+}, testInfo) => {
+  await createTestBook(work, { chapters: [{ body: `# عنوان\n\n${mixed}` }, { title: 'دوسرا' }] })
+  const { app, page } = await launch(`--book=${work}`)
+  await expect(editor(page)).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+Alt+I')
+  const inspector = page.getByRole('complementary', { name: 'Inspector' })
+  await page.keyboard.press('ControlOrMeta+F')
+  for (const [width, height] of sizes) {
+    await app.evaluate(
+      ({ BrowserWindow }, [width, height]) =>
+        BrowserWindow.getAllWindows()[0].setContentSize(width, height),
+      [width, height]
+    )
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width)
+    for (const tab of ['Notes', 'Outline', 'Statistics', 'Search']) {
+      await inspector.getByRole('tab', { name: tab }).click()
+      // Nothing wider than the window, and nothing scrolled sideways to show it.
+      const sideways = await page.evaluate(() => [
+        document.documentElement.scrollWidth - window.innerWidth,
+        ...[...document.querySelectorAll('body *')].map((e) => e.scrollLeft)
+      ])
+      expect(Math.max(...sideways), `${width}×${height}, ${tab}`).toBeLessThanOrEqual(0)
+    }
+    // From 1100 px the inspector sits beside the page, and the text keeps at least 400 px.
+    if (width >= 1100) {
+      const text = (await editor(page).boundingBox())!
+      expect(text.width, `${width}×${height}`).toBeGreaterThanOrEqual(400)
+    }
+    await testInfo.attach(`inspector-${width}x${height}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png'
+    })
+  }
+})

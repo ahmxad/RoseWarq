@@ -38,7 +38,7 @@ test.describe('Accessibility @a11y', () => {
       await expect(settings).toBeHidden()
 
       expect(await violations(page), `workspace, ${theme}`).toEqual([])
-      await page.keyboard.press('ControlOrMeta+F')
+      await page.keyboard.press('ControlOrMeta+Shift+H')
       await page.getByLabel('Search the book').fill('village')
       await expect(page.getByRole('list', { name: 'Search' }).getByRole('listitem')).toHaveCount(1)
       expect(await violations(page), `search, ${theme}`).toEqual([])
@@ -48,6 +48,53 @@ test.describe('Accessibility @a11y', () => {
       await expect(page.getByRole('dialog', { name: 'Export book' })).toBeVisible()
       expect(await violations(page), `export, ${theme}`).toEqual([])
       await page.keyboard.press('Escape')
+    }
+  })
+
+  test('the inspector tabs, quick open and the find bar, in Paper and Midnight, English and Urdu', async ({
+    launch,
+    work
+  }) => {
+    const body = `# عنوان\n\n${mixed}\n\n## Second`
+    await createTestBook(work, { chapters: [{ body }, { title: 'دوسرا' }] })
+    const { page } = await launch(`--book=${work}`)
+    await expect(editor(page)).toBeVisible()
+    for (const theme of ['Paper', 'Midnight']) {
+      await page.keyboard.press('ControlOrMeta+Comma')
+      await page.getByRole('dialog', { name: 'Settings' }).getByText(theme, { exact: true }).click()
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('ControlOrMeta+Alt+I')
+      const inspector = page.getByRole('complementary', { name: 'Inspector' })
+      for (const tab of ['Notes', 'Outline', 'Statistics', 'Search']) {
+        await inspector.getByRole('tab', { name: tab }).click()
+        await expect(page.locator('#inspector-panel')).not.toBeEmpty()
+        expect(await violations(page), `${tab}, ${theme}`).toEqual([])
+      }
+      await page.keyboard.press('ControlOrMeta+Alt+I')
+      await expect(inspector).toBeHidden()
+
+      await page.keyboard.press('ControlOrMeta+F')
+      const bar = page.getByRole('search', { name: 'Find in chapter' })
+      await bar.getByRole('searchbox').fill('village')
+      await bar.getByRole('button', { name: 'Replace', exact: true }).click()
+      expect(await violations(page), `find bar, ${theme}`).toEqual([])
+      await bar.getByRole('searchbox').press('Escape')
+      // The focus goes back to the text.
+      await expect(editor(page)).toBeFocused()
+
+      await page.keyboard.press('ControlOrMeta+P')
+      await expect(page.getByRole('dialog', { name: 'Open chapter' })).toBeVisible()
+      expect(await violations(page), `quick open, ${theme}`).toEqual([])
+      await page.keyboard.press('Escape')
+    }
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await page.getByRole('dialog', { name: 'Settings' }).getByText('اردو').click()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ControlOrMeta+Alt+I')
+    const inspector = page.getByRole('complementary', { name: 'معلوماتی پینل' })
+    for (const tab of ['نوٹس', 'خاکہ', 'اعداد و شمار', 'تلاش']) {
+      await inspector.getByRole('tab', { name: tab }).click()
+      expect(await violations(page), `${tab}, Urdu`).toEqual([])
     }
   })
 

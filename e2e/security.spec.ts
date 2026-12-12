@@ -81,7 +81,7 @@ test.describe('Electron security @security', () => {
     await createBook(launched, work, { lang: 'Urdu' })
     await editor(launched.page).click()
     await launched.page.keyboard.type('آف لائن')
-    await launched.page.keyboard.press('ControlOrMeta+F')
+    await launched.page.keyboard.press('ControlOrMeta+Shift+H')
     await launched.page.getByLabel('Search the book').fill('آف')
     await expect(launched.page.getByRole('status')).toHaveText('Saved')
     expect(requests).toEqual([])

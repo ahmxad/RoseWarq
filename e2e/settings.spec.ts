@@ -46,7 +46,7 @@ test('Given the settings, when the writer changes theme, sizes and interface lan
   const html = second.page.locator('html')
   await expect(html).toHaveAttribute('data-theme', 'sepia')
   await expect(html).toHaveAttribute('dir', 'rtl')
-  await expect(second.page.getByRole('button', { name: /^تلاش/ })).toBeVisible()
+  await expect(second.page.getByRole('button', { name: /^معلوماتی پینل/ })).toBeVisible()
   const size = await second.page
     .locator('.ProseMirror')
     .evaluate((e) => getComputedStyle(e).getPropertyValue('--editor-size'))
