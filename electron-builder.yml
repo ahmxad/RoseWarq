@@ -8,6 +8,8 @@ files:
   - resources/**
   # Not needed at run time: type declarations and source maps of the packaged modules.
   - '!**/*.{map,d.ts,d.cts,d.mts}'
+  # Shipped once, in licenses/ (extraResources below).
+  - '!out/renderer/.vite/**'
 asar: true
 asarUnpack:
   - resources/**
@@ -21,6 +23,9 @@ extraResources:
     to: licenses/Lora-OFL.txt
   - from: LICENSE
     to: licenses/RoseWarq-Apache-2.0.txt
+  # The licenses of the packages bundled into the page (Vite's build.license).
+  - from: out/renderer/.vite/license.md
+    to: licenses/THIRD-PARTY-NOTICES.md
 win:
   executableName: rosewarq
   target:
