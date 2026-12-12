@@ -1,0 +1,75 @@
+# Builds the installers for a version tag (v*) and attaches them to a draft GitHub Release.
+# No code signing, no auto-update, no secrets other than the built-in GITHUB_TOKEN.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+# Least privilege: the build only reads the repository.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      # Unsigned builds: do not look for a signing certificate in the keychain.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      # Keeps LF line endings on Windows, so the Prettier check sees the files as committed.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npx electron-vite build
+      # The targets for this OS come from electron-builder.yml.
+      - run: npx electron-builder --publish never
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.exe
+            dist/*.dmg
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    # Only this job may write, and only to create the draft release.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Create a draft release with the installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            Installers for Linux (AppImage, deb, x64), Windows (x64) and macOS (dmg, separate arm64 and x64 builds).
+
+            These builds are **not code-signed** and the macOS builds are **not notarized**.
+            Windows SmartScreen may warn before the installer runs ("More info", then "Run anyway").
+            macOS may say the app cannot be opened: right-click the app, choose Open, then confirm,
+            or allow it in System Settings > Privacy & Security.
+        run: >-
+          gh release create "$GITHUB_REF_NAME" installers/*
+          --repo "$GITHUB_REPOSITORY" --draft --verify-tag
+          --title "RoseWarq $GITHUB_REF_NAME" --notes "$NOTES"
