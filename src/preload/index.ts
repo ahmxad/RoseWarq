@@ -13,6 +13,7 @@ const api: Api = {
     create: call('create'),
     open: call('open'),
     openRecent: call('openRecent'),
+    recentInfo: call('recentInfo'),
     readChapter: call('readChapter'),
     writeChapter: call('writeChapter'),
     renameChapter: call('renameChapter'),
