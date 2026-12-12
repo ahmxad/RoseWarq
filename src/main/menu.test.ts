@@ -234,7 +234,8 @@ describe('contextTemplate', () => {
 })
 
 describe('menu IPC', () => {
-  registerMenuHandlers()
+  // The title bar's menus and window buttons are for Windows and Linux; macOS keeps its own.
+  registerMenuHandlers('linux')
 
   it('builds the menu once per change and keeps it out of the window', async () => {
     await electron.invoke('menu:state', { enabled: ['file.open'] })
