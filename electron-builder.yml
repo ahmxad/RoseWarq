@@ -35,9 +35,12 @@ dmg:
   artifactName: ${name}-${version}.${ext}
 linux:
   syncDesktopName: true
+  # deb needs a maintainer; the project page instead of a personal email.
+  maintainer: RoseWarq contributors <https://github.com/ahmxad/RoseWarq/issues>
   executableName: rosewarq
   target:
     - AppImage
+    - deb
   category: Office
 appImage:
   artifactName: ${name}-${version}.${ext}
