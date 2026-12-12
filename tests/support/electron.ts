@@ -52,6 +52,8 @@ export interface FakeElectron {
   // The last application menu's template and the context menus shown, newest last.
   menu: MenuItemConstructorOptions[] | null
   popups: MenuItemConstructorOptions[][]
+  // Where each of `popups` was shown (x and y are only given for title bar menus).
+  popupAt: { x?: number; y?: number }[]
   menuBarVisible: boolean | null
   // What the preload subscribed to with ipcRenderer.on.
   listeners: Map<string, (event: unknown, ...args: unknown[]) => void>
@@ -71,6 +73,7 @@ export function fakeElectron(): FakeElectron {
     exposed: {},
     menu: null,
     popups: [],
+    popupAt: [],
     menuBarVisible: null,
     listeners: new Map(),
     rendererInvoke: vi.fn(async () => undefined),
@@ -120,7 +123,10 @@ export function fakeElectron(): FakeElectron {
     Menu: {
       buildFromTemplate: (template: MenuItemConstructorOptions[]) => ({
         template,
-        popup: () => fake.popups.push(template)
+        popup: ({ x, y }: { x?: number; y?: number } = {}) => {
+          fake.popups.push(template)
+          fake.popupAt.push({ x, y })
+        }
       }),
       setApplicationMenu: (menu: { template: MenuItemConstructorOptions[] }) =>
         (fake.menu = menu.template)

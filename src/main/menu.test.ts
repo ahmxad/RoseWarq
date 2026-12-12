@@ -269,4 +269,32 @@ describe('menu IPC', () => {
     }
     expect(electron.popups).toHaveLength(2)
   })
+
+  it('shows a group of the menu bar under a title bar button, and nothing else', async () => {
+    electron.popups.length = 0
+    electron.popupAt.length = 0
+    await electron.invoke('menu:state', { enabled: ['file.open'] })
+    await electron.invoke('menu:popup', 'bar', 'file', 10.4, 36)
+    expect(find(electron.popups[0], 'file.open').enabled).toBe(true)
+    expect(electron.popupAt[0]).toEqual({ x: 10, y: 36 })
+    await electron.invoke('menu:popup', 'bar', 'help', 0, 0)
+    expect(all(electron.popups[1]).some((item) => item.role === 'about')).toBe(true)
+    await electron.invoke('menu:popup', 'bar', 'all', 0, 36)
+    expect(electron.popups[2].map((item) => item.label)).toEqual(
+      menuTemplate(state(), false, () => {}).map((item) => item.label)
+    )
+    for (const args of [
+      ['nope', 0, 0],
+      ['__proto__', 0, 0],
+      ['constructor', 0, 0],
+      [null, 0, 0],
+      ['file', NaN, 0],
+      ['file', 0, Infinity],
+      ['file', '1', 0],
+      ['file']
+    ]) {
+      await expect(electron.invoke('menu:popup', 'bar', ...args)).rejects.toThrow('Unknown menu')
+    }
+    expect(electron.popups).toHaveLength(3)
+  })
 })
