@@ -117,9 +117,17 @@ export async function openBook(root: string): Promise<OpenedBook> {
 const exists = async (root: string, path: string): Promise<boolean> =>
   (await stat(await inside(root, path)).catch(() => null)) !== null
 
-export async function createBook(root: string, lang: string): Promise<OpenedBook> {
+// An empty title gives the folder's name; no font gives the bundled English font.
+export async function createBook(
+  root: string,
+  lang: string,
+  title: unknown = '',
+  font: unknown = languages.find((l) => l.code === 'en')!.font
+): Promise<OpenedBook> {
   const language = languages.find((l) => l.code === lang)
   if (!language) throw new Error('Unknown language')
+  if (typeof title !== 'string') throw new Error('Not a title')
+  if (typeof font !== 'string') throw new Error('Not a font')
   for (const path of ['book.json', chapterPath(1)]) {
     if (await exists(root, path)) {
       throw new Error(`This folder already has ${path}. Choose an empty folder.`)
@@ -130,10 +138,10 @@ export async function createBook(root: string, lang: string): Promise<OpenedBook
   }
   const book: Book = {
     formatVersion: 1,
-    title: basename(root),
+    title: title.trim() || basename(root),
     lang,
     dir: language.dir as Dir,
-    font: languages.find((l) => l.code === 'en')!.font,
+    font,
     chapters: [1]
   }
   await writeAtomic(root, chapterPath(1), frontMatter('', book.lang, book.dir))

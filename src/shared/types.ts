@@ -45,7 +45,8 @@ export interface Api {
     // The book named on the command line, if any.
     startup: () => Promise<OpenedBook | null>
     // null = the user cancelled the dialog.
-    create: (lang: string) => Promise<OpenedBook | null>
+    // An empty title gives the folder's name.
+    create: (lang: string, title: string, font: string) => Promise<OpenedBook | null>
     open: () => Promise<OpenedBook | null>
     // Only a folder from the recent books list.
     openRecent: (folder: string) => Promise<OpenedBook>

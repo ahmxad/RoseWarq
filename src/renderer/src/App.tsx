@@ -305,7 +305,7 @@ function App(): React.JSX.Element {
         <button
           type="button"
           className={button}
-          onClick={() => openWith(() => window.api.book.create(newLang))}
+          onClick={() => openWith(() => window.api.book.create(newLang, '', fontOf('en')))}
         >
           New Book
         </button>
