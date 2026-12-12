@@ -2,6 +2,7 @@
 import { randomUUID } from 'crypto'
 import { mkdir, open, readFile, realpath, rename, rm, rmdir, stat } from 'fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path'
+import { setTimeout as sleep } from 'timers/promises'
 import { frontMatter, readTitle, withTitle } from '../shared/frontMatter'
 import languages from '../shared/languages.json'
 import type { Book, ChapterFile, Dir, OpenedBook } from '../shared/types'
@@ -45,9 +46,24 @@ async function writeAtomic(root: string, path: string, data: string | Buffer): P
     } finally {
       await file.close()
     }
-    await rename(temporary, target)
+    await replace(temporary, target)
   } finally {
     await rm(temporary, { force: true })
+  }
+}
+
+// On Windows a sync or antivirus program that holds the file for a moment makes the rename fail
+// with one of these codes; it works a little later.
+const BUSY = ['EPERM', 'EACCES', 'EBUSY']
+
+async function replace(from: string, to: string): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await rename(from, to)
+    } catch (error) {
+      if (tries === 5 || !BUSY.includes((error as NodeJS.ErrnoException).code ?? '')) throw error
+      await sleep(100)
+    }
   }
 }
 
