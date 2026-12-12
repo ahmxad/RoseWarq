@@ -25,6 +25,19 @@ describe('normalize', () => {
   it('lowercases English', () => {
     expect(normalize("The River's")).toBe("the river's")
   })
+
+  it('gives the same text for the Arabic and Urdu spellings of a word', () => {
+    const variants = ['كتابي', 'کتابی', 'کِتابی', 'کتـابی', 'ك\u200Cتابي']
+    for (const variant of variants) expect(normalize(variant), variant).toBe('کتابی')
+  })
+
+  it('keeps the Urdu letters that only look alike and is stable', () => {
+    const urdu = 'ے ں ٹ ڈ ڑ ء ئ ؤ ۃ ھ'
+    expect(normalize(urdu)).toBe(urdu)
+    const mixed = 'یہ Book كتاب ٢٠٢٤'
+    expect(normalize(normalize(mixed))).toBe(normalize(mixed))
+    expect(normalize('')).toBe('')
+  })
 })
 
 describe('plainText', () => {
