@@ -10,6 +10,7 @@ vi.mock('electron', () => electron.module)
 
 const { contextTemplate, menuTemplate, registerMenuHandlers, validMenuState } =
   await import('./menu')
+const { overlayColors } = await import('./window')
 
 const state = (change: Partial<MenuState> = {}): MenuState => ({
   ...validMenuState(null),
@@ -235,16 +236,33 @@ describe('contextTemplate', () => {
 describe('menu IPC', () => {
   registerMenuHandlers()
 
-  it('builds the menu once per change and hides it in focus mode', async () => {
+  it('builds the menu once per change and keeps it out of the window', async () => {
     await electron.invoke('menu:state', { enabled: ['file.open'] })
     const first = electron.menu
     expect(find(first!, 'file.open').enabled).toBe(true)
-    expect(electron.menuBarVisible).toBe(true)
+    // The title bar shows it instead (not on macOS, whose menu is the system's).
+    expect(electron.menuBarVisible).toBe(false)
     await electron.invoke('menu:state', { enabled: ['file.open'] })
     expect(electron.menu).toBe(first)
     await electron.invoke('menu:state', { checked: ['view.focus'] })
     expect(electron.menu).not.toBe(first)
     expect(electron.menuBarVisible).toBe(false)
+  })
+
+  it('paints the window buttons in the theme and focus mode the page reports', async () => {
+    const theme = (current: string): MenuState['choices'] => ({
+      'view.theme': { items: [{ value: current, label: current }], current }
+    })
+    await electron.invoke('menu:state', { choices: theme('dark') })
+    expect(electron.overlay).toEqual(overlayColors('dark', false))
+    const sets = electron.overlaySets
+    await electron.invoke('menu:state', { choices: theme('dark'), enabled: ['file.save'] })
+    expect(electron.overlaySets).toBe(sets)
+    await electron.invoke('menu:state', { choices: theme('sepia'), checked: ['view.focus'] })
+    expect(electron.overlay).toEqual(overlayColors('sepia', true))
+    // An unknown theme leaves the colors as they are.
+    await electron.invoke('menu:state', { choices: theme('neon') })
+    expect(electron.overlay).toEqual(overlayColors('sepia', true))
   })
 
   it('sends a click to the window that reported the state', async () => {

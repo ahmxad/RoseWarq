@@ -55,6 +55,9 @@ export interface FakeElectron {
   // Where each of `popups` was shown (x and y are only given for title bar menus).
   popupAt: { x?: number; y?: number }[]
   menuBarVisible: boolean | null
+  // The window buttons' colors last set with setTitleBarOverlay, and how many times.
+  overlay: { color?: string; symbolColor?: string } | null
+  overlaySets: number
   // What the preload subscribed to with ipcRenderer.on.
   listeners: Map<string, (event: unknown, ...args: unknown[]) => void>
   // The dialogs answer with this folder or file next time.
@@ -75,6 +78,8 @@ export function fakeElectron(): FakeElectron {
     popups: [],
     popupAt: [],
     menuBarVisible: null,
+    overlay: null,
+    overlaySets: 0,
     listeners: new Map(),
     rendererInvoke: vi.fn(async () => undefined),
     module: {},
@@ -118,7 +123,13 @@ export function fakeElectron(): FakeElectron {
       fromWebContents: (sender: FakeEvent['sender']) =>
         sender.window === false
           ? null
-          : { setMenuBarVisibility: (visible: boolean) => (fake.menuBarVisible = visible) }
+          : {
+              setMenuBarVisibility: (visible: boolean) => (fake.menuBarVisible = visible),
+              setTitleBarOverlay: (colors: FakeElectron['overlay']) => {
+                fake.overlay = colors
+                fake.overlaySets++
+              }
+            }
     },
     Menu: {
       buildFromTemplate: (template: MenuItemConstructorOptions[]) => ({
