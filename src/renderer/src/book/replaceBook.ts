@@ -1,11 +1,8 @@
-import { extensions, getSchema } from '@tiptap/core'
-import type { Schema } from '@tiptap/pm/model'
 import { Transform } from '@tiptap/pm/transform'
-import type { Dir } from '../../../shared/types'
-import { bookExtensions } from '../editor/extensions'
+import { bookSchema } from '../editor/extensions'
 import { findMatches, type FindOptions, replaceMatches } from '../editor/find'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './markdown'
-import { chapterWords } from './wordCount'
+import { docWords } from './wordCount'
 
 // A match with a little text on each side, for the preview.
 export interface Sample {
@@ -23,19 +20,6 @@ export type ChapterReplace =
 const SAMPLES = 3
 const CONTEXT = 30
 
-const schemas = new Map<string, Schema>()
-// The editor's schema for a book, with the `dir` attribute the editor adds.
-const schemaFor = (lang: string, dir: Dir): Schema => {
-  const key = `${lang},${dir}`
-  if (!schemas.has(key)) {
-    schemas.set(
-      key,
-      getSchema([...bookExtensions(lang), extensions.TextDirection.configure({ direction: dir })])
-    )
-  }
-  return schemas.get(key)!
-}
-
 // What replacing `query` by `by` does to one chapter file, through the same Markdown reader and
 // writer as the editor: never a text replacement on the Markdown itself.
 export function replaceInChapter(
@@ -52,7 +36,7 @@ export function replaceInChapter(
     return { kind: 'skipped', count: 0 }
   }
   const { meta, doc: json } = parsed
-  const doc = schemaFor(book.lang, book.dir).nodeFromJSON(json)
+  const doc = bookSchema(book.lang, book.dir).nodeFromJSON(json)
   const matches = findMatches(doc, query, options)
   if (!matches.length) return { kind: 'none' }
   if (!isLossless(file, book)) return { kind: 'skipped', count: matches.length }
@@ -73,6 +57,6 @@ export function replaceInChapter(
     count: matches.length,
     samples,
     text,
-    words: [chapterWords(file), chapterWords(text)]
+    words: [docWords(doc), docWords(changed)]
   }
 }

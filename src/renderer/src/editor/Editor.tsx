@@ -3,7 +3,7 @@ import type { Node } from '@tiptap/pm/model'
 import { type Editor as TipTap, EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import { useEffect, useRef } from 'react'
 import type { Dir } from '../../../shared/types'
-import { countWords } from '../book/wordCount'
+import { docWords } from '../book/wordCount'
 import { useStrings } from '../strings'
 import { bookExtensions } from './extensions'
 import { type Format, formatOf } from './format'
@@ -30,8 +30,7 @@ function Editor(props: Props): React.JSX.Element {
   const { lang, dir, content, readOnly, onChange, onWords } = props
   const t = useStrings()
   const timer = useRef<number>(undefined)
-  const count = (doc: Node): void =>
-    onWords(countWords(doc.textBetween(0, doc.content.size, '\n', ' ')))
+  const count = (doc: Node): void => onWords(docWords(doc))
 
   const editor = useEditor({
     extensions: bookExtensions(lang),
