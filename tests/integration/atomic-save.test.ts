@@ -3,13 +3,13 @@
 import type { FileHandle } from 'fs/promises'
 import { readdir, readFile } from 'fs/promises'
 import { join } from 'path'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openBook, setChapters, writeChapter } from '../../src/main/bookFiles'
 import { chapterFile, createTestBook } from '../support/factories'
 import { tempDir } from '../support/tempDir'
 
 type Step = 'write' | 'sync' | 'rename'
-const failing = vi.hoisted(() => ({ step: null as Step | null }))
+const failing = vi.hoisted(() => ({ step: null as Step | null, busy: 0 }))
 const diskFull = (): Error => Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' })
 
 vi.mock('fs/promises', async (importOriginal) => {
@@ -26,8 +26,14 @@ vi.mock('fs/promises', async (importOriginal) => {
     if (failing.step === 'sync') file.sync = async () => Promise.reject(diskFull())
     return file
   }
-  const rename = async (...args: Parameters<typeof real.rename>): Promise<void> =>
-    failing.step === 'rename' ? Promise.reject(diskFull()) : real.rename(...args)
+  const rename = async (...args: Parameters<typeof real.rename>): Promise<void> => {
+    if (failing.step === 'rename') throw diskFull()
+    // As on Windows while another program holds the file for a moment.
+    if (failing.busy > 0 && failing.busy--) {
+      throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' })
+    }
+    return real.rename(...args)
+  }
   return { ...real, default: { ...real, open, rename }, open, rename }
 })
 
@@ -41,6 +47,10 @@ async function failOnce<T>(step: Step, run: () => Promise<T>): Promise<void> {
 }
 
 describe('atomic saves', () => {
+  afterEach(() => {
+    failing.busy = 0
+  })
+
   for (const step of ['write', 'sync', 'rename'] as const) {
     it(`keeps the saved chapter whole when the ${step} step fails`, async () => {
       const root = await tempDir()
@@ -63,5 +73,23 @@ describe('atomic saves', () => {
     await failOnce('rename', () => setChapters(root, [2, 1]))
     expect(await readFile(join(root, 'book.json'), 'utf8')).toBe(before)
     expect((await openBook(root)).book.chapters).toEqual([1, 2])
+  })
+
+  it('saves once a file held by another program is let go', async () => {
+    const root = await tempDir()
+    await createTestBook(root)
+    failing.busy = 2
+    await writeChapter(root, 1, 'saved after a wait')
+    expect(await readFile(join(root, chapterFile(1)), 'utf8')).toBe('saved after a wait')
+  })
+
+  it('gives up on a file that stays held, and keeps the saved chapter', async () => {
+    const root = await tempDir()
+    await createTestBook(root)
+    await writeChapter(root, 1, 'the good text')
+    failing.busy = 99
+    await expect(writeChapter(root, 1, 'never lands')).rejects.toThrow('EPERM')
+    expect(await readFile(join(root, chapterFile(1)), 'utf8')).toBe('the good text')
+    expect(await readdir(join(root, 'chapters'))).toEqual(['0001.md'])
   })
 })
