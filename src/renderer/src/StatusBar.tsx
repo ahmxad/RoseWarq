@@ -1,3 +1,4 @@
+import { progress } from './book/session'
 import { useStrings } from './strings'
 import { zooms } from './zoom'
 import Icon from './ui/Icon'
@@ -10,12 +11,16 @@ interface Props {
   words: number
   // Words added (or removed) in the chapters opened since the book was.
   session: number
+  // The session goal in words, 0 for none.
+  goal: number
+  onSession: () => void
   zoom: number
   onZoom: (zoom: number) => void
 }
 
 // A quiet line under the manuscript. Tabular digits, so numbers do not shift as they change.
-function StatusBar({ save, index, count, words, session, zoom, onZoom }: Props): React.JSX.Element {
+function StatusBar(props: Props): React.JSX.Element {
+  const { save, index, count, words, session, goal, zoom, onZoom } = props
   const t = useStrings()
   const step = zooms.indexOf(zoom)
   const number = (n: number): string => n.toLocaleString(t.locale)
@@ -33,8 +38,26 @@ function StatusBar({ save, index, count, words, session, zoom, onZoom }: Props):
         {t.chapter(index)} / {number(count)}
       </span>
       <span>{t.words(number(words), words)}</span>
-      {session !== 0 && (
-        <span>{t.session(`${session > 0 ? '+' : '−'}${number(Math.abs(session))}`)}</span>
+      {(session !== 0 || goal > 0) && (
+        // Opens the statistics, where the goal is set.
+        <button
+          type="button"
+          className="session rounded-[4px] px-1 hover:bg-hover"
+          onClick={props.onSession}
+        >
+          {t.session(
+            // Isolated left to right, so the sign and the goal stay in place in Urdu.
+            `\u2066${session > 0 ? '+' : session < 0 ? '−' : ''}${number(Math.abs(session))}` +
+              `${goal > 0 ? ` / ${number(goal)}` : ''}\u2069`
+          )}
+          {goal > 0 && (
+            <span
+              aria-hidden="true"
+              className="block h-px bg-accent"
+              style={{ width: `${progress(session, goal).percent}%` }}
+            />
+          )}
+        </button>
       )}
       <span className="ms-auto flex items-center">
         <button

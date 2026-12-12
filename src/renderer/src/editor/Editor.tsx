@@ -6,8 +6,11 @@ import type { Dir } from '../../../shared/types'
 import { docWords } from '../book/wordCount'
 import { useStrings } from '../strings'
 import { bookExtensions } from './extensions'
+import { Find } from './find'
+import FindBar from './FindBar'
 import { type Format, formatOf } from './format'
 import Toolbar from './Toolbar'
+import { Typewriter } from './typewriter'
 
 interface Props {
   lang: string
@@ -24,6 +27,9 @@ interface Props {
   onFormat: (format: Format) => void
   // A right click or the context menu key in the text.
   onContextMenu: () => void
+  // The find bar is open while this is a number; a new number brings the focus back to it.
+  find: number | null
+  onCloseFind: () => void
 }
 
 function Editor(props: Props): React.JSX.Element {
@@ -33,7 +39,7 @@ function Editor(props: Props): React.JSX.Element {
   const count = (doc: Node): void => onWords(docWords(doc))
 
   const editor = useEditor({
-    extensions: bookExtensions(lang),
+    extensions: [...bookExtensions(lang), Find, Typewriter],
     content,
     textDirection: dir,
     onCreate: ({ editor }) => count(editor.state.doc),
@@ -76,6 +82,14 @@ function Editor(props: Props): React.JSX.Element {
   return (
     <>
       {!props.focus && <Toolbar editor={editor} format={format} lang={lang} readOnly={readOnly} />}
+      {props.find !== null && (
+        <FindBar
+          editor={editor}
+          readOnly={readOnly}
+          request={props.find}
+          onClose={props.onCloseFind}
+        />
+      )}
       <div className="canvas" onMouseDown={onPaperDown}>
         <div
           className="paper"

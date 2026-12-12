@@ -3,16 +3,30 @@ import { flushSync } from 'react-dom'
 import { type CommandId, defs, groups, isCommandId, keyLabel, label } from '../../shared/commands'
 import type { UiLang } from '../../shared/settings'
 import type { MenuState } from '../../shared/types'
+import { fuzzyScore } from './fuzzy'
 import { useStrings } from './strings'
 import Dialog from './ui/Dialog'
 import { type Actions, isMac, runCommand } from './useCommands'
 
+export interface ChapterEntry {
+  id: number
+  title: string
+  // Known once counted (Statistics), else left out.
+  words?: number
+}
+
 interface Props {
-  // 'shortcuts' lists the keys and runs nothing.
-  mode: 'commands' | 'shortcuts' | null
+  // 'shortcuts' lists the keys and runs nothing; 'chapters' is Quick Open.
+  mode: 'commands' | 'shortcuts' | 'chapters' | null
   actions: Actions
   choices: MenuState['choices']
   uiLang: UiLang
+  chapters: ChapterEntry[]
+  // Words of a chapter counted earlier, if any.
+  wordsOf: (id: number) => number | undefined
+  // Chapter ids, most recently opened first.
+  recent: number[]
+  onOpenChapter: (id: number) => void
   onClose: () => void
 }
 
@@ -27,6 +41,8 @@ interface Entry {
   // As shown: "Ctrl+Shift+P", or "⌘⇧P" on macOS.
   keys?: string
   enabled: boolean
+  chapter?: number
+  detail?: string
 }
 
 // Values the palette lists as commands of their own; the chapters and recent books are in the menu.
@@ -76,23 +92,61 @@ function entries(props: Props, extra: [string, string[]][]): Entry[] {
   return list
 }
 
-// The command palette, and the same list as a reference of keyboard shortcuts.
+// Chapters matching `query` by fuzzy title (or number), best first; ties and an empty query go to the
+// most recently opened, then to book order.
+function chapterEntries(props: Props, query: string, words: (n: number) => string): Entry[] {
+  const rank = (id: number): number => {
+    const at = props.recent.indexOf(id)
+    return at === -1 ? Infinity : at
+  }
+  return props.chapters
+    .map((chapter, index) => ({
+      chapter,
+      index,
+      score: fuzzyScore(query, `${index + 1} ${chapter.title}`)
+    }))
+    .filter((x) => x.score !== null)
+    .sort(
+      (a, b) =>
+        Math.round(b.score!) - Math.round(a.score!) ||
+        rank(a.chapter.id) - rank(b.chapter.id) ||
+        b.score! - a.score! ||
+        a.index - b.index
+    )
+    .map(({ chapter, index }) => ({
+      key: `chapter:${chapter.id}`,
+      chapter: chapter.id,
+      group: '',
+      label: `${index + 1}. ${chapter.title}`,
+      english: '',
+      enabled: true,
+      detail: (() => {
+        const count = chapter.words ?? props.wordsOf(chapter.id)
+        return count === undefined ? undefined : words(count)
+      })()
+    }))
+}
+
+// The command palette, the same list as a reference of keyboard shortcuts, and Quick Open.
 function Palette(props: Props): React.JSX.Element {
   const { mode, actions, onClose } = props
   const t = useStrings()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const shortcuts = mode === 'shortcuts'
+  const chapters = mode === 'chapters'
 
   const words = query.trim().toLowerCase()
-  const shown = entries(props, [
-    [t.keysUndo, ['Mod+Z']],
-    [t.keysRedo, ['Mod+Shift+Z']],
-    [t.keysMoveChapter, ['Alt+↑', 'Alt+↓']],
-    [t.keysEscape, ['Esc']]
-  ]).filter((entry) =>
-    `${entry.label} ${entry.english} ${entry.group}`.toLowerCase().includes(words)
-  )
+  const shown = chapters
+    ? chapterEntries(props, query, (n) => t.words(n.toLocaleString(t.locale), n))
+    : entries(props, [
+        [t.keysUndo, ['Mod+Z']],
+        [t.keysRedo, ['Mod+Shift+Z']],
+        [t.keysMoveChapter, ['Alt+↑', 'Alt+↓']],
+        [t.keysEscape, ['Esc']]
+      ]).filter((entry) =>
+        `${entry.label} ${entry.english} ${entry.group}`.toLowerCase().includes(words)
+      )
   const current = Math.min(active, shown.length - 1)
 
   const close = (): void => {
@@ -102,6 +156,10 @@ function Palette(props: Props): React.JSX.Element {
   }
 
   const run = (entry: Entry | undefined): void => {
+    if (entry?.chapter !== undefined) {
+      flushSync(close)
+      return props.onOpenChapter(entry.chapter)
+    }
     if (shortcuts || !entry?.id || !entry.enabled) return
     // Closed first, so focus is back where it was before the command moves it.
     flushSync(close)
@@ -121,9 +179,11 @@ function Palette(props: Props): React.JSX.Element {
   }
 
   const optionId = (index: number): string => `palette-option-${index}`
+  const title = chapters ? t.quickOpen : shortcuts ? t.shortcuts : t.palette
+  const hint = chapters ? t.findChapter : shortcuts ? t.filterShortcuts : t.findCommand
 
   return (
-    <Dialog open={mode !== null} title={shortcuts ? t.shortcuts : t.palette} onClose={close}>
+    <Dialog open={mode !== null} title={title} onClose={close}>
       <input
         data-autofocus
         type="search"
@@ -133,8 +193,8 @@ function Palette(props: Props): React.JSX.Element {
         aria-expanded="true"
         aria-controls="palette-list"
         aria-activedescendant={current >= 0 ? optionId(current) : undefined}
-        aria-label={shortcuts ? t.filterShortcuts : t.findCommand}
-        placeholder={shortcuts ? t.filterShortcuts : t.findCommand}
+        aria-label={hint}
+        placeholder={hint}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value)
@@ -145,14 +205,16 @@ function Palette(props: Props): React.JSX.Element {
       <div
         id="palette-list"
         role="listbox"
-        aria-label={shortcuts ? t.shortcuts : t.palette}
+        aria-label={title}
         className="-mx-2 max-h-[min(60vh,28rem)] overflow-y-auto"
       >
         {shown.length === 0 && (
-          <p className="px-2 py-3 text-[13px] text-ink-muted">{t.noCommands}</p>
+          <p className="px-2 py-3 text-[13px] text-ink-muted">
+            {chapters ? t.noMatches : t.noCommands}
+          </p>
         )}
         {shown.map((entry, index) => {
-          const heading = entry.group !== shown[index - 1]?.group
+          const heading = entry.group && entry.group !== shown[index - 1]?.group
           return (
             <div key={entry.key}>
               {heading && (
@@ -171,7 +233,14 @@ function Palette(props: Props): React.JSX.Element {
                 onMouseMove={() => index !== current && setActive(index)}
                 onClick={() => run(entry)}
               >
-                <span className="flex-1 truncate">{entry.label}</span>
+                <span className="flex-1 truncate">
+                  <bdi>{entry.label}</bdi>
+                </span>
+                {entry.detail && (
+                  <span className="shrink-0 text-[12px] text-ink-muted tabular-nums">
+                    {entry.detail}
+                  </span>
+                )}
                 {entry.keys && (
                   <kbd dir="ltr" className="shrink-0 font-sans text-[12px] text-ink-muted">
                     {entry.keys}

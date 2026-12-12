@@ -17,6 +17,11 @@ const paths = {
   numbers:
     'M10 7h10M10 12h10M10 17h10M4 6l1.5-1v4M4 15.5c.3-.6 2.5-.9 2.5.3 0 1-2.5 1.7-2.5 3.2h2.5',
   minus: 'M5 12h14',
+  matchCase: 'M3 17l4-10 4 10M4.6 13h4.8M16 11.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18.5 11v6',
+  wholeWord: 'M4 9v7h16V9M8 12.5h8',
+  inSelection: 'M7 5H5v14h2M17 5h2v14h-2M9 9h6M9 12h6M9 15h4',
+  pin: 'M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6',
+  inspector: 'M4 5h16v14H4zM14.5 5v14M17 8.5h1M17 11h1',
   info: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5.5M12 7.5v.01'
 } as const
 
