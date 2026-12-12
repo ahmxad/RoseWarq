@@ -8,7 +8,7 @@ import { registerSearchHandlers } from '../../src/main/search'
 import { registerSettingsHandlers } from '../../src/main/settings'
 import type { OpenedBook, RecentBook } from '../../src/shared/types'
 import { chapterFile, createTestBook, english, urdu } from '../support/factories'
-import { tempDir } from '../support/tempDir'
+import { removeDir, tempDir } from '../support/tempDir'
 
 const electron = await vi.hoisted(() => import('../support/electron').then((m) => m.fakeElectron()))
 vi.mock('electron', () => electron.module)
@@ -26,7 +26,7 @@ beforeAll(async () => {
 afterAll(async () => {
   // The last book's folder is gone by now, so this query may fail; it only waits.
   await settled().catch(() => {})
-  await rm(electron.userData, { recursive: true, force: true })
+  await removeDir(electron.userData)
 })
 
 async function create(
