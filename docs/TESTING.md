@@ -11,7 +11,7 @@ platform-only failure cannot reach a release unnoticed. The writer's files come 
 | Integration | `tests/integration/` | Vitest `integration` | Main-process modules on real temp folders and a real SQLite index, through their IPC handlers: book lifecycle, atomic saves under injected disk failures, settings files, search index, export writes. |
 | Contract | `tests/contract/` | Vitest `contract` | Promises that must not change by accident: `book.json` v1, chapter files and the `<!-- rw lang=xx dir=… -->` marker (a golden book compared byte for byte), the preload API equal to main's IPC handlers, DOCX and EPUB contents. |
 | Security | `tests/security/` | Vitest `security` | Hostile paths and symlinks, hostile IPC arguments, odd Unicode and malformed files, and the config lines (fuses, CSP, sandbox) that must stay. |
-| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes, refusing a too-deep chapter. |
+| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes, refusing a too-deep chapter, the application menu (clicked in main), command palette, shortcuts reference and context menus. |
 | E2E tags | `@smoke`, `@security`, `@a11y` | Playwright `--grep` | Smoke: launch, write, save, reopen. Security: sandbox, isolation, no Node, CSP, no navigation or network. A11y: axe-core (WCAG 2.2 AA tags) and keyboard focus. |
 | Stress | `tests/stress/` | Vitest `stress` | 200,000-word and 300-chapter books, 200 quick saves, 50 book switches. Prints timings, no limits. |
 | Performance | `e2e/perf.spec.ts`, `scripts/measure.sh` | Playwright `perf`, shell | App timings on the 50,000-word book; installer size and memory (PSS). Reported, not judged. |
@@ -26,7 +26,8 @@ Rules for new tests:
 - Behaviour, not implementation: check the file on disk, the text on screen, the bytes exported.
 - Real files, real SQLite, real TipTap. Mock only what a test cannot drive: OS dialogs (E2E
   replaces `dialog.showOpenDialog`/`showSaveDialog` in the main process for that run; the app has no
-  test switch) and, in the atomic-save test, one failing disk step.
+  test switch), native menus (E2E clicks the real menu item in main and replaces `Menu.popup` to
+  record a context menu) and, in the atomic-save test, one failing disk step.
 - No sleeps to wait for a save: wait for the chapter file to contain the text (`savedChapter()`)
   or for an element. The one exception proves that a navigation does *not* happen.
 - Every test gets its own temp folders and app profile; never a real userData or book folder.
@@ -36,10 +37,10 @@ Rules for new tests:
 
 | Command | Runs | Needs a build |
 |---|---|---|
-| `npm test` | unit + integration + contract + security, 154 tests (about 15 s) | no |
+| `npm test` | unit + integration + contract + security, 195 tests (about 15 s) | no |
 | `npm run test:unit` / `test:integration` / `test:contract` | one Vitest group | no |
 | `npm run test:coverage` | `npm test` with V8 coverage → `coverage/` (text, HTML, LCOV); fails under the thresholds | no |
-| `npm run test:e2e` | every E2E test except performance, 22 tests (about 2 min) | builds `out/` |
+| `npm run test:e2e` | every E2E test except performance, 35 tests (about 2 min) | builds `out/` |
 | `npm run test:smoke` | E2E `@smoke` only | builds `out/` |
 | `npm run test:security` | Vitest security + E2E `@security` | builds `out/` |
 | `npm run test:accessibility` | E2E `@a11y` | builds `out/` |
@@ -92,6 +93,8 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 | Broken exports | `exports.test.ts` (DOCX XML, EPUB package); E2E `export.spec.ts` (PDF, DOCX, EPUB from the app); nightly EPUBCheck |
 | Renderer reaching Node or arbitrary IPC | `preload-ipc.test.ts`, `packaging-config.test.ts`, E2E `security.spec.ts` |
 | Fonts missing offline | E2E checks Nastaliq is loaded (`document.fonts`); `check-package.sh` checks the packaged fonts and licenses |
+| A command that runs twice, on the wrong chapter or while disabled | `commands.test.ts` (one shortcut each, physical keys for an Urdu layout), `useCommands.test.ts`, `menu.test.ts` (shown, not registered, accelerators; context menus name their chapter); E2E `menu.spec.ts` |
+| Hostile menu IPC (`menu:state`, `menu:popup`, `command`) | `menu.test.ts`, `ipc-input.test.ts`, `preload-ipc.test.ts` |
 | Platform differences | the whole Vitest suite on 3 OSes; smoke on Windows and macOS each PR; full E2E on 3 OSes nightly |
 
 ## Coverage
@@ -114,12 +117,15 @@ Two different things are called coverage here, and they do not add up:
 | Before this work (47 tests) | 55.4 % | 52.5 % |
 | After the testing foundation (146 tests) | 89.3 % | 79.1 % |
 | After the pre-CI review (154 tests) | 89.7 % | 79.3 % |
+| After M11, menu and commands (195 tests) | 90.5 % | 83.6 % |
 
-Thresholds are the measured floor (89 / 79 / 85 functions / 89 lines), with stricter gates for
+Thresholds are the measured floor (90 / 83 / 86 functions / 90 lines), with stricter gates for
 `bookFiles.ts` (≥ 99 / 98), `searchText.ts`, `markdown.ts`/`saver.ts`/`wordCount.ts` and
 `src/shared/*.ts` (100). Raise them when coverage grows; never lower them to pass. Known gaps:
 `direction.ts` (24 %: its TipTap plugin needs a DOM; the E2E writing tests exercise it),
-`print.ts`, `strings.ts`. Excluded files are listed in `vitest.config.mts`.
+`print.ts`, `strings.ts`, and the `useCommands` hook body and `zoom.ts` (React and the page; the
+pure parts, `menuState`, `runCommand`, `commandForKey` and `formatOf`, are unit tested and E2E
+`menu.spec.ts` runs the rest). Excluded files are listed in `vitest.config.mts`.
 
 ## Performance and memory
 
@@ -130,6 +136,8 @@ prints the median. Compare only runs on the same machine, with the same build ty
 |---|---|---|---|---|
 | M10, as reported | 117.4 MiB | | 250 MiB | 272 MiB |
 | 2026-12-12, Fedora, median of 3 (248 247 251 / 272 270 271) | 117.4 MiB | 93.6 MiB | 248 MiB | 271 MiB |
+| Before M11 (Electron 45.7), Fedora KDE Wayland, median of 3 (266 268 269) | 118.3 MiB | 95.6 MiB | | 268 MiB |
+| After M11, same machine, median of 3 (261 271 277) | 118.3 MiB | 95.6 MiB | | 271 MiB |
 
 Stress and app timings are artifacts of the nightly run. Thresholds come later, once repeated runs
 show how much they vary; shared CI runners are too noisy for small memory differences.
