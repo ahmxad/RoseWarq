@@ -14,12 +14,14 @@ export default defineConfig({
       // The measured floor (docs/TESTING.md): raise these as coverage grows, never lower them.
       // direction.ts's editor plugin needs a DOM and is covered by the E2E writing tests.
       thresholds: {
-        statements: 92,
-        branches: 85,
-        functions: 91,
-        lines: 92,
+        statements: 93,
+        branches: 87,
+        functions: 92,
+        lines: 94,
         // The code that guards the writer's files and the book format.
         'src/main/bookFiles.ts': { statements: 99, branches: 98, functions: 100, lines: 100 },
+        'src/main/snapshots.ts': { statements: 97, branches: 94, functions: 100, lines: 99 },
+        'src/main/importFiles.ts': { statements: 94, branches: 90, functions: 100, lines: 96 },
         'src/main/searchText.ts': { statements: 100, branches: 88, functions: 100, lines: 100 },
         'src/renderer/src/book/{markdown,saver,wordCount}.ts': { statements: 98, branches: 87 },
         'src/shared/*.ts': { statements: 100, branches: 100, functions: 100, lines: 100 }
