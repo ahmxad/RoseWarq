@@ -25,7 +25,8 @@ function Inspector(props: Props): React.JSX.Element {
     notes: t.notes,
     outline: t.outline,
     statistics: t.statistics,
-    search: t.search
+    search: t.search,
+    snapshots: t.snapshots
   }
 
   // Arrow keys move between tabs, as in any tab list; the focus follows.
@@ -58,11 +59,12 @@ function Inspector(props: Props): React.JSX.Element {
         width={props.width}
         onWidth={props.onWidth}
       />
-      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border-subtle ps-2 pe-2">
+      {/* The tabs wrap to a second row when the panel is too narrow for all of them. */}
+      <div className="flex shrink-0 items-start gap-1 border-b border-border-subtle py-2 ps-2 pe-2">
         <div
           role="tablist"
           aria-label={t.inspector}
-          className="flex min-w-0 gap-0.5"
+          className="flex min-w-0 flex-wrap gap-0.5"
           onKeyDown={onKey}
         >
           {inspectorTabs.map((name) => (

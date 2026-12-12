@@ -5,7 +5,7 @@ export type Theme = (typeof themes)[number]
 export const uiLangs = ['en', 'ur'] as const
 export type UiLang = (typeof uiLangs)[number]
 // The tabs of the panel beside the manuscript.
-export const inspectorTabs = ['notes', 'outline', 'statistics', 'search'] as const
+export const inspectorTabs = ['notes', 'outline', 'statistics', 'search', 'snapshots'] as const
 export type InspectorTab = (typeof inspectorTabs)[number]
 
 export interface Settings {

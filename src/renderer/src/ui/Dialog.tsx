@@ -5,12 +5,14 @@ import Icon from './Icon'
 interface Props {
   open: boolean
   title: string
+  // For content that needs room, such as a comparison of two texts.
+  wide?: boolean
   onClose: () => void
   children: React.ReactNode
 }
 
 // A modal <dialog>: the browser gives it Escape, a focus trap and the backdrop.
-function Dialog({ open, title, onClose, children }: Props): React.JSX.Element {
+function Dialog({ open, title, wide, onClose, children }: Props): React.JSX.Element {
   const t = useStrings()
   const ref = useRef<HTMLDialogElement>(null)
 
@@ -28,7 +30,7 @@ function Dialog({ open, title, onClose, children }: Props): React.JSX.Element {
   return (
     <dialog
       ref={ref}
-      className="dialog outline-none"
+      className={`dialog outline-none ${wide ? 'dialog-wide' : ''}`}
       aria-label={title}
       tabIndex={-1}
       onClose={onClose}

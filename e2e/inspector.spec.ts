@@ -93,7 +93,7 @@ test('Given the inspector, its tabs switch by keyboard and it resizes and rememb
     'true'
   )
   await page.keyboard.press('End')
-  await expect(inspector.getByRole('tab', { name: 'Search' })).toHaveAttribute(
+  await expect(inspector.getByRole('tab', { name: 'Snapshots' })).toHaveAttribute(
     'aria-selected',
     'true'
   )

@@ -179,7 +179,43 @@ const en = {
   replaceWaits: 'Replacing waits until the open chapter is saved.',
   cancel: 'Cancel',
   quickOpen: 'Open chapter',
-  findChapter: 'Type a chapter title or number'
+  findChapter: 'Type a chapter title or number',
+  snapshots: 'Snapshots',
+  snapshot: 'Snapshot',
+  snapshotTitle: 'Snapshot title (optional)',
+  takeSnapshot: 'Take snapshot',
+  snapshotsHint:
+    'A snapshot keeps this chapter as it is now, so you can compare it or go back to it later. Snapshots are never deleted automatically.',
+  snapshotTaken: 'Snapshot taken.',
+  snapshotWaits: 'Snapshots wait until the open chapter is saved.',
+  automatic: 'Taken automatically',
+  beforeReplace: (chapters: number): string =>
+    `Before Replace All — ${chapters} ${chapters === 1 ? 'chapter' : 'chapters'}`,
+  beforeRestore: (name: string): string => `Before restoring “${name}”`,
+  snapshotDamaged: 'Its details are missing; the text is kept.',
+  snapshotCount: (n: number, size: string): string =>
+    `${n} ${n === 1 ? 'snapshot' : 'snapshots'} · ${size}`,
+  compare: 'Compare',
+  restoreEllipsis: 'Restore…',
+  restore: 'Restore',
+  deleteEllipsis: 'Delete…',
+  deleteSnapshot: 'Delete snapshot',
+  deleteSnapshotWarning: 'Delete this snapshot? It cannot be brought back.',
+  compareTitle: (name: string): string => `Snapshot and current text of ${name}`,
+  currentText: 'Current text',
+  onlyChanges: 'Only changed lines',
+  differences: 'Differences',
+  added: 'Added',
+  removed: 'Removed',
+  noDifferences: 'The snapshot and the current text are the same.',
+  tooLargeToCompare:
+    'These texts are too long or too different to compare line by line. You can still restore the snapshot.',
+  snapshotNotIntact:
+    'This snapshot’s details are missing or do not match its text. The text is shown as it is on disk.',
+  restoreWarning:
+    'The chapter will be replaced by this snapshot. Its current text is saved as a snapshot first, so you can go back.',
+  restored: 'Restored. The text it replaced is the newest snapshot.',
+  restoreStale: 'The chapter changed after the comparison, so nothing was restored. Compare again.'
 }
 
 export type Strings = typeof en
@@ -361,7 +397,41 @@ const ur: Strings = {
   replaceWaits: 'بدلنا کھلے باب کے محفوظ ہونے کا منتظر ہے۔',
   cancel: 'منسوخ',
   quickOpen: 'باب کھولیں',
-  findChapter: 'باب کا عنوان یا نمبر لکھیں'
+  findChapter: 'باب کا عنوان یا نمبر لکھیں',
+  snapshots: 'محفوظ نسخے',
+  snapshot: 'محفوظ نسخہ',
+  snapshotTitle: 'نسخے کا نام (اختیاری)',
+  takeSnapshot: 'نسخہ محفوظ کریں',
+  snapshotsHint:
+    'محفوظ نسخہ اس باب کو ابھی کی حالت میں رکھتا ہے، تاکہ بعد میں آپ اس سے موازنہ کر سکیں یا اس پر واپس جا سکیں۔ نسخے خود بخود کبھی نہیں مٹتے۔',
+  snapshotTaken: 'نسخہ محفوظ ہو گیا۔',
+  snapshotWaits: 'نسخے کھلے باب کے محفوظ ہونے کے منتظر ہیں۔',
+  automatic: 'خود بخود بنا',
+  beforeReplace: (chapters) => `سب بدلنے سے پہلے — ${chapters} ${chapters === 1 ? 'باب' : 'ابواب'}`,
+  beforeRestore: (name) => `”${name}“ واپس لانے سے پہلے`,
+  snapshotDamaged: 'اس کی تفصیلات غائب ہیں؛ متن محفوظ ہے۔',
+  snapshotCount: (n, size) => `${n} نسخے · ${size}`,
+  compare: 'موازنہ',
+  restoreEllipsis: 'واپس لائیں…',
+  restore: 'واپس لائیں',
+  deleteEllipsis: 'مٹائیں…',
+  deleteSnapshot: 'نسخہ مٹائیں',
+  deleteSnapshotWarning: 'یہ نسخہ مٹا دیں؟ یہ واپس نہیں آ سکے گا۔',
+  compareTitle: (name) => `${name}: محفوظ نسخہ اور موجودہ متن`,
+  currentText: 'موجودہ متن',
+  onlyChanges: 'صرف بدلی ہوئی سطریں',
+  differences: 'فرق',
+  added: 'شامل',
+  removed: 'نکالا گیا',
+  noDifferences: 'محفوظ نسخہ اور موجودہ متن ایک جیسے ہیں۔',
+  tooLargeToCompare:
+    'یہ متن سطر بہ سطر موازنے کے لیے بہت لمبے یا بہت مختلف ہیں۔ آپ پھر بھی نسخہ واپس لا سکتے ہیں۔',
+  snapshotNotIntact:
+    'اس نسخے کی تفصیلات غائب ہیں یا اس کے متن سے نہیں ملتیں۔ متن جیسا ڈسک پر ہے ویسا دکھایا گیا ہے۔',
+  restoreWarning:
+    'باب کی جگہ یہ نسخہ آ جائے گا۔ موجودہ متن پہلے ایک نسخے کے طور پر محفوظ ہوگا، تاکہ آپ واپس جا سکیں۔',
+  restored: 'واپس آ گیا۔ جس متن کی جگہ یہ آیا وہ سب سے نیا نسخہ ہے۔',
+  restoreStale: 'موازنے کے بعد باب بدل گیا، اس لیے کچھ واپس نہیں لایا گیا۔ دوبارہ موازنہ کریں۔'
 }
 
 export const strings: Record<UiLang, Strings> = { en, ur }

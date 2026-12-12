@@ -61,6 +61,7 @@ export const commands = {
   'view.outline': { group: 'view', en: 'Outline', ur: 'خاکہ' },
   'view.statistics': { group: 'view', en: 'Statistics and Goal', ur: 'اعداد و شمار اور ہدف' },
   'view.search': { group: 'view', en: 'Search', ur: 'تلاش' },
+  'view.snapshots': { group: 'view', en: 'Snapshots', ur: 'محفوظ نسخے' },
   'view.typewriter': { group: 'view', en: 'Typewriter Mode', ur: 'ٹائپ رائٹر موڈ' },
   'view.statusBar': { group: 'view', en: 'Status Bar', ur: 'اسٹیٹس بار' },
   'view.focus': { group: 'view', en: 'Focus Mode', ur: 'یکسوئی موڈ', keys: 'Mod+Shift+F' },
