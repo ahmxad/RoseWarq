@@ -55,6 +55,7 @@ function App(): React.JSX.Element {
   const [conflict, setConflict] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   // HTML of every chapter, only while a PDF is being made.
   const [printing, setPrinting] = useState<string[] | null>(null)
   const [saver] = useState(() =>
@@ -219,13 +220,13 @@ function App(): React.JSX.Element {
 
   // Saves first, so the open chapter is searched as it is on screen.
   const search = async (query: string): Promise<SearchResults> => {
-    try {
-      await saver.flush()
-      return await window.api.search.query(query)
-    } catch (e) {
-      setError(message(e))
-      return { results: [], skipped: 0 }
-    }
+    await saver.flush()
+    return window.api.search.query(query)
+  }
+
+  const rebuildIndex = async (): Promise<void> => {
+    await saver.flush()
+    await window.api.search.rebuild()
   }
 
   const changeSettings = (next: Values): void => {
@@ -363,13 +364,14 @@ function App(): React.JSX.Element {
                     </select>
                   </label>
                   <span dir="auto">{book.title}</span>
-                  <Search
-                    key={openCount}
-                    chapters={book.chapters}
-                    titles={library.titles}
-                    search={search}
-                    onOpen={(id) => swap(() => show(book, id))}
-                  />
+                  <button
+                    type="button"
+                    className={button}
+                    aria-expanded={searchOpen}
+                    onClick={() => setSearchOpen((open) => !open)}
+                  >
+                    {t.search}
+                  </button>
                 </>
               )}
             </div>
@@ -428,6 +430,17 @@ function App(): React.JSX.Element {
                   />
                 )}
               </div>
+              {searchOpen && (
+                <Search
+                  key={openCount}
+                  chapters={book.chapters}
+                  titles={library.titles}
+                  search={search}
+                  rebuild={rebuildIndex}
+                  onOpen={(id) => swap(() => show(book, id))}
+                  onClose={() => setSearchOpen(false)}
+                />
+              )}
             </div>
           </main>
         )}
