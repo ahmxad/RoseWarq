@@ -116,7 +116,7 @@ test.describe('Writing', () => {
     await expect(editor(page).locator('blockquote p')).toHaveAttribute('dir', 'rtl')
     await expect(
       toolbar.getByRole('button', { name: /^Switch paragraph direction/ })
-    ).toHaveAccessibleName('Switch paragraph direction: Right to left')
+    ).toHaveAccessibleName('Switch paragraph direction: RTL Right to left')
     await expect(editor(page).locator('h2')).toHaveAttribute('dir', 'ltr')
 
     const file = await savedChapter(work, 1, 'quoted still')

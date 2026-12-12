@@ -128,10 +128,11 @@ function Toolbar({ editor, lang, readOnly, font, fonts, onFont }: Props): React.
         type="button"
         className="btn h-7 gap-2 border-transparent bg-transparent px-2"
         title={t.switchDirection}
-        aria-label={`${t.switchDirection}: ${state.dir === 'rtl' ? t.rtl : t.ltr}`}
         disabled={readOnly}
         onClick={() => toggleDirection(editor, lang)}
       >
+        {/* The name must contain the visible "RTL" too, for voice control (WCAG 2.5.3). */}
+        <span className="sr-only">{t.switchDirection}: </span>
         <span
           dir="ltr"
           className="rounded-[4px] bg-accent-soft px-1.5 py-px text-[11px] font-semibold tracking-wide text-accent"
