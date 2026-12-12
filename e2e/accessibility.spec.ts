@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
+import { mkdir, writeFile } from 'fs/promises'
+import { join } from 'path'
 import { createTestBook, mixed } from '../tests/support/factories'
 import { editor, expect, test } from './fixtures'
 
@@ -95,6 +97,41 @@ test.describe('Accessibility @a11y', () => {
     for (const tab of ['نوٹس', 'خاکہ', 'اعداد و شمار', 'تلاش']) {
       await inspector.getByRole('tab', { name: tab }).click()
       expect(await violations(page), `${tab}, Urdu`).toEqual([])
+    }
+  })
+
+  test('the import preview, in English and Urdu', async ({ launch, work }) => {
+    const book = join(work, 'book')
+    await mkdir(book)
+    await createTestBook(book)
+    await writeFile(join(work, 'one.md'), `---\nauthor: x\n---\n\n${mixed}`)
+    await writeFile(join(work, 'two.txt'), Buffer.from([0xe9]))
+    const { page, app } = await launch(`--book=${book}`)
+    await expect(editor(page)).toBeVisible()
+    for (const [command, title] of [
+      ['import', 'Import chapters'],
+      ['درآمد', 'ابواب درآمد کریں']
+    ]) {
+      await app.evaluate(
+        ({ dialog }, files) => {
+          dialog.showOpenDialog = (async () => ({
+            canceled: false,
+            filePaths: files
+          })) as typeof dialog.showOpenDialog
+        },
+        [join(work, 'one.md'), join(work, 'two.txt')]
+      )
+      await page.keyboard.press('ControlOrMeta+Shift+P')
+      await page.keyboard.type(command)
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('dialog', { name: title })).toBeVisible()
+      expect(await violations(page), title).toEqual([])
+      await page.keyboard.press('Escape')
+      if (command === 'import') {
+        await page.keyboard.press('ControlOrMeta+Comma')
+        await page.getByRole('dialog', { name: 'Settings' }).getByText('اردو').click()
+        await page.keyboard.press('Escape')
+      }
     }
   })
 

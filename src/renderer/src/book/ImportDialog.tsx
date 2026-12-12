@@ -107,12 +107,7 @@ function ImportDialog({ items, titles, onImport, onClose }: Props): React.JSX.El
             warnings.push(t.importDuplicate)
           }
           return (
-            <li
-              key={row.key}
-              className={`grid gap-1.5 rounded-[8px] border border-border p-3 ${
-                row.include ? '' : 'opacity-70'
-              }`}
-            >
+            <li key={row.key} className="grid gap-1.5 rounded-[8px] border border-border p-3">
               <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
