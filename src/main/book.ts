@@ -115,4 +115,5 @@ export function registerBookHandlers(): void {
   handle('book:setFont', files.setFont)
   handle('book:readNote', files.readNote)
   handle('book:writeNote', files.writeNote)
+  handleChange('book:replaceChapters', files.replaceChapters)
 }

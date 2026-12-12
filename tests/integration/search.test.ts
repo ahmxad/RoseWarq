@@ -2,7 +2,7 @@
 import { readdir, rm, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { describe, expect, it, vi } from 'vitest'
-import { writeChapter, writeNote } from '../../src/main/bookFiles'
+import { replaceChapters, mtimeOf, writeChapter, writeNote } from '../../src/main/bookFiles'
 import type { SearchResults } from '../../src/shared/types'
 import { chapterFile, createTestBook, english, mixed, urdu } from '../support/factories'
 import { tempDir } from '../support/tempDir'
@@ -69,6 +69,15 @@ describe('Given an indexed book', () => {
     await writeNote(root, 1, 'zebra\n')
     await updateIndex()
     expect(await ids('zebra')).toEqual([])
+  })
+
+  it('when several chapters are replaced at once, then the index follows', async () => {
+    const { root } = await openTestBook()
+    await replaceChapters(root, [
+      { id: 2, text: 'The lake was cold.', mtime: await mtimeOf(root, 2) }
+    ])
+    await updateIndex()
+    expect(await ids('lake')).toEqual([2])
   })
 
   it('when a chapter leaves book.json, then it leaves the results', async () => {
