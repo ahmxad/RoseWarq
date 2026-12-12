@@ -36,8 +36,8 @@ type BookDefaults = Pick<Book, 'lang' | 'dir'>
 const KNOWN_KEYS = ['title', 'lang', 'dir']
 const EXCERPT = 160
 
-// eslint-disable-next-line no-control-regex
 export const cleanTitle = (title: string): string =>
+  // eslint-disable-next-line no-control-regex
   title.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()
 
 export const titleFromName = (name: string): string => cleanTitle(name.replace(/\.[^.]*$/, ''))
@@ -76,7 +76,7 @@ function summary(
 }
 
 function markdownItem(name: string, source: string, book: BookDefaults): ImportItem {
-  const file = lines(source).replace(/^﻿/, '')
+  const file = lines(source).replace(/^\uFEFF/, '')
   const { values, body } = splitChapter(file)
   const warnings: ImportWarning[] = []
   const keys = [...values.keys()].filter((key) => key && !KNOWN_KEYS.includes(key))
@@ -104,7 +104,7 @@ function markdownItem(name: string, source: string, book: BookDefaults): ImportI
 
 // Blank lines separate paragraphs; a single newline is a line break inside one.
 function textItem(name: string, source: string, book: BookDefaults): ImportItem {
-  const file = lines(source).replace(/^﻿/, '')
+  const file = lines(source).replace(/^\uFEFF/, '')
   const paragraphs = file
     .split(/\n[ \t]*\n/)
     .map((paragraph) => paragraph.replace(/^\n+|\n+$/g, ''))
