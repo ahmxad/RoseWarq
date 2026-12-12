@@ -67,11 +67,22 @@ test.describe('Accessibility @a11y', () => {
       await page.keyboard.press('Escape')
       await page.keyboard.press('ControlOrMeta+Alt+I')
       const inspector = page.getByRole('complementary', { name: 'Inspector' })
-      for (const tab of ['Notes', 'Outline', 'Statistics', 'Search']) {
+      for (const tab of ['Notes', 'Outline', 'Statistics', 'Search', 'Snapshots']) {
         await inspector.getByRole('tab', { name: tab }).click()
         await expect(page.locator('#inspector-panel')).not.toBeEmpty()
         expect(await violations(page), `${tab}, ${theme}`).toEqual([])
       }
+      // A snapshot, opened, and compared with the text.
+      await inspector.getByRole('button', { name: 'Take snapshot' }).click()
+      const snapshots = inspector.getByRole('list', { name: 'Snapshots' })
+      await snapshots.getByRole('button', { expanded: false }).first().click()
+      expect(await violations(page), `snapshot actions, ${theme}`).toEqual([])
+      await snapshots.getByRole('button', { name: 'Restore…' }).click()
+      const compare = page.getByRole('dialog', { name: /Snapshot and current text/ })
+      await expect(compare).toContainText('the same')
+      expect(await violations(page), `compare, ${theme}`).toEqual([])
+      await page.keyboard.press('Escape')
+      await expect(compare).toBeHidden()
       await page.keyboard.press('ControlOrMeta+Alt+I')
       await expect(inspector).toBeHidden()
 
@@ -94,7 +105,7 @@ test.describe('Accessibility @a11y', () => {
     await page.keyboard.press('Escape')
     await page.keyboard.press('ControlOrMeta+Alt+I')
     const inspector = page.getByRole('complementary', { name: 'معلوماتی پینل' })
-    for (const tab of ['نوٹس', 'خاکہ', 'اعداد و شمار', 'تلاش']) {
+    for (const tab of ['نوٹس', 'خاکہ', 'اعداد و شمار', 'تلاش', 'محفوظ نسخے']) {
       await inspector.getByRole('tab', { name: tab }).click()
       expect(await violations(page), `${tab}, Urdu`).toEqual([])
     }
