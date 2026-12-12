@@ -99,6 +99,6 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Accept: `ELECTRON_RUN_AS_NODE=1` gives no Node runtime; DOCX opens RTL in Word and LibreOffice.
 
 ## M9 — EPUB export and packaging
-- [ ] Goal: EPUB 3 (XHTML with `dir`/`lang`, embedded fonts); installers for all three OSes (`.github/workflows/release.yml`).
-- [ ] Deps: `jszip@3.10.2`. Accept: `epubcheck` passes, RTL in Calibre/Apple Books; installers run; sizes per OS.
-- [ ] Risk: e-readers ignore embedded Nastaliq font; unsigned macOS build blocked by Gatekeeper.
+- [x] Goal: EPUB 3 (XHTML with `dir`/`lang`, embedded fonts); installers for all three OSes (`.github/workflows/release.yml`).
+- [x] Deps: `jszip@3.10.2`. Accept: `epubcheck` passes, RTL in Calibre/Apple Books; installers run; sizes per OS.
+- [x] Risk: e-readers ignore embedded Nastaliq font; unsigned macOS build blocked by Gatekeeper.
