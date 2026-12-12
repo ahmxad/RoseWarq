@@ -3,10 +3,15 @@ import type { Node } from '@tiptap/pm/model'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
-import { defaults, type Settings as Values, validSettings } from '../../shared/settings'
+import {
+  defaults,
+  type Settings as Values,
+  type UiLang,
+  validSettings
+} from '../../shared/settings'
 import type { Book, ExportKind, OpenedBook, SearchResults } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
-import { createSaver } from './book/saver'
+import { createSaver, type Saver } from './book/saver'
 import Sidebar from './book/Sidebar'
 import { chapterWords } from './book/wordCount'
 import Editor from './editor/Editor'
@@ -18,6 +23,11 @@ import Settings from './Settings'
 import StatusBar from './StatusBar'
 import Welcome from './Welcome'
 import { strings, StringsContext } from './strings'
+
+type SaveState = 'saved' | 'saving' | 'failed'
+
+// The interface language App last set, for handlers that outlive a render.
+const uiLang = (): UiLang => (document.documentElement.lang === 'ur' ? 'ur' : 'en')
 
 const fontOf = (code: string): string => languages.find((l) => l.code === code)!.font
 
@@ -65,13 +75,23 @@ function App(): React.JSX.Element {
   const [words, setWords] = useState(0)
   // HTML of every chapter, only while a PDF is being made.
   const [printing, setPrinting] = useState<string[] | null>(null)
-  const [saver] = useState(() =>
-    createSaver((e) => {
+  const [saveState, setSaveState] = useState<SaveState>('saved')
+  const [saver] = useState(() => {
+    const created: Saver = createSaver((e) => {
       const text = e === null ? '' : message(e)
       if (text.includes('changed on disk')) setConflict(true)
-      else setError(text && `Not saved: ${text}`)
+      else setError(text && strings[uiLang()].notSavedError(text))
+      // "Saved" only once nothing is waiting; the saver counts this task until it returns.
+      if (e !== null) setSaveState('failed')
+      else setTimeout(() => !created.pending() && setSaveState('saved'))
     })
-  )
+    return created
+  })
+  // Words of each chapter opened since the book was: at first sight and now.
+  const session = useRef(new Map<number, { first: number; now: number }>())
+  const [sessionWords, setSessionWords] = useState(0)
+  // View size of the manuscript; never saved, and never changes the text size setting.
+  const [zoom, setZoom] = useState(1)
   // The open chapter's front matter, last saved Markdown and file time. A rename changes the title,
   // and later saves must use that.
   const meta = useRef<(ChapterMeta & { saved: string; mtime?: number }) | null>(null)
@@ -110,9 +130,7 @@ function App(): React.JSX.Element {
   ): Promise<void> => {
     // The unsaved chapter cannot be saved until the user chooses, so swap would do nothing.
     if (conflict) {
-      return setError(
-        `Export ${kind.toUpperCase()} waits for your choice: Reload from disk or Keep mine.`
-      )
+      return setError(strings[uiLang()].exportWaits)
     }
     await swap(async () => {
       if (!(await window.api.export.choose(of.title, kind))) return
@@ -168,6 +186,8 @@ function App(): React.JSX.Element {
       setChapter(null)
       setLibrary(opened)
       setOpenCount((count) => count + 1)
+      session.current.clear()
+      setSessionWords(0)
       await show(opened.book, opened.book.chapters[0])
     })
     // Main puts an opened book first and drops a recent book that failed to open.
@@ -199,7 +219,7 @@ function App(): React.JSX.Element {
       event.preventDefault()
       void saver.flush().then((saved) => {
         if (!saved) {
-          if (!window.confirm('Could not save. Close and lose the latest changes?')) return
+          if (!window.confirm(strings[uiLang()].closeUnsaved)) return
           saver.discard()
         }
         window.close()
@@ -285,6 +305,7 @@ function App(): React.JSX.Element {
     if (!chapter || chapter.locked || !front) return
     const { id, lossy } = chapter
     const get = latest.current
+    setSaveState('saving')
     saver.edit(async () => {
       const text = toMarkdown(get(), front)
       // The editor also changes the document by itself; that must not rewrite the file.
@@ -297,6 +318,16 @@ function App(): React.JSX.Element {
   const onChange = (doc: Node): void => {
     latest.current = () => doc.toJSON()
     queueSave()
+  }
+
+  const onWords = (id: number, count: number): void => {
+    setWords(count)
+    const seen = session.current.get(id) ?? { first: count, now: count }
+    seen.now = count
+    session.current.set(id, seen)
+    let change = 0
+    for (const { first, now } of session.current.values()) change += now - first
+    setSessionWords(change)
   }
 
   const keepMine = (): void => {
@@ -324,7 +355,8 @@ function App(): React.JSX.Element {
     '--font-ur': `'${fontOf('ur')}'`,
     '--font-en': `'${book?.font ?? fontOf('en')}'`,
     '--editor-size': `${settings.fontSize}px`,
-    '--editor-line': settings.lineHeight
+    '--editor-line': settings.lineHeight,
+    '--zoom': zoom
   } as React.CSSProperties
 
   return (
@@ -414,13 +446,21 @@ function App(): React.JSX.Element {
                     content={chapter.content}
                     readOnly={chapter.locked || conflict}
                     onChange={onChange}
-                    onWords={setWords}
+                    onWords={(count) => onWords(chapter.id, count)}
                     font={book.font}
                     fonts={englishFonts}
                     onFont={setFont}
                   />
                 )}
-                <StatusBar index={chapterIndex} count={book.chapters.length} words={words} />
+                <StatusBar
+                  save={conflict ? 'failed' : saveState}
+                  index={chapterIndex}
+                  count={book.chapters.length}
+                  words={words}
+                  session={sessionWords}
+                  zoom={zoom}
+                  onZoom={setZoom}
+                />
               </main>
               {searchOpen && (
                 <Search
