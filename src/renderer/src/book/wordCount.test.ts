@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countWords } from './wordCount'
+import { chapterWords, countWords } from './wordCount'
 
 describe('countWords', () => {
   it('counts an Urdu paragraph like a reader would', () => {
@@ -13,5 +13,14 @@ describe('countWords', () => {
     expect(countWords("It's 1947 — the book کتاب۔")).toBe(5)
     expect(countWords('خوب‌صورت')).toBe(1)
     expect(countWords(' ، ۔ … ')).toBe(0)
+  })
+})
+
+describe('chapterWords', () => {
+  it('counts only the text, not the title, markers or Markdown signs', () => {
+    const file =
+      '---\ntitle: "Title words"\nlang: ur\ndir: rtl\n---\n\n# ایک عنوان\n\n' +
+      '<!-- rw lang=en dir=ltr -->\nTwo **words**\n\n&nbsp;\n\n- one\n'
+    expect(chapterWords(file)).toBe(5)
   })
 })
