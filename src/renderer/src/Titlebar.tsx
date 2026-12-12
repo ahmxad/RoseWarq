@@ -100,6 +100,18 @@ function Titlebar({ uiLang, studio, focus, onExitFocus }: Props): React.JSX.Elem
     <header className={`titlebar ${focus ? 'titlebar-focus' : ''}`}>
       <div ref={bar} className="titlebar-area">
         <div className="titlebar-start">
+          {/* Each panel's toggle sits above its panel: chapters at the start, inspector at the end. */}
+          {studio && !focus && (
+            <>
+              {action(
+                'binder',
+                `${studio.binderOpen ? t.hideBinder : t.showBinder} (Shift+F8)`,
+                studio.onBinder,
+                studio.binderOpen
+              )}
+              <span aria-hidden="true" className="titlebar-divider" />
+            </>
+          )}
           {!isMac && !focus && (
             <img src={logo} alt="" width={16} height={16} className="titlebar-logo" />
           )}
@@ -161,14 +173,7 @@ function Titlebar({ uiLang, studio, focus, onExitFocus }: Props): React.JSX.Elem
               {action('export', t.export, studio.onExport)}
               {action('focus', `${t.focus} (${mod}Shift+F)`, studio.onFocus)}
               {action('settings', `${t.settings} (${mod},)`, studio.onSettings)}
-              {/* The panels on either side of the page, as a pair. */}
               <span aria-hidden="true" className="titlebar-divider" />
-              {action(
-                'binder',
-                `${studio.binderOpen ? t.hideBinder : t.showBinder} (Shift+F8)`,
-                studio.onBinder,
-                studio.binderOpen
-              )}
               {action(
                 'inspector',
                 `${studio.inspectorOpen ? t.hideInspector : t.showInspector} (${mod}Alt+I)`,
