@@ -137,7 +137,7 @@ export function bookEpub(texts: string[], book: Book, fonts: FontFile[]): Uint8A
     const body = `<h1>${escape(title)}</h1>\n${chapterXhtml(doc, meta.dir, meta.lang)}`
     return { name, title, file: xhtml(title, meta.lang, meta.dir, 'style.css', body) }
   })
-  const toc = chapters
+  const toc = [...chapters, { name: 'licenses.xhtml', title: 'Font licenses' }]
     .map(({ name, title }) => `<li><a href="${name}" dir="auto">${escape(title)}</a></li>`)
     .join('\n')
   const nav = xhtml(
