@@ -3,6 +3,8 @@ import type { UiLang } from '../../shared/settings'
 
 // The app's own labels. `ur` must have every key of `en`, so a missing translation is a type error.
 const en = {
+  // For numbers.
+  locale: 'en',
   tagline: 'A quiet place to write books in Urdu and English.',
   interfaceLanguage: 'Interface language',
   newBook: 'New book',
@@ -97,6 +99,7 @@ const en = {
 export type Strings = typeof en
 
 const ur: Strings = {
+  locale: 'ur',
   tagline: 'اردو اور انگریزی میں کتابیں لکھنے کی ایک پُرسکون جگہ۔',
   interfaceLanguage: 'انٹرفیس کی زبان',
   newBook: 'نئی کتاب',

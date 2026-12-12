@@ -8,7 +8,9 @@ import type { Book, ExportKind, OpenedBook, SearchResults } from '../../shared/t
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
 import { createSaver } from './book/saver'
 import Sidebar from './book/Sidebar'
+import { chapterWords } from './book/wordCount'
 import Editor from './editor/Editor'
+import ExportDialog from './export/ExportDialog'
 import { chapterHtml } from './export/print'
 import Search from './Search'
 import Settings from './Settings'
@@ -52,6 +54,7 @@ function App(): React.JSX.Element {
   // Another program changed the open chapter; editing waits for the user's choice.
   const [conflict, setConflict] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   // HTML of every chapter, only while a PDF is being made.
   const [printing, setPrinting] = useState<string[] | null>(null)
   const [saver] = useState(() =>
@@ -112,6 +115,15 @@ function App(): React.JSX.Element {
       for (const id of of.chapters) texts.push((await window.api.book.readChapter(id)).text)
       await make(texts)
     })
+  }
+
+  // Saves first, so the count is the book as it is on disk.
+  const bookWords = async (of: Book): Promise<number> => {
+    await saver.flush()
+    let count = 0
+    for (const id of of.chapters)
+      count += chapterWords((await window.api.book.readChapter(id)).text)
+    return count
   }
 
   const exportPdf = (of: Book): Promise<void> =>
@@ -349,14 +361,8 @@ function App(): React.JSX.Element {
           </button>
           {book && (
             <>
-              <button type="button" className={button} onClick={() => exportPdf(book)}>
-                Export PDF
-              </button>
-              <button type="button" className={button} onClick={() => exportDocx(book)}>
-                Export DOCX
-              </button>
-              <button type="button" className={button} onClick={() => exportEpub(book)}>
-                Export EPUB
+              <button type="button" className={button} onClick={() => setExportOpen(true)}>
+                {t.export}
               </button>
               <label>
                 English font{' '}
@@ -444,6 +450,17 @@ function App(): React.JSX.Element {
           onChange={changeSettings}
           onClose={() => setSettingsOpen(false)}
         />
+        {book && (
+          <ExportDialog
+            open={exportOpen}
+            book={book}
+            countWords={() => bookWords(book)}
+            onExport={(kind) =>
+              ({ pdf: exportPdf, docx: exportDocx, epub: exportEpub })[kind](book)
+            }
+            onClose={() => setExportOpen(false)}
+          />
+        )}
         {/* Shown only when printing (see main.css); each chapter starts a new page. */}
         {printing && (
           <div className="print-view">
