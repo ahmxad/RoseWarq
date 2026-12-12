@@ -37,7 +37,9 @@ const bookOps: [string, ...unknown[]][] = [
   ['book:readSnapshot', 1, 'x'],
   ['book:createSnapshot', 1, ''],
   ['book:restoreSnapshot', 1, 'x', 1],
-  ['book:removeSnapshot', 1, 'x']
+  ['book:removeSnapshot', 1, 'x'],
+  ['book:importChapters', ['x']],
+  ['import:choose']
 ]
 
 async function openBook(): Promise<string> {
@@ -119,6 +121,17 @@ describe('Given an open book', () => {
     }
     expect(await readFile(join(folder, 'chapters', '0001.md'), 'utf8')).toBe(before)
     expect(await readdir(folder)).not.toContain('.rosewarq')
+  })
+
+  it('imports only a list of texts, and never reads a path the page names', async () => {
+    const folder = await openBook()
+    const book = await readFile(join(folder, 'book.json'), 'utf8')
+    for (const texts of [null, '/etc/passwd', ['../x', 1], [{ path: '/etc/passwd' }], []]) {
+      await expect(invoke('book:importChapters', texts)).rejects.toThrow('Not a list of chapters')
+    }
+    expect(await readFile(join(folder, 'book.json'), 'utf8')).toBe(book)
+    // Arguments are ignored: only the dialog's answer is read, and a cancel reads nothing.
+    expect(await invoke('import:choose', '/etc/passwd')).toEqual([])
   })
 
   it('reorders only the same chapters', async () => {
