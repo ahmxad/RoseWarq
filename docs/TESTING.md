@@ -152,6 +152,7 @@ prints the median. Compare only runs on the same machine, with the same build ty
 | After M11, same machine, median of 3 (261 271 277) | 118.3 MiB | 95.6 MiB | | 271 MiB |
 | After M12, same machine, median of 3 (289 291 289 / 301 308 306) | 118.3 MiB | 95.6 MiB | 289 MiB | 306 MiB |
 | Same day: before M12 and after M12, alternating, from `/home` (308 309 308 / 304 302 302) | | | | 308 / 302 MiB |
+| After M13, same machine, median of 3 (290 293 293 / 235 287 286; book in `/tmp`) | 118.3 MiB | 95.6 MiB | 293 MiB | 286 MiB |
 
 The M12 rise against the M11 row is the machine, not the code: the commit before M12, measured
 alternately with M12 on the same day and from the same disk, uses as much or more. The same build
@@ -181,7 +182,8 @@ with a warm-up and five alternating rounds on the same chapter of the 50,000-wor
 Playwright tracing on: 2212 ms median without (2062–2522), 2398 ms with (2140–2673). About 8 % and
 the ranges overlap, though four of five pairs go the same way. Statistics does no counting per
 keystroke (its counts and the word count wait 300 ms after typing; the selection check returns at
-once for an empty selection), so the rest is not its code. Left as is; no threshold.
+once for an empty selection), so the rest is not its code. In `npm run test:performance` after
+M13 the two timings were 3987 and 3937 ms (with Statistics faster). Left as is; no threshold.
 
 ## Security checks
 
