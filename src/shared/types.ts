@@ -51,6 +51,11 @@ export interface Snapshot {
   damaged?: true
 }
 
+// A file picked for import: its name and text, or why it cannot be imported. Never its path.
+export type ImportSource =
+  | { name: string; format: 'md' | 'txt'; text: string; error?: undefined }
+  | { name: string; error: string }
+
 export interface SearchResult {
   // Chapter id.
   id: number
