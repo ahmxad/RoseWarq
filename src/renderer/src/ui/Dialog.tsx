@@ -18,8 +18,9 @@ function Dialog({ open, title, onClose, children }: Props): React.JSX.Element {
     const dialog = ref.current!
     if (open && !dialog.open) {
       dialog.showModal()
-      // The dialog, not its close button: Tab still reaches every control in order.
-      dialog.focus()
+      // The dialog, not its close button: Tab still reaches every control in order. A dialog that
+      // opens to type in it marks its field with data-autofocus.
+      ;(dialog.querySelector<HTMLElement>('[data-autofocus]') ?? dialog).focus()
     }
     if (!open && dialog.open) dialog.close()
   }, [open])
