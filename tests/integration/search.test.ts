@@ -3,7 +3,8 @@ import { readdir, rm, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { describe, expect, it, vi } from 'vitest'
 import { mtimeOf, writeChapter, writeNote } from '../../src/main/bookFiles'
-import { replaceChapters } from '../../src/main/snapshots'
+import { importChapters } from '../../src/main/importFiles'
+import { createSnapshot, replaceChapters, restoreSnapshot } from '../../src/main/snapshots'
 import type { SearchResults } from '../../src/shared/types'
 import { chapterFile, createTestBook, english, mixed, urdu } from '../support/factories'
 import { tempDir } from '../support/tempDir'
@@ -79,6 +80,27 @@ describe('Given an indexed book', () => {
     ])
     await updateIndex()
     expect(await ids('lake')).toEqual([2])
+  })
+
+  it('when snapshots hold a word, then only the chapter text is found, also after a restore', async () => {
+    const { root } = await openTestBook()
+    const snap = await createSnapshot(root, 2, 'old')
+    await writeChapter(root, 2, 'The mountain was far.')
+    await updateIndex()
+    expect(await ids('village')).toEqual([3])
+    await restoreSnapshot(root, 2, snap.id, await mtimeOf(root, 2))
+    await updateIndex()
+    expect(await ids('village')).toEqual([2, 3])
+    // The text the restore replaced is now only in a snapshot.
+    expect(await ids('mountain')).toEqual([])
+  })
+
+  it('when chapters are imported, then their words are found', async () => {
+    const { root } = await openTestBook()
+    await importChapters(root, ['---\ntitle: "Owls"\n---\n\nThe owl hooted.\n'])
+    await updateIndex()
+    expect(await ids('owl')).toEqual([4])
+    expect(await ids('owls')).toEqual([4])
   })
 
   it('when a chapter leaves book.json, then it leaves the results', async () => {
