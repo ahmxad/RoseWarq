@@ -27,4 +27,17 @@ describe('validSettings', () => {
     const raw = { recent: ['/1', '/1', 2, '', '/2', '/3', '/4', '/5', '/6'] }
     expect(validSettings(raw).recent).toEqual(['/1', '/2', '/3', '/4', '/5'])
   })
+
+  it('accepts the limits themselves and drops unknown keys', () => {
+    // As read from settings.json, where "__proto__" is an ordinary key.
+    const raw = JSON.parse('{"fontSize":14,"lineHeight":3,"extra":1,"__proto__":{"theme":"dark"}}')
+    expect(validSettings(raw)).toEqual({ ...defaults, fontSize: 14, lineHeight: 3 })
+    expect(validSettings({ fontSize: 40, lineHeight: 1.6 })).toMatchObject({
+      fontSize: 40,
+      lineHeight: 1.6
+    })
+    for (const fontSize of [13.9, 40.1, Infinity, -20]) {
+      expect(validSettings({ fontSize }).fontSize, String(fontSize)).toBe(defaults.fontSize)
+    }
+  })
 })
