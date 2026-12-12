@@ -32,12 +32,14 @@
     "test:smoke": "electron-vite build && playwright test --project e2e --grep @smoke",
     "test:performance": "electron-vite build && playwright test --project perf",
     "test:ci": "npm run test:coverage && npm run test:e2e",
-    "test:security": "vitest run --project security && electron-vite build && playwright test --project e2e --grep @security"
+    "test:security": "vitest run --project security && electron-vite build && playwright test --project e2e --grep @security",
+    "test:accessibility": "electron-vite build && playwright test --project e2e --grep @a11y"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@electron-toolkit/eslint-config-prettier": "^3.0.1",
     "@electron-toolkit/eslint-config-ts": "^4.0.0",
     "@electron-toolkit/tsconfig": "^2.0.0",
