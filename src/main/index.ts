@@ -2,6 +2,7 @@ import { app, BrowserWindow, session } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { version } from '../../package.json'
 import { registerBookHandlers } from './book'
 import { registerExportHandlers } from './export'
 import { registerMenuHandlers } from './menu'
@@ -72,7 +73,8 @@ app.whenReady().then(() => {
   // Help › About; without it Linux and Windows show an empty panel named after Electron.
   app.setAboutPanelOptions({
     applicationName: 'RoseWarq',
-    applicationVersion: app.getVersion(),
+    // Not app.getVersion(): that is Electron's own when main is started by its path (the tests).
+    applicationVersion: version,
     copyright: 'Apache-2.0 · RoseWarq contributors',
     website: 'https://github.com/ahmxad/RoseWarq',
     iconPath: icon
