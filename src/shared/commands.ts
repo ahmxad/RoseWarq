@@ -193,6 +193,13 @@ export function matches(keys: string, event: Keys, mac: boolean): boolean {
   )
 }
 
+// The command whose shortcut `event` is, unless TipTap handles that key itself.
+export const commandForKey = (event: Keys, mac: boolean): CommandId | undefined =>
+  (Object.keys(defs) as CommandId[]).find((id) => {
+    const { keys, editorKey } = defs[id]
+    return keys !== undefined && !editorKey && matches(keys, event, mac)
+  })
+
 // Electron's accelerator for the menu.
 export const accelerator = (keys: string): string => keys.replace('Mod', 'CmdOrCtrl')
 

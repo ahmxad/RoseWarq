@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   accelerator,
+  commandForKey,
   commands,
   defs,
   groups,
@@ -86,5 +87,14 @@ describe('shortcuts', () => {
     expect(keyLabel('Mod+Alt+1', true)).toBe('⌘⌥1')
     expect(keyLabel('Mod+Shift+P', true)).toBe('⌘⇧P')
     expect(keyLabel('F2', true)).toBe('F2')
+  })
+
+  it('finds the command for a key, leaving the editor’s own keys to the editor', () => {
+    expect(commandForKey(press('KeyP', { ctrlKey: true, shiftKey: true }), false)).toBe(
+      'tools.palette'
+    )
+    expect(commandForKey(press('F8', { shiftKey: true }), true)).toBe('view.binder')
+    expect(commandForKey(press('KeyB', { metaKey: true }), true)).toBeUndefined()
+    expect(commandForKey(press('KeyQ', { ctrlKey: true }), false)).toBeUndefined()
   })
 })
