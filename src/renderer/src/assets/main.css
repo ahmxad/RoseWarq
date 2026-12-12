@@ -370,6 +370,17 @@ body,
       border-inline-start: 3px solid var(--border);
       padding-inline-start: 1em;
     }
+    /* A scene break: a short centred rule, also in the PDF. */
+    hr {
+      width: 4em;
+      margin: 0.8em auto;
+      border: 0;
+      border-top: 1px solid var(--ink-faint);
+    }
+    hr.ProseMirror-selectednode {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
 
     /* Bullets and quote bars go to the side of their first paragraph. */
     :is(ul, ol):has(> li:first-child > p[dir='ltr']),

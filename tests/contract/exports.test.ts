@@ -1,5 +1,6 @@
 // DOCX and EPUB are structured files: check what is inside them, not only that they exist.
 // The golden book: chapter 2 (English, with an Urdu paragraph) comes before chapter 1 (Urdu).
+import { strFromU8, unzipSync } from 'fflate'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
@@ -119,5 +120,19 @@ describe('EPUB', () => {
     expect(files['EPUB/fonts/NotoNastaliqUrdu.ttf']).toMatch(/^<\d+ bytes>$/)
     expect(files['EPUB/style.css']).toContain("font-family: 'Noto Nastaliq Urdu'")
     expect(files['EPUB/licenses.xhtml']).toContain('SIL OPEN FONT LICENSE')
+  })
+})
+
+describe('scene breaks', () => {
+  it('stay between their paragraphs in DOCX and EPUB', async () => {
+    const { book } = await goldenBook()
+    const text = '---\ntitle: ""\nlang: ur\ndir: rtl\n---\n\nپہلا منظر\n\n---\n\nدوسرا منظر\n'
+    const docx = strFromU8(unzipSync(await bookDocx([text], book))['word/document.xml'])
+    expect(docx).toMatch(/پہلا منظر[\s\S]*<w:pBdr><w:bottom [^>]*\/><\/w:pBdr>[\s\S]*دوسرا منظر/)
+    const xhtml = Object.entries(epubFiles(bookEpub([text], book, [])))
+      .filter(([name]) => /chapter/.test(name))
+      .map(([, body]) => body)
+      .join('')
+    expect(xhtml).toMatch(/پہلا منظر<\/p>\s*<hr\/>\s*<p[^>]*>دوسرا منظر/)
   })
 })
