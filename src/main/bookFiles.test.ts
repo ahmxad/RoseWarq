@@ -97,6 +97,13 @@ describe('book folder', () => {
     expect(await readFile(join(root, 'chapters', '0001.md.orig'), 'utf8')).toBe(original)
   })
 
+  it('creates a book with its title and font, or the folder name', async () => {
+    const { book } = await createBook(root, 'en', '  کتاب  ', 'Noto Nastaliq Urdu')
+    expect([book.title, book.font]).toEqual(['کتاب', 'Noto Nastaliq Urdu'])
+    const other = await mkdtemp(join(temporary, 'named-'))
+    expect((await createBook(other, 'ur', ' ')).book.title).toMatch(/^named-/)
+  })
+
   it('never overwrites a malformed book.json', async () => {
     await createBook(root, 'en')
     for (const broken of ['{', 'null', '{"formatVersion":1,"chapters":["../x"]}']) {

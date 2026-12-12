@@ -65,8 +65,10 @@ export function registerBookHandlers(): void {
     const folder = app.commandLine.getSwitchValue('book')
     return folder ? load(resolve(folder), files.openBook) : null
   })
-  ipcMain.handle('book:create', (event, lang: string) =>
-    choose(event, 'New book: choose an empty folder', (folder) => files.createBook(folder, lang))
+  ipcMain.handle('book:create', (event, lang: string, title: unknown, font: unknown) =>
+    choose(event, 'New book: choose an empty folder', (folder) =>
+      files.createBook(folder, lang, title, font)
+    )
   )
   ipcMain.handle('book:open', (event) => choose(event, 'Open book folder', files.openBook))
   ipcMain.handle('book:openRecent', async (_, folder: string) => {
