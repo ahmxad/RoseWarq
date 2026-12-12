@@ -15,6 +15,8 @@ test('Given an Urdu chapter, the writer snapshots it, compares, restores and und
   const { page } = first
   await expect(editor(page)).toContainText('گاؤں')
   const original = await chapter(work)
+  const words = page.locator('footer').getByText(/words$/)
+  const counted = await words.textContent()
 
   await page.getByRole('button', { name: /^Show inspector/ }).click()
   const inspector = page.getByRole('complementary', { name: 'Inspector' })
@@ -23,6 +25,8 @@ test('Given an Urdu chapter, the writer snapshots it, compares, restores and und
   await inspector.getByLabel('Snapshot title (optional)').fill('پہلا مسودہ')
   await inspector.getByRole('button', { name: 'Take snapshot' }).click()
   await expect(inspector.getByText('Snapshot taken.')).toBeVisible()
+  // Not counted: the chapter has as many words as before.
+  await expect(words).toHaveText(counted!)
   const list = inspector.getByRole('list', { name: 'Snapshots' })
   await expect(list.getByRole('listitem')).toHaveCount(1)
   await expect(list).toContainText('پہلا مسودہ')
