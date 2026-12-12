@@ -1,9 +1,13 @@
 // App settings (userData/settings.json). The book's own choices stay in book.json.
 export const themes = ['light', 'dark', 'sepia'] as const
 export type Theme = (typeof themes)[number]
+// The language of the app's own labels; a book's language is separate.
+export const uiLangs = ['en', 'ur'] as const
+export type UiLang = (typeof uiLangs)[number]
 
 export interface Settings {
   theme: Theme
+  uiLang: UiLang
   // Editor text size in CSS pixels.
   fontSize: number
   lineHeight: number
@@ -19,7 +23,13 @@ export const limits = {
 
 export const RECENT_MAX = 5
 
-export const defaults: Settings = { theme: 'light', fontSize: 20, lineHeight: 2.2, recent: [] }
+export const defaults: Settings = {
+  theme: 'light',
+  uiLang: 'en',
+  fontSize: 20,
+  lineHeight: 2.2,
+  recent: []
+}
 
 const within = (value: unknown, key: keyof typeof limits): number =>
   typeof value === 'number' && value >= limits[key].min && value <= limits[key].max
@@ -32,6 +42,7 @@ export function validSettings(raw: unknown): Settings {
   const recent = Array.isArray(value.recent) ? value.recent : []
   return {
     theme: themes.find((theme) => theme === value.theme) ?? defaults.theme,
+    uiLang: uiLangs.find((lang) => lang === value.uiLang) ?? defaults.uiLang,
     fontSize: within(value.fontSize, 'fontSize'),
     lineHeight: within(value.lineHeight, 'lineHeight'),
     recent: [

@@ -7,12 +7,18 @@ describe('validSettings', () => {
   })
 
   it('keeps valid values', () => {
-    const valid = { theme: 'sepia', fontSize: 24, lineHeight: 2.5, recent: ['/a', '/b'] }
+    const valid = {
+      theme: 'sepia',
+      uiLang: 'ur',
+      fontSize: 24,
+      lineHeight: 2.5,
+      recent: ['/a', '/b']
+    }
     expect(validSettings(valid)).toEqual(valid)
   })
 
   it('replaces each bad value with its default', () => {
-    const raw = { theme: 'neon', fontSize: 400, lineHeight: '2', recent: 'x' }
+    const raw = { theme: 'neon', uiLang: 'fr', fontSize: 400, lineHeight: '2', recent: 'x' }
     expect(validSettings(raw)).toEqual(defaults)
     expect(validSettings({ theme: 'dark', fontSize: Number.NaN }).fontSize).toBe(defaults.fontSize)
   })
