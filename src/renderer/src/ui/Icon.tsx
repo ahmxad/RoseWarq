@@ -16,7 +16,8 @@ const paths = {
   bullets: 'M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01',
   numbers:
     'M10 7h10M10 12h10M10 17h10M4 6l1.5-1v4M4 15.5c.3-.6 2.5-.9 2.5.3 0 1-2.5 1.7-2.5 3.2h2.5',
-  minus: 'M5 12h14'
+  minus: 'M5 12h14',
+  info: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5.5M12 7.5v.01'
 } as const
 
 export type IconName = keyof typeof paths
