@@ -264,7 +264,7 @@ body,
     background: var(--accent-soft);
     color: var(--accent);
   }
-  :is(.btn, .icon-btn):disabled {
+  :is(.btn, .icon-btn, .field):disabled {
     opacity: 0.45;
   }
   .field {
