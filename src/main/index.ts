@@ -8,9 +8,9 @@ import { registerSearchHandlers } from './search'
 import { getSettings, registerSettingsHandlers } from './settings'
 import type { Theme } from '../shared/settings'
 
-// The page background of each theme (--bg in main.css), painted before the page loads.
+// The page background of each theme (--canvas in main.css), painted before the page loads.
 // The page also gets the theme in its URL, so its first frame already has the right colors.
-const backgrounds: Record<Theme, string> = { light: '#ffffff', dark: '#1c1c1e', sepia: '#f4ecd8' }
+const backgrounds: Record<Theme, string> = { light: '#ecebe5', dark: '#171b1a', sepia: '#e9e0d0' }
 
 async function createWindow(): Promise<void> {
   const { theme } = await getSettings()

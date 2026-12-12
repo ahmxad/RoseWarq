@@ -373,7 +373,7 @@ function App(): React.JSX.Element {
         <Settings settings={settings} onChange={changeSettings} />
       </div>
       {error && (
-        <p role="alert" className="mb-3 text-sm text-(--error)">
+        <p role="alert" className="mb-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -391,7 +391,7 @@ function App(): React.JSX.Element {
           />
           <div className="min-w-0 flex-1">
             {chapter?.locked && (
-              <p role="status" className="mb-3 rounded border border-amber-500 p-2 text-sm">
+              <p role="status" className="mb-3 rounded border border-warning p-2 text-sm">
                 This chapter has content RoseWarq cannot keep (such as tables, images, code or
                 HTML).{' '}
                 <button
@@ -404,7 +404,7 @@ function App(): React.JSX.Element {
               </p>
             )}
             {chapter && conflict && (
-              <p role="status" className="mb-3 rounded border border-amber-500 p-2 text-sm">
+              <p role="status" className="mb-3 rounded border border-warning p-2 text-sm">
                 Another program changed this chapter on disk.{' '}
                 <button type="button" className={button} onClick={() => reload(book, chapter.id)}>
                   Reload from disk

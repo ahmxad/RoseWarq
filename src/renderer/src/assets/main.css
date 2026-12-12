@@ -1,37 +1,87 @@
 @import 'tailwindcss';
 
-/* Themes. Text is at least 11:1 on its background, so Nastaliq's thin strokes stay readable. */
+/* Themes. Ink is at least 12:1 on the paper, so Nastaliq's thin strokes stay readable; muted text
+   is at least 4.5:1 on every ground it sits on. */
 :root {
   color-scheme: light;
-  --bg: #ffffff;
-  --fg: #1a1a1a;
-  --muted: #595959;
-  --error: #b3261e;
-  --hover: #ececec;
-  --line: #c8c8c8;
-  background: var(--bg);
-  color: var(--fg);
+  --canvas: #ecebe5;
+  --surface: #faf9f5;
+  --sidebar: #f2f1eb;
+  --elevated: #ffffff;
+  --ink: #252822;
+  --ink-muted: #5f635b;
+  --ink-faint: #969990;
+  --border: #ddded6;
+  --border-subtle: #e8e8e1;
+  --hover: #e6e6df;
+  --accent: #336b62;
+  --accent-soft: #e4efeb;
+  --success: #3b6e3f;
+  --warning: #8a5a00;
+  --danger: #b3261e;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.1);
+  background: var(--canvas);
+  color: var(--ink);
 }
 /* Until the theme is known, the window's own background (set from the theme) shows through. */
 :root:not([data-theme]) {
   background: none;
 }
+:root[data-theme='sepia'] {
+  --canvas: #e9e0d0;
+  --surface: #f8f1e3;
+  --sidebar: #f0e7d7;
+  --elevated: #fcf7eb;
+  --ink: #302a21;
+  --ink-muted: #65594a;
+  --ink-faint: #948673;
+  --border: #ded2be;
+  --border-subtle: #e8ddcb;
+  --hover: #e6dbc8;
+  --accent: #3d675c;
+  --accent-soft: #e5ece2;
+  --success: #3f6b38;
+  --warning: #85560a;
+  --danger: #9b1c13;
+}
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #1c1c1e;
-  --fg: #e8e6e3;
-  --muted: #aaa8a4;
-  --error: #ff8a80;
-  --hover: #2e2e31;
-  --line: #55555a;
+  --canvas: #171b1a;
+  --surface: #202624;
+  --sidebar: #1b211f;
+  --elevated: #272f2c;
+  --ink: #e9eee9;
+  --ink-muted: #a9b2ac;
+  --ink-faint: #78847d;
+  --border: #343d38;
+  --border-subtle: #2a332f;
+  --hover: #29312e;
+  --accent: #82b7a9;
+  --accent-soft: #263c36;
+  --success: #8cc08f;
+  --warning: #e0b15c;
+  --danger: #ff8a80;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);
 }
-:root[data-theme='sepia'] {
-  --bg: #f4ecd8;
-  --fg: #3a2e20;
-  --muted: #65543f;
-  --error: #9b1c13;
-  --hover: #e6dcc3;
-  --line: #c4b391;
+
+/* Tailwind classes for the tokens: bg-surface, text-ink-muted, border-border, ... */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sidebar: var(--sidebar);
+  --color-elevated: var(--elevated);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-hover: var(--hover);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --shadow-overlay: var(--shadow);
 }
 
 @font-face {
@@ -99,7 +149,7 @@
       padding-inline-start: 1.5em;
     }
     blockquote {
-      border-inline-start: 3px solid var(--line);
+      border-inline-start: 3px solid var(--border);
       padding-inline-start: 1em;
     }
 
@@ -134,9 +184,10 @@
   /* PDFs always print in the light theme. */
   :root:is(*, [data-theme]) {
     color-scheme: light;
-    --bg: #ffffff;
-    --fg: #000000;
-    --line: #c8c8c8;
+    --canvas: #ffffff;
+    --surface: #ffffff;
+    --ink: #000000;
+    --border: #c8c8c8;
   }
   main {
     max-width: none;

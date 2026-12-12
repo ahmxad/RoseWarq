@@ -54,7 +54,7 @@ function Sidebar(props: Props): React.JSX.Element {
               ) : (
                 <button
                   type="button"
-                  className="w-full rounded px-2 py-1 text-start hover:bg-(--hover)"
+                  className="w-full rounded px-2 py-1 text-start hover:bg-hover"
                   dir="auto"
                   onClick={() => props.onSelect(id)}
                 >
