@@ -1,0 +1,67 @@
+// A failed write must leave the previous file whole. The disk fails on purpose here: the real
+// fs/promises, with one step made to throw.
+import type { FileHandle } from 'fs/promises'
+import { readdir, readFile } from 'fs/promises'
+import { join } from 'path'
+import { describe, expect, it, vi } from 'vitest'
+import { openBook, setChapters, writeChapter } from '../../src/main/bookFiles'
+import { chapterFile, createTestBook } from '../support/factories'
+import { tempDir } from '../support/tempDir'
+
+type Step = 'write' | 'sync' | 'rename'
+const failing = vi.hoisted(() => ({ step: null as Step | null }))
+const diskFull = (): Error => Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' })
+
+vi.mock('fs/promises', async (importOriginal) => {
+  const real = await importOriginal<typeof import('fs/promises')>()
+  const open = async (...args: Parameters<typeof real.open>): Promise<FileHandle> => {
+    const file = await real.open(...args)
+    if (failing.step === 'write') {
+      // Half the data reaches the disk, then the disk is full.
+      file.writeFile = async (data) => {
+        await file.write(String(data).slice(0, 3))
+        throw diskFull()
+      }
+    }
+    if (failing.step === 'sync') file.sync = async () => Promise.reject(diskFull())
+    return file
+  }
+  const rename = async (...args: Parameters<typeof real.rename>): Promise<void> =>
+    failing.step === 'rename' ? Promise.reject(diskFull()) : real.rename(...args)
+  return { ...real, default: { ...real, open, rename }, open, rename }
+})
+
+async function failOnce<T>(step: Step, run: () => Promise<T>): Promise<void> {
+  failing.step = step
+  try {
+    await expect(run()).rejects.toThrow('ENOSPC')
+  } finally {
+    failing.step = null
+  }
+}
+
+describe('atomic saves', () => {
+  for (const step of ['write', 'sync', 'rename'] as const) {
+    it(`keeps the saved chapter whole when the ${step} step fails`, async () => {
+      const root = await tempDir()
+      await createTestBook(root)
+      await writeChapter(root, 1, 'the good text')
+      await failOnce(step, () => writeChapter(root, 1, 'new text that never lands'))
+      expect(await readFile(join(root, chapterFile(1)), 'utf8')).toBe('the good text')
+      // No temporary file is left behind.
+      expect(await readdir(join(root, 'chapters'))).toEqual(['0001.md'])
+      // The next save works.
+      await writeChapter(root, 1, 'later text')
+      expect(await readFile(join(root, chapterFile(1)), 'utf8')).toBe('later text')
+    })
+  }
+
+  it('keeps book.json and its order when writing it fails', async () => {
+    const root = await tempDir()
+    await createTestBook(root, { chapters: [{}, {}] })
+    const before = await readFile(join(root, 'book.json'), 'utf8')
+    await failOnce('rename', () => setChapters(root, [2, 1]))
+    expect(await readFile(join(root, 'book.json'), 'utf8')).toBe(before)
+    expect((await openBook(root)).book.chapters).toEqual([1, 2])
+  })
+})
