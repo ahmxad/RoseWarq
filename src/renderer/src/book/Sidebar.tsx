@@ -10,7 +10,17 @@ interface Props {
   onRename: (title: string) => void
   onMove: (offset: -1 | 1) => void
   onAdd: () => void
+  width: number
+  onWidth: (width: number) => void
 }
+
+// App starts at `initial` too.
+const BINDER = { min: 200, max: 360, initial: 232 }
+
+const clamp = (width: number): number => Math.min(BINDER.max, Math.max(BINDER.min, width))
+
+// Moving toward the text makes the binder wider, on either side of the window.
+const towardText = (dx: number): number => (document.documentElement.dir === 'rtl' ? -dx : dx)
 
 // The chapter binder. The open chapter is the one that can be renamed and moved.
 function Sidebar(props: Props): React.JSX.Element {
@@ -27,11 +37,46 @@ function Sidebar(props: Props): React.JSX.Element {
     event.preventDefault()
   }
 
+  const onResizeStart = (event: React.PointerEvent<HTMLDivElement>): void => {
+    const handle = event.currentTarget
+    const start = { x: event.clientX, width: props.width }
+    handle.setPointerCapture(event.pointerId)
+    const move = (e: PointerEvent): void =>
+      props.onWidth(clamp(start.width + towardText(e.clientX - start.x)))
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener(
+      'lostpointercapture',
+      () => handle.removeEventListener('pointermove', move),
+      {
+        once: true
+      }
+    )
+  }
+
   return (
     <aside
       aria-label={t.chapters}
-      className="binder flex w-[232px] shrink-0 flex-col border-e border-border bg-sidebar"
+      className="binder relative flex shrink-0 flex-col border-e border-border bg-sidebar"
+      style={{ width: props.width }}
     >
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t.resizeBinder}
+        aria-valuemin={BINDER.min}
+        aria-valuemax={BINDER.max}
+        aria-valuenow={props.width}
+        tabIndex={0}
+        className="absolute inset-y-0 -end-1 z-10 w-2 cursor-col-resize hover:bg-accent/30 focus-visible:bg-accent/30"
+        onPointerDown={onResizeStart}
+        onDoubleClick={() => props.onWidth(BINDER.initial)}
+        onKeyDown={(e) => {
+          const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key]
+          if (!step) return
+          e.preventDefault()
+          props.onWidth(clamp(props.width + towardText(step)))
+        }}
+      />
       <div className="flex h-10 shrink-0 items-center ps-4 pe-2">
         <h2 className="label">{t.chapters}</h2>
         <button
