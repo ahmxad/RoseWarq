@@ -1,11 +1,13 @@
 import type { JSONContent } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
-import { useEffect, useRef, useState } from 'react'
+import type { Editor as TipTap } from '@tiptap/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
 import {
   defaults,
   type Settings as Values,
+  themes,
   type UiLang,
   validSettings
 } from '../../shared/settings'
@@ -14,7 +16,9 @@ import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/m
 import { createSaver, type Saver } from './book/saver'
 import Sidebar from './book/Sidebar'
 import { chapterWords } from './book/wordCount'
+import { setDirection } from './editor/direction'
 import Editor from './editor/Editor'
+import type { Format } from './editor/format'
 import ExportDialog from './export/ExportDialog'
 import { chapterHtml } from './export/print'
 import Search from './Search'
@@ -24,13 +28,13 @@ import StatusBar from './StatusBar'
 import Welcome from './Welcome'
 import { strings, StringsContext } from './strings'
 import Icon from './ui/Icon'
+import { type Action, type Actions, useCommands } from './useCommands'
+import { zooms } from './zoom'
 
 type SaveState = 'saved' | 'saving' | 'failed'
 
 // The interface language App last set, for handlers that outlive a render.
 const uiLang = (): UiLang => (document.documentElement.lang === 'ur' ? 'ur' : 'en')
-
-const isMac = navigator.userAgent.includes('Mac')
 
 // Same width as the binder's overlay rule in main.css.
 const narrow = matchMedia('(max-width: 899px)')
@@ -81,6 +85,12 @@ function App(): React.JSX.Element {
   const [binderWidth, setBinderWidth] = useState(232)
   // Only the manuscript is shown.
   const [focus, setFocus] = useState(false)
+  const [statusBar, setStatusBar] = useState(true)
+  // The open chapter's title is being edited in the binder.
+  const [renaming, setRenaming] = useState(false)
+  // The open chapter's editor and what its selection is in, for the menu.
+  const [editor, setEditor] = useState<TipTap | null>(null)
+  const [format, setFormat] = useState<Format | null>(null)
   // The open chapter's word count, from the editor.
   const [words, setWords] = useState(0)
   // HTML of every chapter, only while a PDF is being made.
@@ -217,10 +227,6 @@ function App(): React.JSX.Element {
   }, [])
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      // `code` is the physical key, so this also works with an Urdu keyboard layout.
-      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyS') void saver.flush()
-    }
     // Closing the window waits for the last save.
     const onUnload = (event: BeforeUnloadEvent): void => {
       // Commits a chapter title that is still being typed.
@@ -235,12 +241,8 @@ function App(): React.JSX.Element {
         window.close()
       })
     }
-    window.addEventListener('keydown', onKey)
     window.addEventListener('beforeunload', onUnload)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('beforeunload', onUnload)
-    }
+    return () => window.removeEventListener('beforeunload', onUnload)
   }, [saver])
 
   useEffect(() => {
@@ -254,28 +256,6 @@ function App(): React.JSX.Element {
   }, [settings.uiLang])
 
   const t = strings[settings.uiLang]
-
-  // Studio shortcuts, by physical key (`code`), so they also work with an Urdu keyboard layout.
-  const studio = library !== null
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      const mod = isMac ? event.metaKey : event.ctrlKey
-      if (mod && event.code === 'Comma') setSettingsOpen(true)
-      else if (studio && mod && event.code === 'KeyF') {
-        if (event.shiftKey) setFocus((on) => !on)
-        else {
-          setFocus(false)
-          setSearchOpen(true)
-          // Already open: back to its box.
-          document.querySelector<HTMLInputElement>('.search-panel input')?.focus()
-        }
-      } else if (studio && event.shiftKey && event.code === 'F8') setBinderOpen((open) => !open)
-      else return
-      event.preventDefault()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [studio])
 
   useEffect(() => {
     if (!focus) return
@@ -394,6 +374,160 @@ function App(): React.JSX.Element {
   const chapterIndex = chapter && book ? book.chapters.indexOf(chapter.id) + 1 : 0
   const chapterName = (chapter && library?.titles[chapter.id]) || t.chapter(chapterIndex)
 
+  const openSearch = (): void => {
+    setFocus(false)
+    setSearchOpen(true)
+    // Already open: back to its box.
+    document.querySelector<HTMLInputElement>('.search-panel input')?.focus()
+  }
+
+  const goTo = (id: unknown): void => {
+    if (book && typeof id === 'number' && book.chapters.includes(id) && id !== chapter?.id) {
+      void swap(() => show(book, id))
+    }
+  }
+
+  // The open chapter, or the one a context menu names.
+  const target = (id: unknown): number | undefined =>
+    typeof id === 'number' ? (book?.chapters.includes(id) ? id : undefined) : chapter?.id
+
+  const startRename = (id: unknown): void => {
+    const which = target(id)
+    if (!book || which === undefined) return
+    setFocus(false)
+    setBinderOpen(true)
+    if (which === chapter?.id) setRenaming(true)
+    else void swap(() => show(book, which)).then(() => setRenaming(true))
+  }
+
+  const moveChapter = (id: unknown, offset: -1 | 1): void => {
+    const which = target(id)
+    if (!book || which === undefined) return
+    const to = book.chapters.indexOf(which) + offset
+    if (to >= 0 && to < book.chapters.length) move(book, which, offset)
+  }
+
+  // Every command the app can run now. A command with a value (from a submenu or a context menu)
+  // checks that value itself.
+  const at = chapterIndex - 1
+  const last = (book?.chapters.length ?? 0) - 1
+  const step = zooms.indexOf(zoom)
+  const writable = editor !== null && chapter !== null && !chapter.locked && !conflict
+  const studio = book !== undefined
+  const edit = (
+    run: (chain: ReturnType<TipTap['chain']>) => ReturnType<TipTap['chain']>,
+    checked?: boolean
+  ): Action => ({
+    run: () => editor && run(editor.chain().focus()).run(),
+    enabled: writable,
+    checked: writable && checked
+  })
+  const actions: Actions = {
+    'file.newBook': {
+      run: () =>
+        void goLibrary().then(() =>
+          // The welcome screen's only required field is the new book's title.
+          document.querySelector<HTMLInputElement>('input[required]')?.focus()
+        )
+    },
+    'file.open': { run: () => void openWith(window.api.book.open) },
+    'file.openRecent': {
+      run: (folder) =>
+        typeof folder === 'string' && void openWith(() => window.api.book.openRecent(folder))
+    },
+    'file.close': { run: () => void goLibrary(), enabled: studio },
+    'file.save': { run: () => void saver.flush(), enabled: studio },
+    'file.exportPdf': { run: () => book && void exportPdf(book), enabled: studio },
+    'file.exportDocx': { run: () => book && void exportDocx(book), enabled: studio },
+    'file.exportEpub': { run: () => book && void exportEpub(book), enabled: studio },
+    'edit.find': { run: openSearch, enabled: studio },
+    'view.binder': { run: () => setBinderOpen((on) => !on), enabled: studio, checked: binderOpen },
+    'view.search': { run: () => setSearchOpen((on) => !on), enabled: studio, checked: searchOpen },
+    'view.statusBar': { run: () => setStatusBar((on) => !on), enabled: studio, checked: statusBar },
+    'view.focus': { run: () => setFocus((on) => !on), enabled: studio, checked: focus },
+    'view.zoomIn': {
+      run: () => setZoom(zooms[step + 1]),
+      enabled: studio && step < zooms.length - 1
+    },
+    'view.zoomOut': { run: () => setZoom(zooms[step - 1]), enabled: studio && step > 0 },
+    'view.zoomReset': { run: () => setZoom(1), enabled: studio && zoom !== 1 },
+    'view.theme': {
+      run: (value) => {
+        const theme = themes.find((name) => name === value)
+        if (theme) changeSettings({ ...settings, theme })
+      }
+    },
+    'format.paragraph': edit((c) => c.setParagraph(), format?.block === 'p'),
+    'format.heading1': edit((c) => c.setHeading({ level: 1 }), format?.block === '1'),
+    'format.heading2': edit((c) => c.setHeading({ level: 2 }), format?.block === '2'),
+    'format.heading3': edit((c) => c.setHeading({ level: 3 }), format?.block === '3'),
+    'format.bold': edit((c) => c.toggleBold(), format?.bold),
+    'format.italic': edit((c) => c.toggleItalic(), format?.italic),
+    'format.quote': edit((c) => c.toggleBlockquote(), format?.quote),
+    'format.bullets': edit((c) => c.toggleBulletList(), format?.bullets),
+    'format.numbers': edit((c) => c.toggleOrderedList(), format?.numbers),
+    'format.ltr': {
+      run: () => editor && chapter && setDirection(editor, chapter.lang, 'ltr'),
+      enabled: writable,
+      checked: writable && format?.dir === 'ltr'
+    },
+    'format.rtl': {
+      run: () => editor && chapter && setDirection(editor, chapter.lang, 'rtl'),
+      enabled: writable,
+      checked: writable && format?.dir === 'rtl'
+    },
+    'format.textSettings': { run: () => setSettingsOpen(true) },
+    'book.newChapter': { run: () => book && void addChapter(book), enabled: studio },
+    'book.rename': { run: startRename, enabled: chapter !== null },
+    'book.moveUp': { run: (id) => moveChapter(id, -1), enabled: chapter !== null && at > 0 },
+    'book.moveDown': {
+      run: (id) => moveChapter(id, 1),
+      enabled: chapter !== null && at < last
+    },
+    'book.rebuildIndex': {
+      run: () => void rebuildIndex().catch((e) => setError(message(e))),
+      enabled: studio
+    },
+    'navigate.previous': { run: () => goTo(book?.chapters[at - 1]), enabled: at > 0 },
+    'navigate.next': { run: () => goTo(book?.chapters[at + 1]), enabled: at >= 0 && at < last },
+    'navigate.first': { run: () => goTo(book?.chapters[0]), enabled: at > 0 },
+    'navigate.last': { run: () => goTo(book?.chapters[last]), enabled: at >= 0 && at < last },
+    'navigate.goto': { run: goTo, enabled: studio },
+    'navigate.manuscript': {
+      run: () => {
+        setFocus(false)
+        editor?.commands.focus()
+      },
+      enabled: editor !== null
+    },
+    'tools.settings': { run: () => setSettingsOpen(true) }
+  }
+
+  useCommands(actions, busy, {
+    uiLang: settings.uiLang,
+    canUndo: !writable || (format?.canUndo ?? true),
+    canRedo: !writable || (format?.canRedo ?? true),
+    choices: {
+      'file.openRecent': {
+        items: settings.recent.map((folder) => ({ value: folder, label: folder }))
+      },
+      'view.theme': {
+        items: themes.map((theme) => ({ value: theme, label: t.themes[theme] })),
+        current: settings.theme
+      },
+      'navigate.goto': {
+        items: (book?.chapters ?? []).map((id, index) => ({
+          value: id,
+          label: `${index + 1}. ${library?.titles[id] || t.chapter(index + 1)}`
+        })),
+        current: chapter?.id
+      }
+    }
+  })
+
+  // Stable, so the editor reports itself once.
+  const onEditor = useCallback((value: TipTap | null) => setEditor(() => value), [])
+
   const style = {
     '--font-ur': `'${fontOf('ur')}'`,
     '--font-en': `'${book?.font ?? fontOf('en')}'`,
@@ -456,6 +590,8 @@ function App(): React.JSX.Element {
                     if (narrow.matches) setBinderOpen(false)
                     void swap(() => show(book, id))
                   }}
+                  renaming={renaming}
+                  onRenaming={setRenaming}
                   onRename={(title) => chapter && rename(chapter.id, title)}
                   onMove={(offset) => chapter && move(book, chapter.id, offset)}
                   onAdd={() => addChapter(book)}
@@ -509,9 +645,11 @@ function App(): React.JSX.Element {
                     fonts={englishFonts}
                     onFont={setFont}
                     focus={focus}
+                    onEditor={onEditor}
+                    onFormat={setFormat}
                   />
                 )}
-                {!focus && (
+                {!focus && statusBar && (
                   <StatusBar
                     save={conflict ? 'failed' : saveState}
                     index={chapterIndex}

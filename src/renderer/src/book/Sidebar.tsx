@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useStrings } from '../strings'
 import Icon from '../ui/Icon'
 
@@ -7,6 +6,9 @@ interface Props {
   titles: Record<number, string>
   activeId: number | undefined
   onSelect: (id: number) => void
+  // The open chapter's title is being edited.
+  renaming: boolean
+  onRenaming: (renaming: boolean) => void
   onRename: (title: string) => void
   onMove: (offset: -1 | 1) => void
   onAdd: () => void
@@ -26,10 +28,9 @@ const towardText = (dx: number): number => (document.documentElement.dir === 'rt
 function Sidebar(props: Props): React.JSX.Element {
   const { chapters, titles, activeId } = props
   const t = useStrings()
-  const [renaming, setRenaming] = useState(false)
+  const { renaming, onRenaming: setRenaming } = props
 
   const onRowKey = (event: React.KeyboardEvent, index: number): void => {
-    if (event.key === 'F2') setRenaming(true)
     if (!event.altKey) return
     if (event.key === 'ArrowUp' && index > 0) props.onMove(-1)
     else if (event.key === 'ArrowDown' && index < chapters.length - 1) props.onMove(1)
