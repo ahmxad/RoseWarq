@@ -38,24 +38,24 @@ async function folder(prefix: string): Promise<string> {
 
 export const test = base.extend<Fixtures>({
   // eslint-disable-next-line no-empty-pattern
-  profile: async ({}, use) => {
+  profile: async ({}, provide) => {
     const dir = await folder('rw-e2e-profile-')
-    await use(dir)
+    await provide(dir)
     await rm(dir, { recursive: true, force: true, maxRetries: 5 })
   },
   // eslint-disable-next-line no-empty-pattern
-  work: async ({}, use) => {
+  work: async ({}, provide) => {
     const dir = await folder('rw-e2e-work-')
-    await use(dir)
+    await provide(dir)
     await rm(dir, { recursive: true, force: true, maxRetries: 5 })
   },
   // eslint-disable-next-line no-empty-pattern
-  errors: async ({}, use) => {
-    await use([])
+  errors: async ({}, provide) => {
+    await provide([])
   },
-  launch: async ({ profile, errors }, use, testInfo) => {
+  launch: async ({ profile, errors }, provide, testInfo) => {
     const running: Launched[] = []
-    await use(async (...args) => {
+    await provide(async (...args) => {
       const app = await _electron.launch({
         args: [main, `--user-data-dir=${profile}`, ...args],
         // Never a developer's renderer server.
