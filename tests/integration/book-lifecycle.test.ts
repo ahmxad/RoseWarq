@@ -1,0 +1,175 @@
+// The book IPC handlers on real folders, with the folder dialog answered by the test.
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'fs/promises'
+import { tmpdir } from 'os'
+import { join } from 'path'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { registerBookHandlers } from '../../src/main/book'
+import { registerSearchHandlers } from '../../src/main/search'
+import { registerSettingsHandlers } from '../../src/main/settings'
+import type { OpenedBook, RecentBook } from '../../src/shared/types'
+import { chapterFile, createTestBook, english, urdu } from '../support/factories'
+import { tempDir } from '../support/tempDir'
+
+const electron = await vi.hoisted(() => import('../support/electron').then((m) => m.fakeElectron()))
+vi.mock('electron', () => electron.module)
+
+const { invoke } = electron
+// Opening a book starts indexing in the background; a query waits for it to finish.
+const settled = (): Promise<unknown> => invoke('search:query', 'x')
+
+beforeAll(async () => {
+  electron.userData = await mkdtemp(join(tmpdir(), 'rw-userdata-'))
+  registerBookHandlers()
+  registerSearchHandlers()
+  registerSettingsHandlers()
+})
+afterAll(async () => {
+  // The last book's folder is gone by now, so this query may fail; it only waits.
+  await settled().catch(() => {})
+  await rm(electron.userData, { recursive: true, force: true })
+})
+
+async function create(
+  lang = 'ur',
+  title = 'میری کتاب'
+): Promise<{ folder: string; opened: OpenedBook }> {
+  const folder = await tempDir()
+  electron.chooseFolder(folder)
+  const opened = await invoke<OpenedBook>('book:create', lang, title, 'Lora Variable')
+  await settled()
+  return { folder, opened }
+}
+
+describe('Given an empty folder', () => {
+  it('when the writer creates an Urdu book, then the folder holds a version 1 book', async () => {
+    const { folder, opened } = await create('ur', '  میری کتاب  ')
+    const onDisk = JSON.parse(await readFile(join(folder, 'book.json'), 'utf8'))
+    expect(onDisk).toEqual({
+      formatVersion: 1,
+      title: 'میری کتاب',
+      lang: 'ur',
+      dir: 'rtl',
+      font: 'Lora Variable',
+      chapters: [1]
+    })
+    expect(opened).toEqual({ book: onDisk, titles: { 1: '' } })
+    expect((await readdir(folder)).sort()).toEqual(['assets', 'book.json', 'chapters', 'notes'])
+    expect(await readFile(join(folder, chapterFile(1)), 'utf8')).toBe(
+      '---\ntitle: ""\nlang: ur\ndir: rtl\n---\n\n'
+    )
+    const recent = await invoke<RecentBook[]>('book:recentInfo')
+    expect(recent[0]).toEqual({ folder, title: 'میری کتاب', lang: 'ur' })
+  })
+
+  it('when the title is empty, then the book is named after its folder', async () => {
+    const { folder, opened } = await create('en', '')
+    expect(opened.book.title).toBe(folder.split(/[\\/]/).pop())
+    expect(opened.book.dir).toBe('ltr')
+  })
+
+  it('when the writer cancels the dialog, then nothing is created and the open book stays', async () => {
+    const { folder } = await create()
+    electron.chooseFolder(null)
+    expect(await invoke('book:create', 'en', 'x', 'Lora Variable')).toBeNull()
+    electron.chooseFolder(null)
+    expect(await invoke('book:open')).toBeNull()
+    await invoke('book:writeChapter', 1, 'still here')
+    expect(await readFile(join(folder, chapterFile(1)), 'utf8')).toBe('still here')
+  })
+
+  it('when the folder already holds a book, then it is left exactly as it was', async () => {
+    const { folder } = await create()
+    const before = await readFile(join(folder, 'book.json'), 'utf8')
+    electron.chooseFolder(folder)
+    await expect(invoke('book:create', 'en', 'x', 'Lora Variable')).rejects.toThrow('already')
+    expect(await readFile(join(folder, 'book.json'), 'utf8')).toBe(before)
+  })
+})
+
+describe('Given an open book', () => {
+  it('when chapters are written, added, renamed and reordered, then reopening shows all of it', async () => {
+    const { folder } = await create()
+    const text = `---\ntitle: "پہلا"\nlang: ur\ndir: rtl\n---\n\n${urdu}\n`
+    const mtime = await invoke<number>('book:writeChapter', 1, text, false)
+    expect(typeof mtime).toBe('number')
+    expect(await invoke('book:addChapter')).toBe(2)
+    expect(await invoke('book:addChapter')).toBe(3)
+    await invoke('book:renameChapter', 2, 'Second')
+    await invoke('book:writeChapter', 3, `---\ntitle: "تیسرا"\n---\n\n${english}\n`, false)
+    await invoke('book:setChapters', [3, 1, 2])
+    await settled()
+
+    const reopened = await invoke<OpenedBook>('book:openRecent', folder)
+    expect(reopened.book.chapters).toEqual([3, 1, 2])
+    expect(reopened.titles).toEqual({ 1: 'پہلا', 2: 'Second', 3: 'تیسرا' })
+    expect((await invoke<{ text: string }>('book:readChapter', 1)).text).toBe(text)
+    expect((await readdir(join(folder, 'chapters'))).sort()).toEqual([
+      '0001.md',
+      '0002.md',
+      '0003.md'
+    ])
+  })
+
+  it('when another program changed a chapter, then the stale save is refused and its text kept', async () => {
+    const { folder } = await create()
+    const { mtime } = await invoke<{ mtime: number }>('book:readChapter', 1)
+    // A later time than the editor's copy, as if another editor saved.
+    await writeFile(join(folder, chapterFile(1)), 'from another editor')
+    const { utimes } = await import('fs/promises')
+    await utimes(join(folder, chapterFile(1)), new Date(), new Date(mtime + 5000))
+    await expect(invoke('book:writeChapter', 1, 'from RoseWarq', false, mtime)).rejects.toThrow(
+      'changed on disk'
+    )
+    expect(await readFile(join(folder, chapterFile(1)), 'utf8')).toBe('from another editor')
+  })
+
+  it('when a chapter the editor cannot fully show is saved, then the original is copied once', async () => {
+    const { folder } = await create()
+    await writeFile(join(folder, chapterFile(1)), '| table |')
+    await invoke('book:writeChapter', 1, 'first save', true)
+    await invoke('book:writeChapter', 1, 'second save', true)
+    expect(await readFile(join(folder, `${chapterFile(1)}.orig`), 'utf8')).toBe('| table |')
+    expect(await readFile(join(folder, chapterFile(1)), 'utf8')).toBe('second save')
+  })
+
+  it('when a broken book is opened, then the open fails, the file is untouched and the old book stays', async () => {
+    const { folder } = await create()
+    const broken = await tempDir()
+    await writeFile(join(broken, 'book.json'), '{ "formatVersion": 1, ')
+    electron.chooseFolder(broken)
+    await expect(invoke('book:open')).rejects.toThrow('not valid JSON')
+    expect(await readFile(join(broken, 'book.json'), 'utf8')).toBe('{ "formatVersion": 1, ')
+    expect(await readdir(broken)).toEqual(['book.json'])
+    await invoke('book:writeChapter', 1, 'old book')
+    expect(await readFile(join(folder, chapterFile(1)), 'utf8')).toBe('old book')
+  })
+})
+
+describe('Given the recent books list', () => {
+  it('when a recent book was deleted, then opening it fails and removes it from the list', async () => {
+    const { folder } = await create()
+    await rm(folder, { recursive: true })
+    await expect(invoke('book:openRecent', folder)).rejects.toThrow('removed from recent')
+    const recent = await invoke<RecentBook[]>('book:recentInfo')
+    expect(recent.map((r) => r.folder)).not.toContain(folder)
+  })
+
+  it('when a recent book is broken, then it is listed as broken and not changed', async () => {
+    const { folder } = await create()
+    await writeFile(join(folder, 'book.json'), 'not json')
+    const recent = await invoke<RecentBook[]>('book:recentInfo')
+    expect(recent.find((r) => r.folder === folder)).toEqual({ folder, broken: true })
+    expect(await readFile(join(folder, 'book.json'), 'utf8')).toBe('not json')
+  })
+
+  it('when the app starts with --book, then that book opens', async () => {
+    const folder = await tempDir()
+    await createTestBook(folder, { lang: 'en', title: 'Startup' })
+    electron.switches.book = folder
+    const opened = await invoke<OpenedBook>('book:startup')
+    delete electron.switches.book
+    await settled()
+    expect(opened.book.title).toBe('Startup')
+    expect(await invoke('book:startup')).toBeNull()
+  })
+})
