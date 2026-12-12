@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
 import { resolve } from 'path'
 import type { OpenedBook, RecentBook } from '../shared/types'
 import * as files from './bookFiles'
+import { importChapters, readSources } from './importFiles'
 import * as snapshots from './snapshots'
 import * as ipc from './ipc'
 import { openIndex, updateIndex } from './search'
@@ -122,4 +123,16 @@ export function registerBookHandlers(): void {
   handle('book:createSnapshot', snapshots.createSnapshot)
   handleChange('book:restoreSnapshot', snapshots.restoreSnapshot)
   handle('book:removeSnapshot', snapshots.removeSnapshot)
+  // The renderer gets names and text only; [] when the writer cancels.
+  ipc.handle('import:choose', async (event) => {
+    if (!root) throw new Error('No book is open')
+    const window = BrowserWindow.fromWebContents(event.sender)!
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+      title: 'Import Markdown or text files',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Markdown and text', extensions: ['md', 'markdown', 'txt'] }]
+    })
+    return canceled ? [] : readSources(filePaths)
+  })
+  handleChange('book:importChapters', importChapters)
 }

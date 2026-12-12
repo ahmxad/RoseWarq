@@ -131,6 +131,12 @@ export interface Api {
     // the writer compared with. Returns the new mtime.
     restoreSnapshot: (chapter: number, id: string, mtime: number) => Promise<number>
     removeSnapshot: (chapter: number, id: string) => Promise<void>
+    // Adds chapter files after the book's chapters; returns their new ids. All or none.
+    importChapters: (texts: string[]) => Promise<number[]>
+  }
+  import: {
+    // Asks for Markdown and text files and reads them; [] when cancelled.
+    choose: () => Promise<ImportSource[]>
   }
   export: {
     // Asks where to save; false = cancelled.
