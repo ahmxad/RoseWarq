@@ -102,3 +102,31 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Goal: EPUB 3 (XHTML with `dir`/`lang`, embedded fonts); installers for all three OSes (`.github/workflows/release.yml`).
 - [x] Deps: `jszip@3.10.2`. Accept: `epubcheck` passes, RTL in Calibre/Apple Books; installers run; sizes per OS.
 - [x] Risk: e-readers ignore embedded Nastaliq font; unsigned macOS build blocked by Gatekeeper.
+
+## M11 — Application menu, commands, palette, context menus
+- [ ] Goal: a native menu bar on all three OSes; menu, shortcuts, palette and context menus run one typed command registry.
+- [ ] Files: `src/shared/commands.ts` (ids, en/ur labels, groups, shortcuts) + test; `src/main/menu.ts` (template from
+  renderer state, `menu:state`, `menu:popup`, `command` event) + test; preload `api.menu`; `src/renderer/src/useCommands.ts`;
+  `Palette.tsx` (command palette and keyboard shortcuts dialog); `Toolbar.tsx` (font select → Format › Typography);
+  `Sidebar.tsx` and `Editor.tsx` (context menus); Insert › Scene break (`---`).
+- [ ] Deps: none.
+- [ ] Accept: menu visible on Linux and Windows, app menu on macOS; labels follow the interface language; book commands
+  disabled without a book; each command runs once from menu, key or palette, also with an Urdu keyboard layout;
+  toolbar has no font select; scene break round-trips and exports.
+- [ ] Risk: GTK menus may not mirror for Urdu; macOS key equivalents depend on the keyboard layout.
+
+## M12 — Writing tools
+- [ ] Goal: find and replace, outliner, inspector with book and chapter notes, statistics, session goal, typewriter mode.
+- [ ] Files: find/replace on ProseMirror text (chapter) and on parsed chapter files (book, after a flush, with a preview);
+  outliner from `OpenedBook` + `chapterWords`; `notes/book.md`, `notes/chapters/0001.md` via path-checked IPC.
+- [ ] Deps: none.
+- [ ] Accept: replacement keeps marks, lang/dir and ZWNJ; notes never exported, counted or searched; goal counts deletions.
+- [ ] Risk: a match across formatting boundaries; replacing in a chapter another program changed.
+
+## M13 — Snapshots and import
+- [ ] Goal: chapter snapshots with compare and safe restore; Markdown and plain-text import.
+- [ ] Files: `.rosewarq/snapshots/0001/<time>.md` (atomic; restore snapshots the current text first); small line diff;
+  import preview, new chapter ids, atomic `book.json`, index update.
+- [ ] Deps: none.
+- [ ] Accept: snapshots never in chapters, counts, search or exports; restore is reversible; import never overwrites.
+- [ ] Risk: snapshot folders growing large (no automatic pruning).
