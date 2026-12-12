@@ -8,11 +8,11 @@ test.describe('Writing', () => {
     work
   }) => {
     const launched = await launch()
-    await createBook(launched, work, { title: 'The River', lang: 'English' })
+    const folder = await createBook(launched, work, { title: 'The River', lang: 'English' })
     const { page } = launched
     await expect(page.getByRole('banner')).toContainText('The River')
     await expect(page.getByRole('status')).toHaveText('Saved')
-    const book = JSON.parse(await readFile(join(work, 'book.json'), 'utf8'))
+    const book = JSON.parse(await readFile(join(folder, 'book.json'), 'utf8'))
     expect(book).toMatchObject({ formatVersion: 1, title: 'The River', lang: 'en', dir: 'ltr' })
     await expect(editor(page).locator('p').first()).toHaveAttribute('dir', 'ltr')
   })
@@ -22,7 +22,7 @@ test.describe('Writing', () => {
     work
   }) => {
     const launched = await launch()
-    await createBook(launched, work, { title: 'کتاب', lang: 'Urdu' })
+    const folder = await createBook(launched, work, { title: 'کتاب', lang: 'Urdu' })
     const { page } = launched
     const text = editor(page)
     await text.click()
@@ -55,7 +55,7 @@ test.describe('Writing', () => {
     await expect(paragraphs.nth(2)).toHaveAttribute('lang', 'en')
     await expect(paragraphs.nth(3)).toHaveAttribute('dir', 'ltr')
 
-    const file = await savedChapter(work, 1, 'and the next one 123')
+    const file = await savedChapter(folder, 1, 'and the next one 123')
     expect(file).toContain(
       'یہ ایک گاؤں تھا۔\n\nدوسرا پیراگراف\n\n<!-- rw lang=en dir=ltr -->\nAn English line'
     )
@@ -66,7 +66,7 @@ test.describe('Writing', () => {
     work
   }) => {
     const launched = await launch()
-    await createBook(launched, work)
+    const folder = await createBook(launched, work)
     const { page } = launched
     const toolbar = page.getByRole('toolbar', { name: 'Formatting' })
     await editor(page).click()
@@ -128,7 +128,7 @@ test.describe('Writing', () => {
     ).toHaveAccessibleName('Switch paragraph direction: RTL Right to left')
     await expect(editor(page).locator('h2')).toHaveAttribute('dir', 'ltr')
 
-    const file = await savedChapter(work, 1, 'quoted still')
+    const file = await savedChapter(folder, 1, 'quoted still')
     expect(file).toContain('***Hello world***')
     expect(file).toContain('## A heading')
     expect(file).toContain('- an item')

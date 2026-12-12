@@ -1,6 +1,6 @@
 // All book folder access. No Electron here, so it can be tested.
 import { randomUUID } from 'crypto'
-import { mkdir, open, readFile, realpath, rename, rm, stat } from 'fs/promises'
+import { mkdir, open, readFile, realpath, rename, rm, rmdir, stat } from 'fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path'
 import { frontMatter, readTitle, withTitle } from '../shared/frontMatter'
 import languages from '../shared/languages.json'
@@ -126,6 +126,47 @@ const exists = async (root: string, path: string): Promise<boolean> =>
   (await stat(await inside(root, path)).catch(() => null)) !== null
 
 // An empty title gives the folder's name; no font gives the bundled English font.
+// A folder name for `title` that Windows, macOS and Linux all accept, or '' if there is none.
+export function folderName(title: string): string {
+  const name = title
+    // eslint-disable-next-line no-control-regex
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100)
+    .replace(/[. ]+$/, '')
+  return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(name) ? '' : name
+}
+
+// Creates the book in a new folder named after its title inside `parent`; never reuses a folder.
+export async function createBookIn(
+  parent: string,
+  lang: string,
+  title: unknown,
+  font?: unknown
+): Promise<{ folder: string; opened: OpenedBook }> {
+  if (typeof title !== 'string' || !title.trim()) throw new Error('A book needs a title.')
+  const name = folderName(title)
+  if (!name) throw new Error('Choose a title that can be a folder name.')
+  const folder = await inside(parent, name)
+  try {
+    // Not recursive: it fails if the folder is already there, with no gap to race.
+    await mkdir(folder)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    throw new Error(`A folder named "${name}" is already there. Choose another place or title.`, {
+      cause: error
+    })
+  }
+  try {
+    return { folder, opened: await createBook(folder, lang, title, font) }
+  } catch (error) {
+    // rmdir removes the folder only if nothing was written into it; its own failure is ignored.
+    await Promise.allSettled([rmdir(folder)])
+    throw error
+  }
+}
+
 export async function createBook(
   root: string,
   lang: string,

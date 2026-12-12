@@ -74,6 +74,8 @@ export function fakeElectron(): FakeElectron {
     app: {
       isPackaged: false,
       getPath: (name: string) => {
+        // Documents only seeds the folder picker, which tests answer themselves.
+        if (name === 'documents') return '/documents'
         if (name !== 'userData' || !fake.userData) throw new Error(`No test path for ${name}`)
         return fake.userData
       },

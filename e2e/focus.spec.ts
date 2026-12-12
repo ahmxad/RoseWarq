@@ -5,7 +5,7 @@ test('Given an open chapter, when the writer enters focus mode and leaves with E
   work
 }) => {
   const launched = await launch()
-  await createBook(launched, work)
+  const folder = await createBook(launched, work)
   const { page } = launched
   await editor(page).click()
   await page.keyboard.type('Before focus. ')
@@ -20,7 +20,7 @@ test('Given an open chapter, when the writer enters focus mode and leaves with E
   await page.keyboard.press('Escape')
   await expect(page.getByRole('banner')).toBeVisible()
   await expect(editor(page)).toHaveText('Before focus. Written in focus.')
-  await savedChapter(work, 1, 'Before focus. Written in focus.')
+  await savedChapter(folder, 1, 'Before focus. Written in focus.')
 
   // The shortcut works too.
   await page.keyboard.press('ControlOrMeta+Shift+F')
