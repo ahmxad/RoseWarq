@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { registerBookHandlers } from './book'
 import { registerExportHandlers } from './export'
+import { registerMenuHandlers } from './menu'
 import { registerSearchHandlers } from './search'
 import { getSettings, registerSettingsHandlers } from './settings'
 import type { Theme } from '../shared/settings'
@@ -21,7 +22,6 @@ async function createWindow(): Promise<void> {
     minHeight: 500,
     show: false,
     backgroundColor: backgrounds[theme],
-    autoHideMenuBar: true,
     // Packaged Windows builds take the taskbar icon from the exe's icon.ico; in dev it is Electron's.
     ...(process.platform === 'linux' || (process.platform === 'win32' && is.dev) ? { icon } : {}),
     webPreferences: {
@@ -79,6 +79,7 @@ app.whenReady().then(() => {
   registerExportHandlers()
   registerSettingsHandlers()
   registerSearchHandlers()
+  registerMenuHandlers()
   void createWindow()
 
   app.on('activate', () => {

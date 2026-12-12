@@ -2,6 +2,7 @@
 // SQLite. Only the parts main uses. Use it with:
 //   const electron = await vi.hoisted(() => import('../support/electron').then((m) => m.fakeElectron()))
 //   vi.mock('electron', () => electron.module)
+import type { MenuItemConstructorOptions } from 'electron'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
 import { type Mock, vi } from 'vitest'
@@ -10,14 +11,23 @@ type Handler = (event: FakeEvent, ...args: unknown[]) => unknown
 
 export interface FakeEvent {
   // `window: false`: web contents that belong to no BrowserWindow.
-  sender: { printToPDF: () => Promise<Uint8Array>; window?: false }
+  sender: {
+    printToPDF: () => Promise<Uint8Array>
+    send: Mock<(channel: string, ...args: unknown[]) => void>
+    isDestroyed: () => boolean
+    window?: false
+  }
   senderFrame: { url: string; parent: object | null } | null
 }
 
 // What the app's own window sends: its top frame showing src/renderer/index.html, where
 // src/main/ipc.ts expects the page when it runs from source.
 export const appEvent = (): FakeEvent => ({
-  sender: { printToPDF: async () => new TextEncoder().encode('%PDF-') },
+  sender: {
+    printToPDF: async () => new TextEncoder().encode('%PDF-'),
+    send: vi.fn(),
+    isDestroyed: () => false
+  },
   senderFrame: {
     url: `${pathToFileURL(join(__dirname, '../../src/renderer/index.html')).href}?theme=light`,
     parent: null
@@ -39,6 +49,12 @@ export interface FakeElectron {
   // Calls a registered handler the way ipcRenderer.invoke would, from the app's window.
   invoke: <T = unknown>(channel: string, ...args: unknown[]) => Promise<T>
   invokeFrom: <T = unknown>(event: FakeEvent, channel: string, ...args: unknown[]) => Promise<T>
+  // The last application menu's template and the context menus shown, newest last.
+  menu: MenuItemConstructorOptions[] | null
+  popups: MenuItemConstructorOptions[][]
+  menuBarVisible: boolean | null
+  // What the preload subscribed to with ipcRenderer.on.
+  listeners: Map<string, (event: unknown, ...args: unknown[]) => void>
   // The dialogs answer with this folder or file next time.
   chooseFolder: (folder: string | null) => void
   chooseFile: (file: string | null) => void
@@ -53,6 +69,10 @@ export function fakeElectron(): FakeElectron {
     openDialog: vi.fn(async () => ({ canceled: true, filePaths: [] })),
     saveDialog: vi.fn(async () => ({ canceled: true })),
     exposed: {},
+    menu: null,
+    popups: [],
+    menuBarVisible: null,
+    listeners: new Map(),
     rendererInvoke: vi.fn(async () => undefined),
     module: {},
     invoke: <T>(channel: string, ...args: unknown[]): Promise<T> =>
@@ -92,12 +112,29 @@ export function fakeElectron(): FakeElectron {
       showSaveDialog: (...args: unknown[]) => fake.saveDialog(...args)
     },
     BrowserWindow: {
-      fromWebContents: (sender: FakeEvent['sender']) => (sender.window === false ? null : {})
+      fromWebContents: (sender: FakeEvent['sender']) =>
+        sender.window === false
+          ? null
+          : { setMenuBarVisibility: (visible: boolean) => (fake.menuBarVisible = visible) }
+    },
+    Menu: {
+      buildFromTemplate: (template: MenuItemConstructorOptions[]) => ({
+        template,
+        popup: () => fake.popups.push(template)
+      }),
+      setApplicationMenu: (menu: { template: MenuItemConstructorOptions[] }) =>
+        (fake.menu = menu.template)
     },
     contextBridge: {
       exposeInMainWorld: (name: string, value: unknown) => (fake.exposed[name] = value)
     },
-    ipcRenderer: { invoke: (...args: [string, ...unknown[]]) => fake.rendererInvoke(...args) }
+    ipcRenderer: {
+      invoke: (...args: [string, ...unknown[]]) => fake.rendererInvoke(...args),
+      on: (channel: string, listener: (event: unknown, ...args: unknown[]) => void) =>
+        fake.listeners.set(channel, listener),
+      removeListener: (channel: string, listener: unknown) =>
+        fake.listeners.get(channel) === listener && fake.listeners.delete(channel)
+    }
   }
   return fake
 }
