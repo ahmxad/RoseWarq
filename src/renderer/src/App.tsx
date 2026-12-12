@@ -12,6 +12,7 @@ import Editor from './editor/Editor'
 import { chapterHtml } from './export/print'
 import Search from './Search'
 import Settings from './Settings'
+import { strings, StringsContext } from './strings'
 
 const fontOf = (code: string): string => languages.find((l) => l.code === code)!.font
 
@@ -195,6 +196,14 @@ function App(): React.JSX.Element {
     document.documentElement.dataset.theme = settings.theme
   }, [settings.theme])
 
+  // The app's own labels; the book's text keeps its own lang and dir.
+  useEffect(() => {
+    document.documentElement.lang = settings.uiLang
+    document.documentElement.dir = settings.uiLang === 'ur' ? 'rtl' : 'ltr'
+  }, [settings.uiLang])
+
+  const t = strings[settings.uiLang]
+
   // Saves first, so the open chapter is searched as it is on screen.
   const search = async (query: string): Promise<SearchResults> => {
     try {
@@ -288,154 +297,156 @@ function App(): React.JSX.Element {
   } as React.CSSProperties
 
   return (
-    <main className="mx-auto max-w-5xl p-6" style={style} inert={busy}>
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        <select
-          className={button}
-          aria-label="New book language"
-          value={newLang}
-          onChange={(e) => setNewLang(e.target.value)}
-        >
-          {languages.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.name}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className={button}
-          onClick={() => openWith(() => window.api.book.create(newLang, '', fontOf('en')))}
-        >
-          New Book
-        </button>
-        <button type="button" className={button} onClick={() => openWith(window.api.book.open)}>
-          Open Book
-        </button>
-        {settings.recent.length > 0 && (
+    <StringsContext.Provider value={t}>
+      <main className="mx-auto max-w-5xl p-6" style={style} inert={busy}>
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
           <select
             className={button}
-            aria-label="Open a recent book"
-            value=""
-            onChange={(e) => {
-              // Read now: the select is back to "" by the time the request runs.
-              const folder = e.target.value
-              void openWith(() => window.api.book.openRecent(folder))
-            }}
+            aria-label="New book language"
+            value={newLang}
+            onChange={(e) => setNewLang(e.target.value)}
           >
-            <option value="" disabled>
-              Recent books
-            </option>
-            {settings.recent.map((folder) => (
-              <option key={folder} value={folder}>
-                {folder}
+            {languages.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name}
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            className={button}
+            onClick={() => openWith(() => window.api.book.create(newLang, '', fontOf('en')))}
+          >
+            New Book
+          </button>
+          <button type="button" className={button} onClick={() => openWith(window.api.book.open)}>
+            Open Book
+          </button>
+          {settings.recent.length > 0 && (
+            <select
+              className={button}
+              aria-label="Open a recent book"
+              value=""
+              onChange={(e) => {
+                // Read now: the select is back to "" by the time the request runs.
+                const folder = e.target.value
+                void openWith(() => window.api.book.openRecent(folder))
+              }}
+            >
+              <option value="" disabled>
+                Recent books
+              </option>
+              {settings.recent.map((folder) => (
+                <option key={folder} value={folder}>
+                  {folder}
+                </option>
+              ))}
+            </select>
+          )}
+          {book && (
+            <>
+              <button type="button" className={button} onClick={() => exportPdf(book)}>
+                Export PDF
+              </button>
+              <button type="button" className={button} onClick={() => exportDocx(book)}>
+                Export DOCX
+              </button>
+              <button type="button" className={button} onClick={() => exportEpub(book)}>
+                Export EPUB
+              </button>
+              <label>
+                English font{' '}
+                <select
+                  className="rounded border px-2 py-1"
+                  value={book.font}
+                  onChange={(e) => setFont(e.target.value)}
+                >
+                  {englishFonts.map((name) => (
+                    <option key={name} value={name}>
+                      {name.replace(' Variable', '')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span dir="auto">{book.title}</span>
+              <Search
+                key={openCount}
+                chapters={book.chapters}
+                titles={library.titles}
+                search={search}
+                onOpen={(id) => swap(() => show(book, id))}
+              />
+            </>
+          )}
+        </div>
+        <div className="mb-3">
+          <Settings settings={settings} onChange={changeSettings} />
+        </div>
+        {error && (
+          <p role="alert" className="mb-3 text-sm text-danger">
+            {error}
+          </p>
         )}
-        {book && (
-          <>
-            <button type="button" className={button} onClick={() => exportPdf(book)}>
-              Export PDF
-            </button>
-            <button type="button" className={button} onClick={() => exportDocx(book)}>
-              Export DOCX
-            </button>
-            <button type="button" className={button} onClick={() => exportEpub(book)}>
-              Export EPUB
-            </button>
-            <label>
-              English font{' '}
-              <select
-                className="rounded border px-2 py-1"
-                value={book.font}
-                onChange={(e) => setFont(e.target.value)}
-              >
-                {englishFonts.map((name) => (
-                  <option key={name} value={name}>
-                    {name.replace(' Variable', '')}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <span dir="auto">{book.title}</span>
-            <Search
-              key={openCount}
+        {!book && <p className="text-sm">Create or open a book to start writing.</p>}
+        {library && book && (
+          <div className="flex items-start gap-6">
+            <Sidebar
               chapters={book.chapters}
               titles={library.titles}
-              search={search}
-              onOpen={(id) => swap(() => show(book, id))}
+              activeId={chapter?.id}
+              onSelect={(id) => swap(() => show(book, id))}
+              onRename={(title) => chapter && rename(chapter.id, title)}
+              onMove={(offset) => chapter && move(book, chapter.id, offset)}
+              onAdd={() => addChapter(book)}
             />
-          </>
-        )}
-      </div>
-      <div className="mb-3">
-        <Settings settings={settings} onChange={changeSettings} />
-      </div>
-      {error && (
-        <p role="alert" className="mb-3 text-sm text-danger">
-          {error}
-        </p>
-      )}
-      {!book && <p className="text-sm">Create or open a book to start writing.</p>}
-      {library && book && (
-        <div className="flex items-start gap-6">
-          <Sidebar
-            chapters={book.chapters}
-            titles={library.titles}
-            activeId={chapter?.id}
-            onSelect={(id) => swap(() => show(book, id))}
-            onRename={(title) => chapter && rename(chapter.id, title)}
-            onMove={(offset) => chapter && move(book, chapter.id, offset)}
-            onAdd={() => addChapter(book)}
-          />
-          <div className="min-w-0 flex-1">
-            {chapter?.locked && (
-              <p role="status" className="mb-3 rounded border border-warning p-2 text-sm">
-                This chapter has content RoseWarq cannot keep (such as tables, images, code or
-                HTML).{' '}
-                <button
-                  type="button"
-                  className={button}
-                  onClick={() => setChapter({ ...chapter, locked: false })}
-                >
-                  Edit anyway
-                </button>
-              </p>
-            )}
-            {chapter && conflict && (
-              <p role="status" className="mb-3 rounded border border-warning p-2 text-sm">
-                Another program changed this chapter on disk.{' '}
-                <button type="button" className={button} onClick={() => reload(book, chapter.id)}>
-                  Reload from disk
-                </button>{' '}
-                <button type="button" className={button} onClick={keepMine}>
-                  Keep mine
-                </button>
-              </p>
-            )}
-            {chapter && (
-              <Editor
-                key={chapter.key}
-                lang={chapter.lang}
-                dir={chapter.dir}
-                content={chapter.content}
-                readOnly={chapter.locked || conflict}
-                onChange={onChange}
-              />
-            )}
+            <div className="min-w-0 flex-1">
+              {chapter?.locked && (
+                <p role="status" className="mb-3 rounded border border-warning p-2 text-sm">
+                  This chapter has content RoseWarq cannot keep (such as tables, images, code or
+                  HTML).{' '}
+                  <button
+                    type="button"
+                    className={button}
+                    onClick={() => setChapter({ ...chapter, locked: false })}
+                  >
+                    Edit anyway
+                  </button>
+                </p>
+              )}
+              {chapter && conflict && (
+                <p role="status" className="mb-3 rounded border border-warning p-2 text-sm">
+                  Another program changed this chapter on disk.{' '}
+                  <button type="button" className={button} onClick={() => reload(book, chapter.id)}>
+                    Reload from disk
+                  </button>{' '}
+                  <button type="button" className={button} onClick={keepMine}>
+                    Keep mine
+                  </button>
+                </p>
+              )}
+              {chapter && (
+                <Editor
+                  key={chapter.key}
+                  lang={chapter.lang}
+                  dir={chapter.dir}
+                  content={chapter.content}
+                  readOnly={chapter.locked || conflict}
+                  onChange={onChange}
+                />
+              )}
+            </div>
           </div>
-        </div>
-      )}
-      {/* Shown only when printing (see main.css); each chapter starts a new page. */}
-      {printing && (
-        <div className="print-view">
-          {printing.map((html, index) => (
-            <section key={index} className="editor" dangerouslySetInnerHTML={{ __html: html }} />
-          ))}
-        </div>
-      )}
-    </main>
+        )}
+        {/* Shown only when printing (see main.css); each chapter starts a new page. */}
+        {printing && (
+          <div className="print-view">
+            {printing.map((html, index) => (
+              <section key={index} className="editor" dangerouslySetInnerHTML={{ __html: html }} />
+            ))}
+          </div>
+        )}
+      </main>
+    </StringsContext.Provider>
   )
 }
 
