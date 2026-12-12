@@ -11,9 +11,9 @@ platform-only failure cannot reach a release unnoticed. The writer's files come 
 | Integration | `tests/integration/` | Vitest `integration` | Main-process modules on real temp folders and a real SQLite index, through their IPC handlers: book lifecycle, atomic saves under injected disk failures, settings files, search index, export writes. |
 | Contract | `tests/contract/` | Vitest `contract` | Promises that must not change by accident: `book.json` v1, chapter files and the `<!-- rw lang=xx dir=… -->` marker (a golden book compared byte for byte), the preload API equal to main's IPC handlers, DOCX and EPUB contents. |
 | Security | `tests/security/` | Vitest `security` | Hostile paths and symlinks, hostile IPC arguments, odd Unicode and malformed files, and the config lines (fuses, CSP, sandbox) that must stay. |
-| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes (also with the inspector open), refusing a too-deep chapter, the application menu (clicked in main), command palette, shortcuts reference and context menus; M12: chapter and book find and replace, notes, outline, inspector tabs and resize, quick open, session goal and typewriter mode. |
+| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes (also with the inspector open), refusing a too-deep chapter, the application menu (clicked in main), command palette, shortcuts reference and context menus; M12: chapter and book find and replace, notes, outline, inspector tabs and resize, quick open, session goal and typewriter mode; M13: snapshots (take, compare, restore, undo, delete, restart) and import (preview, retitle, reorder, skip, sources unchanged). |
 | E2E tags | `@smoke`, `@security`, `@a11y` | Playwright `--grep` | Smoke: launch, write, save, reopen. Security: sandbox, isolation, no Node, CSP, no navigation or network. A11y: axe-core (WCAG 2.2 AA tags) and keyboard focus. |
-| Stress | `tests/stress/` | Vitest `stress` | 200,000-word and 300-chapter books, 200 quick saves, 50 book switches. Prints timings, no limits. |
+| Stress | `tests/stress/` | Vitest `stress` | 200,000-word and 300-chapter books, 200 quick saves, 50 book switches; 300 snapshots, 50k-word diff and restore, Replace All with snapshots, 5 MiB and 20-file imports. Prints timings, no limits. |
 | Performance | `e2e/perf.spec.ts`, `scripts/measure.sh` | Playwright `perf`, shell | App timings on the 50,000-word book; installer size and memory (PSS). Reported, not judged. |
 
 Shared helpers live in `tests/support/`:
@@ -37,10 +37,10 @@ Rules for new tests:
 
 | Command | Runs | Needs a build |
 |---|---|---|
-| `npm test` | unit + integration + contract + security, 241 tests (about 15 s) | no |
+| `npm test` | unit + integration + contract + security, 291 tests (about 15 s) | no |
 | `npm run test:unit` / `test:integration` / `test:contract` | one Vitest group | no |
 | `npm run test:coverage` | `npm test` with V8 coverage → `coverage/` (text, HTML, LCOV); fails under the thresholds | no |
-| `npm run test:e2e` | every E2E test except performance, 47 tests (about 5 min) | builds `out/` |
+| `npm run test:e2e` | every E2E test except performance, 50 tests (about 6 min) | builds `out/` |
 | `npm run test:smoke` | E2E `@smoke` only | builds `out/` |
 | `npm run test:security` | Vitest security + E2E `@security` | builds `out/` |
 | `npm run test:accessibility` | E2E `@a11y` | builds `out/` |
@@ -99,6 +99,11 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 | Book replace overwriting a chapter changed elsewhere, or half applied | `replace-chapters.test.ts` (every mtime checked before any write; a failed write puts the earlier chapters back); E2E `find.spec.ts` (changed on disk after the preview: nothing replaced) |
 | Notes leaking into the manuscript, counts, search or exports | `notes.test.ts`, `search.test.ts` (notes not indexed); E2E `inspector.spec.ts` (not in binder or word count), `export.spec.ts` (not in DOCX or EPUB) |
 | Session goal counting wrongly | `session.test.ts` (net of deletions, several chapters); E2E `writing.spec.ts` |
+| Snapshot lost, overwritten or changed | `snapshots.test.ts` (byte for byte with BOM and CRLF, ids unique in one millisecond, damaged metadata listed and kept, delete removes two files only); `paths.test.ts` (`.rosewarq` or a snapshot as a link out of the book) |
+| Restore destroying the current text | `snapshots.test.ts` (current text snapshotted first, restore undone, changed-on-disk refused); E2E `snapshots.spec.ts` |
+| Replace All without a way back | `replace-chapters.test.ts` (one snapshot per changed chapter, shared operation; a failed snapshot replaces nothing; rollback; a failed rollback names the files and points to Snapshots) |
+| Snapshots in the binder, counts, search or exports | `snapshots.test.ts` (`openBook` unchanged), `search.test.ts`, E2E `snapshots.spec.ts` (binder, word count), `export.spec.ts` (DOCX, EPUB, PDF pages) |
+| Import overwriting or losing text | `import.test.ts` (ids skip listed and unlisted chapter files, notes and snapshot folders; a failed write leaves `book.json` and removes only its own files; limits; encodings), `importFile.test.ts` (Markdown kept verbatim when the editor cannot keep it; text that looks like Markdown stays text; differences reported); E2E `import.spec.ts` (sources byte for byte) |
 | Platform differences | the whole Vitest suite on 3 OSes; smoke on Windows and macOS each PR; full E2E on 3 OSes nightly |
 
 ## Coverage
@@ -123,9 +128,11 @@ Two different things are called coverage here, and they do not add up:
 | After the pre-CI review (154 tests) | 89.7 % | 79.3 % |
 | After M11, menu and commands (195 tests) | 90.5 % | 83.6 % |
 | After M12, writing tools (241 tests) | 92.6 % | 85.7 % |
+| After M13, snapshots and import (291 tests) | 93.8 % | 87.5 % |
 
-Thresholds are the measured floor (92 / 85 / 91 functions / 92 lines), with stricter gates for
-`bookFiles.ts` (≥ 99 / 98), `searchText.ts`, `markdown.ts`/`saver.ts`/`wordCount.ts` and
+Thresholds are the measured floor (93 / 87 / 92 functions / 94 lines), with stricter gates for
+`bookFiles.ts` (≥ 99 / 98), `snapshots.ts` (97 / 94), `importFiles.ts` (94 / 90: the branch for a
+file that cannot be removed after a failed import is not reached by a test), `searchText.ts`, `markdown.ts`/`saver.ts`/`wordCount.ts` and
 `src/shared/*.ts` (100). Raise them when coverage grows; never lower them to pass. Known gaps:
 `direction.ts` (24 %: its TipTap plugin needs a DOM; the E2E writing tests exercise it),
 `print.ts`, the `typewriter.ts` and `find.ts` plugin views (E2E `writing.spec.ts`, `find.spec.ts`), and the `useCommands` hook body and `zoom.ts` (React and the page; the
@@ -153,6 +160,28 @@ disk, so compare runs from the same folder.
 
 Stress and app timings are artifacts of the nightly run. Thresholds come later, once repeated runs
 show how much they vary; shared CI runners are too noisy for small memory differences.
+
+### M13 timings (stress suite, this machine, 2026-12-12)
+
+| Work | ms |
+|---|---|
+| Snapshot of a 50,000-word chapter | 29 |
+| List 300 snapshots (metadata only) | 195 |
+| Diff of a 50,000-word chapter, one paragraph changed / every line changed (refused) | 5 / 47 |
+| Restore a 50,000-word chapter (snapshot first) | 26 |
+| Replace All in 40 chapters, with 40 snapshots | 213 |
+| Read / prepare a 5 MiB text file for the preview | 59 / 3355 |
+| Prepare 20 mixed files (≈1.4 MiB), import 21 chapters, index them | 2462 / 120 / 796 |
+
+Preparing 5 MiB takes about 3 s while the window waits, so a batch stops at 10 MiB (a 100,000-word
+novel is about 1 MiB); one file stops at 5 MiB.
+
+Typing with Statistics open (M12 reported 1.3 s against 1.1 s for 200 characters): measured again
+with a warm-up and five alternating rounds on the same chapter of the 50,000-word book, with
+Playwright tracing on: 2212 ms median without (2062–2522), 2398 ms with (2140–2673). About 8 % and
+the ranges overlap, though four of five pairs go the same way. Statistics does no counting per
+keystroke (its counts and the word count wait 300 ms after typing; the selection check returns at
+once for an empty selection), so the rest is not its code. Left as is; no threshold.
 
 ## Security checks
 
@@ -190,6 +219,15 @@ The IPC sender check follows Electron's security checklist. The page is the `fil
   build tools, not shipped.
 - On Windows the search index file stays open, so tests that delete it are skipped there and temp
   cleanup tolerates `EBUSY`.
+- Snapshots are never pruned. A chapter's folder grows by one copy of the chapter per snapshot;
+  the Snapshots tab shows the count and total size.
+- A snapshot whose metadata is missing or does not match its text is listed as damaged and can
+  still be compared, restored or deleted; it is never removed automatically.
+- Comparisons stop at 20,000 lines or 2,000 changed lines; restore still works without one.
+- Import reads UTF-8, and UTF-16 with a byte order mark; other encodings are refused, never guessed.
+  Spaces at the end of a text line before a line break are not kept, and the preview says so.
+- A crash during an import can leave chapter files that `book.json` does not list. They are never
+  overwritten or deleted; import them again with File → Import.
 - axe runs in its legacy mode, because its default mode opens a page, which Electron forbids.
 - Screenshots at 1280×720, 1366×768, 1920×1080, 1024 and 760 px wide are attached to the
   layout test for people to look at; they are not compared, as fonts render differently per OS.
