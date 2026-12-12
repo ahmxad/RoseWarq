@@ -171,9 +171,9 @@ function Palette(props: Props): React.JSX.Element {
                 onMouseMove={() => index !== current && setActive(index)}
                 onClick={() => run(entry)}
               >
-                <span className="truncate">{entry.label}</span>
+                <span className="flex-1 truncate">{entry.label}</span>
                 {entry.keys && (
-                  <kbd dir="ltr" className="ms-auto shrink-0 font-sans text-[12px] text-ink-muted">
+                  <kbd dir="ltr" className="shrink-0 font-sans text-[12px] text-ink-muted">
                     {entry.keys}
                   </kbd>
                 )}
