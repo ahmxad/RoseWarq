@@ -48,3 +48,5 @@ electronFuses:
   enableNodeOptionsEnvironmentVariable: false
   enableNodeCliInspectArguments: false
   onlyLoadAppFromAsar: true
+# No auto-update: no app-update.yml, and electron-builder never publishes by itself.
+publish: null
