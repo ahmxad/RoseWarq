@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
 import {
   defaults,
+  type InspectorTab,
   type Settings as Values,
   themes,
   type UiLang,
@@ -13,16 +14,24 @@ import {
 } from '../../shared/settings'
 import type { Book, ExportKind, MenuState, OpenedBook, SearchResults } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
+import { replaceInChapter } from './book/replaceBook'
 import { createSaver, type Saver } from './book/saver'
+import { net, record, type Session } from './book/session'
 import Sidebar from './book/Sidebar'
+import { chapterStats, type DocStats } from './book/stats'
 import { chapterWords } from './book/wordCount'
 import { setDirection } from './editor/direction'
 import Editor from './editor/Editor'
+import type { FindOptions } from './editor/find'
 import type { Format } from './editor/format'
 import ExportDialog from './export/ExportDialog'
 import { chapterHtml } from './export/print'
+import Inspector from './inspector/Inspector'
+import Notes from './inspector/Notes'
+import Outline from './inspector/Outline'
+import Search, { type ReplacePreview } from './inspector/Search'
+import Statistics from './inspector/Statistics'
 import Palette from './Palette'
-import Search from './Search'
 import Header from './Header'
 import Settings from './Settings'
 import StatusBar from './StatusBar'
@@ -81,9 +90,12 @@ function App(): React.JSX.Element {
   // Another program changed the open chapter; editing waits for the user's choice.
   const [conflict, setConflict] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [palette, setPalette] = useState<'commands' | 'shortcuts' | null>(null)
+  const [palette, setPalette] = useState<'commands' | 'shortcuts' | 'chapters' | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
+  // The chapter the inspector's notes stay on, or null to follow the open chapter.
+  const [pinned, setPinned] = useState<number | null>(null)
+  // The find bar is open while this is a number; each Find asks again with a new one.
+  const [find, setFind] = useState<number | null>(null)
   // On a narrow window the binder lies over the page (main.css), so it starts closed there.
   const [binderOpen, setBinderOpen] = useState(() => !narrow.matches)
   const [binderWidth, setBinderWidth] = useState(232)
@@ -111,9 +123,33 @@ function App(): React.JSX.Element {
     })
     return created
   })
-  // Words of each chapter opened since the book was: at first sight and now.
-  const session = useRef(new Map<number, { first: number; now: number }>())
+  // Notes save in their own queue: a note and a chapter never wait for, or replace, each other.
+  const [notesSave, setNotesSave] = useState<SaveState>('saved')
+  const [notesSaver] = useState(() => {
+    const created: Saver = createSaver((e) => {
+      if (e !== null) setNotesSave('failed')
+      else setTimeout(() => !created.pending() && setNotesSave('saved'))
+    })
+    const edit = created.edit
+    created.edit = (save) => {
+      setNotesSave('saving')
+      edit(save)
+    }
+    return created
+  })
+  // Words of each chapter changed since the book was opened: at first sight and now.
+  const session = useRef<Session>(new Map())
   const [sessionWords, setSessionWords] = useState(0)
+  // Chapter ids, most recently opened first, for Quick Open.
+  const [recentChapters, setRecentChapters] = useState<number[]>([])
+  // Counts of chapter files by id, while their file time is the same.
+  const statsCache = useRef(new Map<number, { mtime: number; stats: DocStats }>())
+  // The chapter files the last replacement preview would write.
+  const replacePlan = useRef<
+    { id: number; text: string; mtime: number; words: [number, number] }[]
+  >([])
+  // The inspector was resized and its width is not saved yet.
+  const widthChanged = useRef(false)
   // View size of the manuscript; never saved, and never changes the text size setting.
   const [zoom, setZoom] = useState(1)
   // The open chapter's front matter, last saved Markdown and file time. A rename changes the title,
@@ -131,6 +167,7 @@ function App(): React.JSX.Element {
     meta.current = { ...front, saved: toMarkdown(doc, front), mtime }
     latest.current = () => doc
     const { lang, dir } = front
+    setRecentChapters((old) => [id, ...old.filter((other) => other !== id)])
     setChapter({
       key: ++keys.current,
       id,
@@ -221,6 +258,9 @@ function App(): React.JSX.Element {
       setOpenCount((count) => count + 1)
       session.current.clear()
       setSessionWords(0)
+      setRecentChapters([])
+      statsCache.current.clear()
+      setPinned(null)
       await show(opened.book, opened.book.chapters[0])
     })
     // Main puts an opened book first and drops a recent book that failed to open.
@@ -244,19 +284,20 @@ function App(): React.JSX.Element {
     const onUnload = (event: BeforeUnloadEvent): void => {
       // Commits a chapter title that is still being typed.
       ;(document.activeElement as HTMLElement | null)?.blur()
-      if (!saver.pending()) return
+      if (!saver.pending() && !notesSaver.pending()) return
       event.preventDefault()
-      void saver.flush().then((saved) => {
-        if (!saved) {
+      void Promise.all([saver.flush(), notesSaver.flush()]).then((results) => {
+        if (results.includes(false)) {
           if (!window.confirm(strings[uiLang()].closeUnsaved)) return
           saver.discard()
+          notesSaver.discard()
         }
         window.close()
       })
     }
     window.addEventListener('beforeunload', onUnload)
     return () => window.removeEventListener('beforeunload', onUnload)
-  }, [saver])
+  }, [saver, notesSaver])
 
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme
@@ -294,6 +335,95 @@ function App(): React.JSX.Element {
   const changeSettings = (next: Values): void => {
     setSettings(next)
     window.api.settings.set(next).catch((e) => setError(message(e)))
+  }
+
+  // Shows the inspector on `tab`; the same tab again hides it, as its menu item is a checkbox.
+  const showTab = (tab: InspectorTab, toggle = true): void => {
+    setFocus(false)
+    const open = !(toggle && settings.inspector && settings.inspectorTab === tab)
+    changeSettings({ ...settings, inspector: open, inspectorTab: tab })
+  }
+
+  // Dragging resizes at once; the width is saved when it stops.
+  const setInspectorWidth = (inspectorWidth: number): void => {
+    widthChanged.current = true
+    setSettings((old) => ({ ...old, inspectorWidth }))
+  }
+  useEffect(() => {
+    if (!widthChanged.current) return
+    const timer = window.setTimeout(() => {
+      widthChanged.current = false
+      window.api.settings.set(settings).catch((e) => setError(message(e)))
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [settings])
+
+  // Counts of every chapter but the open one, from disk; a file read before is parsed again only
+  // if it changed.
+  const loadStats = useCallback(async (): Promise<{
+    stats: Map<number, DocStats>
+    skipped: number
+  }> => {
+    const stats = new Map<number, DocStats>()
+    let skipped = 0
+    if (!book) return { stats, skipped }
+    await saver.flush()
+    for (const id of book.chapters) {
+      if (id === chapter?.id) continue
+      try {
+        const { text, mtime } = await window.api.book.readChapter(id)
+        const cached = statsCache.current.get(id)
+        const counted = cached?.mtime === mtime ? cached.stats : chapterStats(text, book)
+        statsCache.current.set(id, { mtime, stats: counted })
+        stats.set(id, counted)
+      } catch {
+        skipped++
+      }
+    }
+    return { stats, skipped }
+  }, [book, chapter?.id, saver])
+
+  // Every chapter where `query` would be replaced, from the files as saved now.
+  const previewReplace = async (
+    of: Book,
+    query: string,
+    options: FindOptions,
+    by: string
+  ): Promise<ReplacePreview> => {
+    if (!(await saver.flush())) throw new Error(strings[uiLang()].replaceWaits)
+    const preview: ReplacePreview = { changes: [], skipped: [] }
+    replacePlan.current = []
+    for (const id of of.chapters) {
+      const { text, mtime } = await window.api.book.readChapter(id)
+      const result = replaceInChapter(text, of, query, options, by)
+      if (result.kind === 'skipped') preview.skipped.push(id)
+      if (result.kind !== 'change') continue
+      preview.changes.push({ id, count: result.count, samples: result.samples })
+      replacePlan.current.push({ id, text: result.text, mtime, words: result.words })
+    }
+    return preview
+  }
+
+  // Writes the previewed chapters, or none if any changed since: the open chapter included, as its
+  // unsaved text is saved first.
+  const applyReplace = async (of: Book): Promise<void> => {
+    const plan = replacePlan.current
+    setBusy(true)
+    try {
+      if (!(await saver.flush())) throw new Error(strings[uiLang()].replaceWaits)
+      await window.api.book.replaceChapters(
+        plan.map(({ id, text, mtime }) => ({ id, text, mtime }))
+      )
+      replacePlan.current = []
+      for (const { id, words } of plan) {
+        if (id !== chapter?.id) record(session.current, id, words[1], words[0])
+      }
+      setSessionWords(net(session.current))
+      // The open chapter shows its new text; its own count follows when it loads.
+      if (chapter && plan.some(({ id }) => id === chapter.id)) await show(of, chapter.id, false)
+    } finally {
+      setBusy(false)
+    }
   }
 
   // Back to the welcome screen, after the last save.
@@ -358,12 +488,8 @@ function App(): React.JSX.Element {
 
   const onWords = (id: number, count: number): void => {
     setWords(count)
-    const seen = session.current.get(id) ?? { first: count, now: count }
-    seen.now = count
-    session.current.set(id, seen)
-    let change = 0
-    for (const { first, now } of session.current.values()) change += now - first
-    setSessionWords(change)
+    record(session.current, id, count)
+    setSessionWords(net(session.current))
   }
 
   const keepMine = (): void => {
@@ -388,11 +514,13 @@ function App(): React.JSX.Element {
   const chapterName = (chapter && library?.titles[chapter.id]) || t.chapter(chapterIndex)
 
   const openSearch = (): void => {
-    setFocus(false)
-    setSearchOpen(true)
+    showTab('search', false)
     // Already open: back to its box.
-    document.querySelector<HTMLInputElement>('.search-panel input')?.focus()
+    document.querySelector<HTMLInputElement>('.book-search')?.focus()
   }
+
+  const inspectorOn = (tab: InspectorTab): boolean =>
+    settings.inspector && settings.inspectorTab === tab
 
   const goTo = (id: unknown): void => {
     if (book && typeof id === 'number' && book.chapters.includes(id) && id !== chapter?.id) {
@@ -453,9 +581,38 @@ function App(): React.JSX.Element {
     'file.exportPdf': { run: () => book && void exportPdf(book), enabled: studio },
     'file.exportDocx': { run: () => book && void exportDocx(book), enabled: studio },
     'file.exportEpub': { run: () => book && void exportEpub(book), enabled: studio },
-    'edit.find': { run: openSearch, enabled: studio },
+    'edit.find': { run: () => setFind((n) => (n ?? 0) + 1), enabled: editor !== null },
+    'edit.findInBook': { run: openSearch, enabled: studio },
     'view.binder': { run: () => setBinderOpen((on) => !on), enabled: studio, checked: binderOpen },
-    'view.search': { run: () => setSearchOpen((on) => !on), enabled: studio, checked: searchOpen },
+    'view.inspector': {
+      run: () => {
+        setFocus(false)
+        changeSettings({ ...settings, inspector: !settings.inspector })
+      },
+      enabled: studio,
+      checked: studio && settings.inspector
+    },
+    'view.notes': { run: () => showTab('notes'), enabled: studio, checked: inspectorOn('notes') },
+    'view.outline': {
+      run: () => showTab('outline'),
+      enabled: studio,
+      checked: inspectorOn('outline')
+    },
+    'view.statistics': {
+      run: () => showTab('statistics'),
+      enabled: studio,
+      checked: inspectorOn('statistics')
+    },
+    'view.search': {
+      run: () => showTab('search'),
+      enabled: studio,
+      checked: inspectorOn('search')
+    },
+    'view.typewriter': {
+      run: () => changeSettings({ ...settings, typewriter: !settings.typewriter }),
+      enabled: studio,
+      checked: settings.typewriter
+    },
     'view.statusBar': { run: () => setStatusBar((on) => !on), enabled: studio, checked: statusBar },
     'view.focus': { run: () => setFocus((on) => !on), enabled: studio, checked: focus },
     'view.zoomIn': {
@@ -511,6 +668,7 @@ function App(): React.JSX.Element {
     'navigate.first': { run: () => goTo(book?.chapters[0]), enabled: at > 0 },
     'navigate.last': { run: () => goTo(book?.chapters[last]), enabled: at >= 0 && at < last },
     'navigate.goto': { run: goTo, enabled: studio },
+    'navigate.quickOpen': { run: () => setPalette('chapters'), enabled: studio },
     'navigate.manuscript': {
       run: () => {
         setFocus(false)
@@ -563,7 +721,11 @@ function App(): React.JSX.Element {
 
   return (
     <StringsContext.Provider value={t}>
-      <div className="app h-screen" style={style} inert={busy}>
+      <div
+        className={`app h-screen ${settings.typewriter ? 'typewriter' : ''}`}
+        style={style}
+        inert={busy}
+      >
         {!library && (
           <Welcome
             uiLang={settings.uiLang}
@@ -596,10 +758,10 @@ function App(): React.JSX.Element {
                 title={book.title}
                 chapterTitle={chapterName}
                 binderOpen={binderOpen}
-                searchOpen={searchOpen}
+                inspectorOpen={settings.inspector}
                 onLibrary={goLibrary}
                 onBinder={() => setBinderOpen((open) => !open)}
-                onSearch={() => setSearchOpen((open) => !open)}
+                onInspector={() => changeSettings({ ...settings, inspector: !settings.inspector })}
                 onExport={() => setExportOpen(true)}
                 onFocus={() => setFocus(true)}
                 onSettings={() => setSettingsOpen(true)}
@@ -672,6 +834,8 @@ function App(): React.JSX.Element {
                     onEditor={onEditor}
                     onFormat={setFormat}
                     onContextMenu={() => void window.api.menu.popup('editor').catch(() => {})}
+                    find={find}
+                    onCloseFind={() => setFind(null)}
                   />
                 )}
                 {!focus && statusBar && (
@@ -681,21 +845,69 @@ function App(): React.JSX.Element {
                     count={book.chapters.length}
                     words={words}
                     session={sessionWords}
+                    goal={settings.sessionGoal}
+                    onSession={() => showTab('statistics', false)}
                     zoom={zoom}
                     onZoom={setZoom}
                   />
                 )}
               </main>
-              {searchOpen && !focus && (
-                <Search
-                  key={openCount}
-                  chapters={book.chapters}
-                  titles={library.titles}
-                  search={search}
-                  rebuild={rebuildIndex}
-                  onOpen={(id) => swap(() => show(book, id))}
-                  onClose={() => setSearchOpen(false)}
-                />
+              {settings.inspector && !focus && (
+                <Inspector
+                  tab={settings.inspectorTab}
+                  onTab={(inspectorTab) => changeSettings({ ...settings, inspectorTab })}
+                  width={settings.inspectorWidth}
+                  onWidth={setInspectorWidth}
+                  pinned={
+                    pinned === null
+                      ? null
+                      : library.titles[pinned] || t.chapter(book.chapters.indexOf(pinned) + 1)
+                  }
+                  onPin={() => setPinned((old) => (old === null ? (chapter?.id ?? null) : null))}
+                  onClose={() => changeSettings({ ...settings, inspector: false })}
+                >
+                  {settings.inspectorTab === 'notes' && chapter && (
+                    <Notes
+                      book={book}
+                      chapterId={pinned ?? chapter.id}
+                      chapterName={
+                        library.titles[pinned ?? chapter.id] ||
+                        t.chapter(book.chapters.indexOf(pinned ?? chapter.id) + 1)
+                      }
+                      saver={notesSaver}
+                      save={notesSave}
+                    />
+                  )}
+                  {settings.inspectorTab === 'outline' && editor && (
+                    <Outline key={chapter?.key} editor={editor} />
+                  )}
+                  {settings.inspectorTab === 'statistics' && (
+                    <Statistics
+                      editor={editor}
+                      chapters={book.chapters}
+                      titles={library.titles}
+                      openId={chapter?.id}
+                      load={loadStats}
+                      session={sessionWords}
+                      goal={settings.sessionGoal}
+                      onGoal={(sessionGoal) => changeSettings({ ...settings, sessionGoal })}
+                      onOpen={goTo}
+                    />
+                  )}
+                  {settings.inspectorTab === 'search' && (
+                    <Search
+                      key={openCount}
+                      chapters={book.chapters}
+                      titles={library.titles}
+                      search={search}
+                      rebuild={rebuildIndex}
+                      onOpen={(id) => swap(() => show(book, id))}
+                      preview={(query, options, by) => previewReplace(book, query, options, by)}
+                      apply={() => applyReplace(book)}
+                      readOnly={conflict}
+                    />
+                  )}
+                </Inspector>
               )}
             </div>
           </div>
@@ -705,6 +917,14 @@ function App(): React.JSX.Element {
           actions={actions}
           choices={choices}
           uiLang={settings.uiLang}
+          chapters={(book?.chapters ?? []).map((id, index) => ({
+            id,
+            title: library?.titles[id] || t.chapter(index + 1),
+            words: id === chapter?.id ? words : undefined
+          }))}
+          wordsOf={(id) => statsCache.current.get(id)?.stats.words}
+          recent={recentChapters}
+          onOpenChapter={goTo}
           onClose={() => setPalette(null)}
         />
         <Settings

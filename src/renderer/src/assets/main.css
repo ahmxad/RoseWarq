@@ -175,7 +175,7 @@ body,
   opacity: 1;
 }
 
-/* Narrow windows: the binder and the search panel lie over the page instead of squeezing it. */
+/* Narrow windows: the binder and the inspector lie over the page instead of squeezing it. */
 @media (max-width: 899px) {
   .binder {
     position: absolute;
@@ -186,13 +186,45 @@ body,
   }
 }
 @media (max-width: 1099px) {
-  .search-panel {
+  .inspector {
     position: absolute;
     inset-block: 0;
     inset-inline-end: 0;
     z-index: 20;
     box-shadow: var(--shadow);
   }
+}
+
+/* Typewriter mode: room below the last line, so it too can rise to the writing height. */
+.typewriter .paper {
+  padding-bottom: 50vh;
+}
+
+/* Find bar matches; the current one is stronger. Inline, so Nastaliq joins are not broken. */
+.find-match {
+  background: color-mix(in srgb, var(--warning) 22%, transparent);
+  border-radius: 2px;
+}
+.find-current {
+  background: color-mix(in srgb, var(--warning) 45%, transparent);
+  outline: 1px solid var(--warning);
+}
+
+/* Notes in the inspector: the book's fonts, a little smaller than the manuscript. */
+.notes-editor {
+  --zoom: 0.8;
+  min-height: 12rem;
+  cursor: text;
+}
+
+/* Outline headings in the book's fonts. */
+.outline-text[lang='ur'] {
+  font-family: var(--font-ur);
+  font-size: 14px;
+  line-height: 2;
+}
+.outline-text[lang='en'] {
+  font-family: var(--font-en), var(--font-ur);
 }
 
 /* Search snippets in the book's fonts. */

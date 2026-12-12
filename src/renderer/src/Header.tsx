@@ -5,10 +5,10 @@ interface Props {
   title: string
   chapterTitle: string
   binderOpen: boolean
-  searchOpen: boolean
+  inspectorOpen: boolean
   onLibrary: () => void
   onBinder: () => void
-  onSearch: () => void
+  onInspector: () => void
   onExport: () => void
   onFocus: () => void
   onSettings: () => void
@@ -57,7 +57,13 @@ function Header(props: Props): React.JSX.Element {
         </span>
       </div>
       <div className="ms-auto flex shrink-0 items-center gap-0.5">
-        {action('search', `${t.search} (${mod}F)`, props.onSearch, { expanded: props.searchOpen })}
+        {action(
+          'inspector',
+          `${props.inspectorOpen ? t.hideInspector : t.showInspector} (${mod}Alt+I)`,
+          props.onInspector,
+          { pressed: props.inspectorOpen },
+          'rtl:[&_svg]:-scale-x-100'
+        )}
         {action('export', t.export, props.onExport)}
         {action('focus', `${t.focus} (${mod}Shift+F)`, props.onFocus)}
         {action('settings', `${t.settings} (${mod},)`, props.onSettings)}
