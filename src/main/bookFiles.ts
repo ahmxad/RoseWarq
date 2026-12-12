@@ -196,7 +196,12 @@ export async function addChapter(root: string): Promise<number> {
 export async function setChapters(root: string, chapters: number[]): Promise<void> {
   const book = await readBook(root)
   const sorted = (ids: number[]): string => String([...ids].sort((a, b) => a - b))
-  if (!Array.isArray(chapters) || sorted(chapters) !== sorted(book.chapters)) {
+  // Ids must be numbers: ["1"] sorts like [1] but would break book.json.
+  if (
+    !Array.isArray(chapters) ||
+    !chapters.every(isId) ||
+    sorted(chapters) !== sorted(book.chapters)
+  ) {
     throw new Error('Not the same chapters')
   }
   await writeBook(root, { ...book, chapters })
