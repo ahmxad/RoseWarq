@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
 import { resolve } from 'path'
 import type { OpenedBook, RecentBook } from '../shared/types'
 import * as files from './bookFiles'
+import * as snapshots from './snapshots'
 import * as ipc from './ipc'
 import { openIndex, updateIndex } from './search'
 import { getSettings, updateSettings } from './settings'
@@ -115,5 +116,5 @@ export function registerBookHandlers(): void {
   handle('book:setFont', files.setFont)
   handle('book:readNote', files.readNote)
   handle('book:writeNote', files.writeNote)
-  handleChange('book:replaceChapters', files.replaceChapters)
+  handleChange('book:replaceChapters', snapshots.replaceChapters)
 }
