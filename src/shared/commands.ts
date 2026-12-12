@@ -37,9 +37,31 @@ export const commands = {
   'file.exportPdf': { group: 'file', en: 'Export PDF…', ur: 'PDF برآمد کریں…' },
   'file.exportDocx': { group: 'file', en: 'Export Word (DOCX)…', ur: 'ورڈ (DOCX) برآمد کریں…' },
   'file.exportEpub': { group: 'file', en: 'Export EPUB…', ur: 'EPUB برآمد کریں…' },
-  'edit.find': { group: 'edit', en: 'Find in Book', ur: 'کتاب میں تلاش', keys: 'Mod+F' },
+  'edit.find': {
+    group: 'edit',
+    en: 'Find and Replace in Chapter',
+    ur: 'باب میں تلاش اور تبدیلی',
+    keys: 'Mod+F'
+  },
+  // VS Code's key for search across files.
+  'edit.findInBook': {
+    group: 'edit',
+    en: 'Find and Replace in Book',
+    ur: 'کتاب میں تلاش اور تبدیلی',
+    keys: 'Mod+Shift+H'
+  },
   'view.binder': { group: 'view', en: 'Chapter Binder', ur: 'ابواب کا پینل', keys: 'Shift+F8' },
-  'view.search': { group: 'view', en: 'Search Panel', ur: 'تلاش کا پینل' },
+  'view.inspector': {
+    group: 'view',
+    en: 'Inspector',
+    ur: 'معلوماتی پینل',
+    keys: 'Mod+Alt+I'
+  },
+  'view.notes': { group: 'view', en: 'Notes', ur: 'نوٹس' },
+  'view.outline': { group: 'view', en: 'Outline', ur: 'خاکہ' },
+  'view.statistics': { group: 'view', en: 'Statistics and Goal', ur: 'اعداد و شمار اور ہدف' },
+  'view.search': { group: 'view', en: 'Search', ur: 'تلاش' },
+  'view.typewriter': { group: 'view', en: 'Typewriter Mode', ur: 'ٹائپ رائٹر موڈ' },
   'view.statusBar': { group: 'view', en: 'Status Bar', ur: 'اسٹیٹس بار' },
   'view.focus': { group: 'view', en: 'Focus Mode', ur: 'یکسوئی موڈ', keys: 'Mod+Shift+F' },
   'view.zoomIn': { group: 'view', en: 'Zoom In', ur: 'بڑا کریں', keys: 'Mod+=' },
@@ -125,6 +147,12 @@ export const commands = {
   'navigate.next': { group: 'navigate', en: 'Next Chapter', ur: 'اگلا باب', keys: 'Mod+PageDown' },
   'navigate.first': { group: 'navigate', en: 'First Chapter', ur: 'پہلا باب' },
   'navigate.last': { group: 'navigate', en: 'Last Chapter', ur: 'آخری باب' },
+  'navigate.quickOpen': {
+    group: 'navigate',
+    en: 'Quick Open Chapter…',
+    ur: 'باب فوراً کھولیں…',
+    keys: 'Mod+P'
+  },
   'navigate.goto': { group: 'navigate', en: 'Go to Chapter', ur: 'باب پر جائیں', arg: true },
   'navigate.manuscript': { group: 'navigate', en: 'Return to Manuscript', ur: 'مسودے پر واپس' },
   'tools.palette': {
