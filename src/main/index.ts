@@ -50,7 +50,19 @@ async function createWindow(): Promise<void> {
   }
 }
 
+// One copy of the app per profile: starting it again brings the open window forward instead, so
+// two copies never edit the same book.
+const primary = app.requestSingleInstanceLock()
+if (!primary) app.quit()
+app.on('second-instance', () => {
+  const window = BrowserWindow.getAllWindows()[0]
+  if (!window) return
+  if (window.isMinimized()) window.restore()
+  window.focus()
+})
+
 app.whenReady().then(() => {
+  if (!primary) return
   electronApp.setAppUserModelId('org.rosewarq.app')
   // Packaged macOS builds take the dock icon from icon.icns; in dev it would be Electron's.
   if (is.dev) app.dock?.setIcon(icon)
