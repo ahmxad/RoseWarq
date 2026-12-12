@@ -34,7 +34,8 @@ const en = {
   renameHint: 'Double-click or F2 to rename. Alt+↑/↓ to move.',
   search: 'Search',
   searchBook: 'Search the book',
-  searchHint: 'Finds words in every chapter. Different spellings of ی, ک and ہ match each other.',
+  searchHint:
+    'Finds words in every chapter. Arabic and Urdu forms of the same letter match each other.',
   searching: 'Searching…',
   noMatches: 'No matches',
   searchFailed: 'Search failed',
@@ -130,7 +131,8 @@ const ur: Strings = {
   renameHint: 'نام بدلنے کے لیے ڈبل کلک یا F2۔ ترتیب کے لیے Alt+↑/↓۔',
   search: 'تلاش',
   searchBook: 'کتاب میں تلاش کریں',
-  searchHint: 'ہر باب میں الفاظ ڈھونڈتا ہے۔ ی، ک اور ہ کی مختلف شکلیں ایک دوسرے سے مل جاتی ہیں۔',
+  searchHint:
+    'ہر باب میں الفاظ ڈھونڈتا ہے۔ ایک ہی حرف کی عربی اور اردو شکلیں ایک دوسرے سے مل جاتی ہیں۔',
   searching: 'تلاش جاری ہے…',
   noMatches: 'کچھ نہیں ملا',
   searchFailed: 'تلاش نہیں ہو سکی',
