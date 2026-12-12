@@ -1,0 +1,114 @@
+// DOCX and EPUB are structured files: check what is inside them, not only that they exist.
+// The golden book: chapter 2 (English, with an Urdu paragraph) comes before chapter 1 (Urdu).
+import { readFile } from 'fs/promises'
+import { join } from 'path'
+import { describe, expect, it } from 'vitest'
+import { readBook } from '../../src/main/bookFiles'
+import { bookDocx } from '../../src/renderer/src/export/docx'
+import { bookEpub, type FontFile } from '../../src/renderer/src/export/epub'
+import { docxParagraphs, epubFiles, zipFirstName } from '../support/exports'
+import { chapterFile } from '../support/factories'
+
+const golden = join(__dirname, '../fixtures/books/v1-mixed')
+const fonts = join(__dirname, '../../src/renderer/src/assets/fonts')
+
+async function goldenBook(): Promise<{
+  book: Awaited<ReturnType<typeof readBook>>
+  texts: string[]
+}> {
+  const book = await readBook(golden)
+  const texts = await Promise.all(
+    book.chapters.map((id) => readFile(join(golden, chapterFile(id)), 'utf8'))
+  )
+  return { book, texts }
+}
+
+describe('DOCX', () => {
+  it('has the paragraphs in book order, each with its direction and language', async () => {
+    const { book, texts } = await goldenBook()
+    const paragraphs = docxParagraphs(await bookDocx(texts, book))
+    const text = paragraphs.map((p) => p.text).filter(Boolean)
+    expect(text).toEqual([
+      'A heading',
+      'Plain text with bold and italic.',
+      'اردو کا ایک پیراگراف۔',
+      'one',
+      'two',
+      'گاؤں',
+      'یہ ایک چھوٹا سا گاؤں تھا، جہاں لوگ صبح سویرے اٹھتے تھے۔',
+      'The village was small, and everyone knew the way to the river.',
+      'پہلی بات',
+      'second point',
+      'اقتباس'
+    ])
+    const find = (start: string): (typeof paragraphs)[number] =>
+      paragraphs.find((p) => p.text.startsWith(start))!
+    expect(find('A heading').bidi).toBe(false)
+    expect(find('اردو کا').bidi).toBe(true)
+    expect(find('اردو کا').rtlRuns).toEqual(['اردو کا ایک پیراگراف۔'])
+    expect(find('The village').bidi).toBe(false)
+    expect(find('The village').rtlRuns).toEqual([])
+    expect(find('گاؤں').bidi).toBe(true)
+    for (const p of paragraphs.filter((p) => p.text)) {
+      expect(p.langs, p.text).toEqual(['w:val="en-US" w:bidi="ur-PK"'])
+    }
+  })
+})
+
+describe('EPUB', () => {
+  async function goldenEpub(): Promise<{ file: Uint8Array; files: Record<string, string> }> {
+    const { book, texts } = await goldenBook()
+    const font: FontFile = {
+      name: 'NotoNastaliqUrdu.ttf',
+      type: 'font/ttf',
+      data: new Uint8Array(await readFile(join(fonts, 'NotoNastaliqUrdu.ttf')))
+    }
+    const file = bookEpub(texts, book, [font])
+    return { file, files: epubFiles(file) }
+  }
+
+  it('starts with an uncompressed mimetype and points to the package', async () => {
+    const { file, files } = await goldenEpub()
+    expect(zipFirstName(file)).toBe('mimetype')
+    expect(files.mimetype).toBe('application/epub+zip')
+    expect(files['META-INF/container.xml']).toContain('full-path="EPUB/content.opf"')
+  })
+
+  it('declares the language, right-to-left reading and the chapters in book order', async () => {
+    const opf = (await goldenEpub()).files['EPUB/content.opf']
+    expect(opf).toMatch(/<package [^>]*xml:lang="ur" dir="rtl"/)
+    expect(opf).toContain('<dc:language>ur</dc:language>')
+    expect(opf).toContain('<dc:title>دو زبانیں</dc:title>')
+    expect(opf).toContain('<spine page-progression-direction="rtl">')
+    expect([...opf.matchAll(/<itemref idref="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      'chapter-1',
+      'chapter-2',
+      'licenses'
+    ])
+    // Every manifest item is in the file.
+    const { files } = await goldenEpub()
+    for (const [, href] of opf.matchAll(/<item [^>]*href="([^"]+)"/g)) {
+      expect(files[`EPUB/${href}`], href).toBeDefined()
+    }
+  })
+
+  it('gives each chapter its own direction and language, and each paragraph that differs', async () => {
+    const { files } = await goldenEpub()
+    const first = files['EPUB/chapter-1.xhtml']
+    const second = files['EPUB/chapter-2.xhtml']
+    // chapter-1 is the book's first chapter, id 2: English.
+    expect(first).toMatch(/<html [^>]*xml:lang="en" lang="en" dir="ltr"/)
+    expect(first).toContain('<h1>Chapter Two</h1>')
+    expect(first).toContain('<p dir="rtl" xml:lang="ur" lang="ur">اردو کا ایک پیراگراف۔</p>')
+    expect(second).toMatch(/<html [^>]*xml:lang="ur" lang="ur" dir="rtl"/)
+    expect(second).toContain('<h1>پہلا باب: &quot;گاؤں&quot;</h1>')
+    expect(second).toContain('<strong>چھوٹا</strong>')
+  })
+
+  it('embeds the Nastaliq font with its license', async () => {
+    const { files } = await goldenEpub()
+    expect(files['EPUB/fonts/NotoNastaliqUrdu.ttf']).toMatch(/^<\d+ bytes>$/)
+    expect(files['EPUB/style.css']).toContain("font-family: 'Noto Nastaliq Urdu'")
+    expect(files['EPUB/licenses.xhtml']).toContain('SIL OPEN FONT LICENSE')
+  })
+})
