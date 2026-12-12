@@ -71,6 +71,7 @@ function App(): React.JSX.Element {
   const [exportOpen, setExportOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [binderOpen, setBinderOpen] = useState(true)
+  const [binderWidth, setBinderWidth] = useState(232)
   // The open chapter's word count, from the editor.
   const [words, setWords] = useState(0)
   // HTML of every chapter, only while a PDF is being made.
@@ -401,6 +402,8 @@ function App(): React.JSX.Element {
                   onRename={(title) => chapter && rename(chapter.id, title)}
                   onMove={(offset) => chapter && move(book, chapter.id, offset)}
                   onAdd={() => addChapter(book)}
+                  width={binderWidth}
+                  onWidth={setBinderWidth}
                 />
               )}
               <main className="flex min-w-0 flex-1 flex-col">
