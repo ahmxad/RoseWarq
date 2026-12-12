@@ -103,7 +103,16 @@ const en = {
   closeUnsaved: 'Could not save. Close and lose the latest changes?',
   chaptersShort: 'Chapters',
   wordsShort: 'Words',
-  languageShort: 'Language'
+  languageShort: 'Language',
+  palette: 'Commands',
+  shortcuts: 'Keyboard shortcuts',
+  findCommand: 'Type a command',
+  filterShortcuts: 'Filter shortcuts',
+  noCommands: 'No matching commands',
+  keysUndo: 'Undo',
+  keysRedo: 'Redo',
+  keysMoveChapter: 'Move the chapter (in the chapter list)',
+  keysEscape: 'Close a dialog or leave focus mode'
 }
 
 export type Strings = typeof en
@@ -208,7 +217,16 @@ const ur: Strings = {
   closeUnsaved: 'محفوظ نہیں ہو سکا۔ بند کریں اور آخری تبدیلیاں کھو دیں؟',
   chaptersShort: 'ابواب',
   wordsShort: 'الفاظ',
-  languageShort: 'زبان'
+  languageShort: 'زبان',
+  palette: 'کمانڈز',
+  shortcuts: 'کی بورڈ شارٹ کٹس',
+  findCommand: 'کمانڈ لکھیں',
+  filterShortcuts: 'شارٹ کٹ تلاش کریں',
+  noCommands: 'کوئی کمانڈ نہیں ملی',
+  keysUndo: 'واپس کریں',
+  keysRedo: 'دوبارہ کریں',
+  keysMoveChapter: 'باب آگے پیچھے کریں (ابواب کی فہرست میں)',
+  keysEscape: 'ڈائیلاگ بند کریں یا یکسوئی موڈ سے نکلیں'
 }
 
 export const strings: Record<UiLang, Strings> = { en, ur }

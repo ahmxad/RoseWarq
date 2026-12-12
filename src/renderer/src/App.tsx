@@ -11,7 +11,7 @@ import {
   type UiLang,
   validSettings
 } from '../../shared/settings'
-import type { Book, ExportKind, OpenedBook, SearchResults } from '../../shared/types'
+import type { Book, ExportKind, MenuState, OpenedBook, SearchResults } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
 import { createSaver, type Saver } from './book/saver'
 import Sidebar from './book/Sidebar'
@@ -21,6 +21,7 @@ import Editor from './editor/Editor'
 import type { Format } from './editor/format'
 import ExportDialog from './export/ExportDialog'
 import { chapterHtml } from './export/print'
+import Palette from './Palette'
 import Search from './Search'
 import Header from './Header'
 import Settings from './Settings'
@@ -78,6 +79,7 @@ function App(): React.JSX.Element {
   // Another program changed the open chapter; editing waits for the user's choice.
   const [conflict, setConflict] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [palette, setPalette] = useState<'commands' | 'shortcuts' | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   // On a narrow window the binder lies over the page (main.css), so it starts closed there.
@@ -505,33 +507,36 @@ function App(): React.JSX.Element {
       },
       enabled: editor !== null
     },
+    'tools.palette': { run: () => setPalette('commands') },
+    'tools.shortcuts': { run: () => setPalette('shortcuts') },
     'tools.settings': { run: () => setSettingsOpen(true) }
   }
 
+  const choices: MenuState['choices'] = {
+    'file.openRecent': {
+      items: settings.recent.map((folder) => ({ value: folder, label: folder }))
+    },
+    'view.theme': {
+      items: themes.map((theme) => ({ value: theme, label: t.themes[theme] })),
+      current: settings.theme
+    },
+    'format.font': {
+      items: englishFonts.map((font) => ({ value: font, label: font.replace(' Variable', '') })),
+      current: book?.font
+    },
+    'navigate.goto': {
+      items: (book?.chapters ?? []).map((id, index) => ({
+        value: id,
+        label: `${index + 1}. ${library?.titles[id] || t.chapter(index + 1)}`
+      })),
+      current: chapter?.id
+    }
+  }
   useCommands(actions, busy, {
     uiLang: settings.uiLang,
     canUndo: !writable || (format?.canUndo ?? true),
     canRedo: !writable || (format?.canRedo ?? true),
-    choices: {
-      'file.openRecent': {
-        items: settings.recent.map((folder) => ({ value: folder, label: folder }))
-      },
-      'view.theme': {
-        items: themes.map((theme) => ({ value: theme, label: t.themes[theme] })),
-        current: settings.theme
-      },
-      'format.font': {
-        items: englishFonts.map((font) => ({ value: font, label: font.replace(' Variable', '') })),
-        current: book?.font
-      },
-      'navigate.goto': {
-        items: (book?.chapters ?? []).map((id, index) => ({
-          value: id,
-          label: `${index + 1}. ${library?.titles[id] || t.chapter(index + 1)}`
-        })),
-        current: chapter?.id
-      }
-    }
+    choices
   })
 
   // Stable, so the editor reports itself once.
@@ -681,6 +686,13 @@ function App(): React.JSX.Element {
             </div>
           </div>
         )}
+        <Palette
+          mode={palette}
+          actions={actions}
+          choices={choices}
+          uiLang={settings.uiLang}
+          onClose={() => setPalette(null)}
+        />
         <Settings
           open={settingsOpen}
           settings={settings}
