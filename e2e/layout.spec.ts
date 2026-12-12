@@ -54,7 +54,7 @@ test('Given the inspector open on each tab, no window size scrolls sideways and 
       [width, height]
     )
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width)
-    for (const tab of ['Notes', 'Outline', 'Statistics', 'Search']) {
+    for (const tab of ['Notes', 'Outline', 'Statistics', 'Search', 'Snapshots']) {
       await inspector.getByRole('tab', { name: tab }).click()
       // Nothing wider than the window, and nothing scrolled sideways to show it.
       const sideways = await page.evaluate(() => [
