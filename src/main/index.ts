@@ -8,11 +8,7 @@ import { registerExportHandlers } from './export'
 import { registerMenuHandlers } from './menu'
 import { registerSearchHandlers } from './search'
 import { getSettings, registerSettingsHandlers } from './settings'
-import type { Theme } from '../shared/settings'
-
-// The page background of each theme (--canvas in main.css), painted before the page loads.
-// The page also gets the theme in its URL, so its first frame already has the right colors.
-const backgrounds: Record<Theme, string> = { light: '#ecebe5', dark: '#171b1a', sepia: '#e9e0d0' }
+import { backgrounds, chromeOptions } from './window'
 
 async function createWindow(): Promise<void> {
   const { theme } = await getSettings()
@@ -22,7 +18,9 @@ async function createWindow(): Promise<void> {
     minWidth: 720,
     minHeight: 500,
     show: false,
+    // The page also gets the theme in its URL, so its first frame already has the right colors.
     backgroundColor: backgrounds[theme],
+    ...chromeOptions(process.platform, theme),
     // Packaged Windows builds take the taskbar icon from the exe's icon.ico; in dev it is Electron's.
     ...(process.platform === 'linux' || (process.platform === 'win32' && is.dev) ? { icon } : {}),
     webPreferences: {
@@ -51,8 +49,8 @@ async function createWindow(): Promise<void> {
   }
 }
 
-// KDE Plasma and other desktops with a global menu service take Electron's menu out of the
-// window; without a global menu widget in the panel it is then nowhere. Keep it in the window.
+// KDE Plasma and other desktops with a global menu service would also show the menu in their
+// panel, beside the title bar's own. Keep it in the window, where it stays hidden (menu.ts).
 // Read when a window is created.
 if (process.platform === 'linux') process.env['ELECTRON_FORCE_WINDOW_MENU_BAR'] = '1'
 

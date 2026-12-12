@@ -10,9 +10,10 @@ import {
   isCommandId,
   label
 } from '../shared/commands'
-import { type UiLang, uiLangs } from '../shared/settings'
+import { themes, type UiLang, uiLangs } from '../shared/settings'
 import type { MenuChoice, MenuState } from '../shared/types'
 import * as ipc from './ipc'
+import { overlayColors } from './window'
 
 type Item = MenuItemConstructorOptions
 type Send = (message: CommandMessage) => void
@@ -355,17 +356,29 @@ export function registerMenuHandlers(): void {
   const mac = process.platform === 'darwin'
   let state = validMenuState(null)
   let built = ''
+  let overlay = ''
   ipc.handle('menu:state', (event, raw: unknown) => {
     state = validMenuState(raw)
-    // Focus mode is the manuscript alone; Alt still shows the bar on Windows and Linux.
-    BrowserWindow.fromWebContents(event.sender)?.setMenuBarVisibility(
-      !state.checked.includes('view.focus')
-    )
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (window && !mac) {
+      // The window buttons keep the color of the bar under them.
+      const theme = themes.find((name) => name === state.choices['view.theme']?.current)
+      const colors = JSON.stringify(
+        overlayColors(theme ?? 'light', state.checked.includes('view.focus'))
+      )
+      if (theme && colors !== overlay) {
+        overlay = colors
+        window.setTitleBarOverlay(JSON.parse(colors))
+      }
+    }
     const json = JSON.stringify(state)
     if (json === built) return
     built = json
     const send = commandSender(event.sender)
     Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(state, mac, send)))
+    // The page's title bar shows the menus (as popups of this menu), so the window has no bar.
+    // After each rebuild, which puts the bar back; hidden later, it would resize the page.
+    if (!mac) window?.setMenuBarVisibility(false)
   })
   ipc.handle('menu:popup', (event, kind: unknown, id: unknown, x: unknown, y: unknown) => {
     const window = BrowserWindow.fromWebContents(event.sender) ?? undefined
