@@ -1,0 +1,142 @@
+// The renderer is not trusted: each handler must refuse arguments of the wrong type or shape
+// before it touches a file. A fresh main process per file, so "no book open" is tested first.
+import { readdir, readFile } from 'fs/promises'
+import { join } from 'path'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { registerBookHandlers } from '../../src/main/book'
+import { registerExportHandlers } from '../../src/main/export'
+import { registerSearchHandlers } from '../../src/main/search'
+import { registerSettingsHandlers } from '../../src/main/settings'
+import { defaults, type Settings } from '../../src/shared/settings'
+import { tempDir } from '../support/tempDir'
+
+const electron = await vi.hoisted(() => import('../support/electron').then((m) => m.fakeElectron()))
+vi.mock('electron', () => electron.module)
+const { invoke } = electron
+
+beforeAll(() => {
+  registerBookHandlers()
+  registerExportHandlers()
+  registerSearchHandlers()
+  registerSettingsHandlers()
+})
+
+const bookOps: [string, ...unknown[]][] = [
+  ['book:readChapter', 1],
+  ['book:writeChapter', 1, 'x', false],
+  ['book:renameChapter', 1, 'x'],
+  ['book:addChapter'],
+  ['book:setChapters', [1]],
+  ['book:setFont', 'x']
+]
+
+async function openBook(): Promise<string> {
+  electron.userData ||= await tempDir()
+  const folder = await tempDir()
+  electron.chooseFolder(folder)
+  await invoke('book:create', 'ur', 'کتاب', 'Lora Variable')
+  await invoke('book:addChapter')
+  await invoke('search:query', 'x')
+  return folder
+}
+
+describe('Given no open book', () => {
+  it('refuses every book operation and searches nothing', async () => {
+    for (const [channel, ...args] of bookOps) {
+      await expect(invoke(channel, ...args), channel).rejects.toThrow('No book is open')
+    }
+    expect(await invoke('search:query', 'x')).toEqual({ results: [], skipped: 0 })
+    await expect(invoke('search:rebuild')).rejects.toThrow('No book is open')
+  })
+})
+
+describe('Given an open book', () => {
+  const badIds = ['1', -1, 0, 1.5, 2 ** 53, Number.NaN, null, {}, [1], '../book.json', 3]
+
+  it('refuses chapter ids that book.json does not list', async () => {
+    await openBook()
+    for (const id of badIds) {
+      await expect(invoke('book:readChapter', id), String(id)).rejects.toThrow('Unknown chapter')
+      await expect(invoke('book:writeChapter', id, 'x', false), String(id)).rejects.toThrow()
+    }
+  })
+
+  it('refuses text, titles and fonts that are not strings, and leaves the files alone', async () => {
+    const folder = await openBook()
+    const before = await readFile(join(folder, 'chapters', '0001.md'), 'utf8')
+    const book = await readFile(join(folder, 'book.json'), 'utf8')
+    for (const value of [null, 1, {}, ['x'], new Uint8Array(1)]) {
+      await expect(invoke('book:writeChapter', 1, value, false)).rejects.toThrow('Nothing to save')
+      await expect(invoke('book:renameChapter', 1, value)).rejects.toThrow('Not a title')
+      await expect(invoke('book:setFont', value)).rejects.toThrow('Not a font')
+    }
+    expect(await readFile(join(folder, 'chapters', '0001.md'), 'utf8')).toBe(before)
+    expect(await readFile(join(folder, 'book.json'), 'utf8')).toBe(book)
+  })
+
+  it('reorders only the same chapters', async () => {
+    const folder = await openBook()
+    for (const order of [[1], [1, 1, 2], [1, 2, 3], 'x', null, { 0: 1, 1: 2 }]) {
+      await expect(invoke('book:setChapters', order), JSON.stringify(order)).rejects.toThrow(
+        'Not the same chapters'
+      )
+    }
+    expect(JSON.parse(await readFile(join(folder, 'book.json'), 'utf8')).chapters).toEqual([1, 2])
+  })
+
+  it('opens only folders from the recent list', async () => {
+    const folder = await openBook()
+    for (const path of ['/', join(folder, '..'), `${folder}/`, 1, null]) {
+      await expect(invoke('book:openRecent', path), String(path)).rejects.toThrow(
+        'Not a recent book'
+      )
+    }
+  })
+
+  it('creates books only in a known language with string title and font', async () => {
+    const folder = await tempDir()
+    for (const args of [
+      ['fr', 'x', 'f'],
+      ['ur', {}, 'f'],
+      ['ur', 'x', 7],
+      [null, 'x', 'f']
+    ]) {
+      electron.chooseFolder(folder)
+      await expect(invoke('book:create', ...args), JSON.stringify(args)).rejects.toThrow()
+    }
+    expect(await readdir(folder)).toEqual([])
+  })
+})
+
+describe('Given hostile payloads on the other channels', () => {
+  it('takes any settings payload and keeps only valid values', async () => {
+    electron.userData ||= await tempDir()
+    const hostile = [
+      null,
+      'dark',
+      { theme: 'x'.repeat(100_000), fontSize: '20', recent: ['/etc'] },
+      JSON.parse('{"__proto__": {"theme": "dark"}, "constructor": 1}')
+    ]
+    for (const value of hostile) {
+      const saved = await invoke<Settings>('settings:set', value)
+      expect({ ...saved, recent: [] }).toEqual(defaults)
+      expect(saved.recent).not.toContain('/etc')
+    }
+  })
+
+  it('searches any query as text, and refuses unknown export kinds and payloads', async () => {
+    await openBook()
+    for (const query of [{}, ['a'], 1, null, '"', 'NEAR(a b)', 'a OR b', '*']) {
+      await expect(invoke('search:query', query), String(query)).resolves.toBeDefined()
+    }
+    for (const kind of ['__proto__', 'constructor', 'toString', 'html', null]) {
+      await expect(invoke('export:choose', 'x', kind), String(kind)).rejects.toThrow(
+        'Unknown export'
+      )
+    }
+    expect(electron.saveDialog).not.toHaveBeenCalled()
+    for (const data of ['text', [1, 2], { length: 1 }, new ArrayBuffer(1), null]) {
+      await expect(invoke('export:docx', data)).rejects.toThrow('Not a document')
+    }
+  })
+})
