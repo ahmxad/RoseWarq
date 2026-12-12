@@ -24,7 +24,7 @@
 }
 :root {
   /* The app's own labels use the system's font; only the manuscript uses the book's fonts. */
-  --font-ui: system-ui, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', sans-serif;
+  --font-ui: 'UI Arabic', system-ui, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', sans-serif;
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-ui);
@@ -90,6 +90,17 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --shadow-overlay: var(--shadow);
+}
+
+/* The system's Naskh fonts look small next to Latin labels of the same size: Urdu labels get a
+   size closer to theirs. Only installed fonts, nothing is loaded. */
+@font-face {
+  font-family: 'UI Arabic';
+  src:
+    local('Segoe UI'), local('Geeza Pro'), local('Noto Sans Arabic'),
+    local('NotoSansArabic-Regular'), local('PakType Naskh Basic');
+  size-adjust: 115%;
+  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
 }
 
 @font-face {
