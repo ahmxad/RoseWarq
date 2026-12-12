@@ -38,7 +38,7 @@ export interface SearchResults {
   skipped: number
 }
 
-export type ExportKind = 'pdf' | 'docx'
+export type ExportKind = 'pdf' | 'docx' | 'epub'
 
 export interface Api {
   book: {
@@ -71,6 +71,8 @@ export interface Api {
     pdf: () => Promise<void>
     // Writes a built .docx file to the chosen file.
     docx: (data: Uint8Array) => Promise<void>
+    // Writes a built .epub file to the chosen file.
+    epub: (data: Uint8Array) => Promise<void>
   }
   search: {
     // The best matching chapters, at most 50; every word must match a word or word start.
