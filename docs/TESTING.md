@@ -178,8 +178,12 @@ The IPC sender check follows Electron's security checklist. The page is the `fil
 
 Automated (the E2E test names use these words):
 
-- Given an empty folder, when the writer creates an English or Urdu book, then a version 1 book
-  opens at chapter 1. (`manuscript`, `book-lifecycle`)
+- Given a title and a place to keep it, when the writer creates an English or Urdu book, then a
+  new folder with that title holds a version 1 book, which opens at chapter 1. With no title the
+  form asks for one; a folder of that name already there is refused and left unchanged.
+  (`manuscript`, `welcome`, `book-lifecycle`, `bookFiles`)
+- Given the welcome screen, when the writer opens the help (i), then five steps explain where books
+  are kept, in English and Urdu, from the keyboard. (`accessibility`)
 - Given an Urdu book, when the writer types Urdu and presses Enter, then the next paragraph stays
   right to left; an English line turns left to right and Enter keeps that. (`manuscript`)
 - Given a paragraph, when the writer applies bold, italic, a heading, a list, a quote and a
@@ -212,6 +216,8 @@ reviewed by a native speaker.
 | **Writing** | | | | | |
 | Create an English book without instructions | | | | | |
 | Create an Urdu book | | | | | |
+| Without help, the (i) dialog explains how to create and reopen a book (English and Urdu) | | | | | |
+| On Windows and macOS: the picker opens in Documents and its button reads "Create book here" | | | | | |
 | Pure Urdu text: joins, dots and stacks look right (Nastaliq) | | | | | |
 | Nastaliq lines do not touch at the default line height | | | | | |
 | Pure English text | | | | | |
