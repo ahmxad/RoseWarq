@@ -19,9 +19,14 @@ type Send = (message: CommandMessage) => void
 
 const checkboxes = new Set<CommandId>([
   'view.binder',
+  'view.inspector',
+  'view.notes',
+  'view.outline',
+  'view.statistics',
   'view.search',
   'view.statusBar',
   'view.focus',
+  'view.typewriter',
   'format.bold',
   'format.italic',
   'format.quote',
@@ -213,13 +218,19 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
       },
       ...(mac ? [] : [separator, role('quit')])
     ]),
-    group('edit', [...editRoles(), separator, item('edit.find')]),
+    group('edit', [...editRoles(), separator, item('edit.find'), item('edit.findInBook')]),
     group('view', [
       item('view.binder'),
-      item('view.search'),
+      item('view.inspector'),
       item('view.statusBar'),
       separator,
+      item('view.notes'),
+      item('view.outline'),
+      item('view.statistics'),
+      item('view.search'),
+      separator,
       item('view.focus'),
+      item('view.typewriter'),
       { role: 'togglefullscreen', label: word('togglefullscreen') },
       separator,
       item('view.zoomIn'),
@@ -262,6 +273,8 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
       item('book.rebuildIndex')
     ]),
     group('navigate', [
+      item('navigate.quickOpen'),
+      separator,
       item('navigate.previous'),
       item('navigate.next'),
       item('navigate.first'),
