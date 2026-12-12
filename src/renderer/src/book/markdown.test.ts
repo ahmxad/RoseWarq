@@ -120,6 +120,14 @@ describe('chapter Markdown', () => {
       dir: 'rtl'
     })
     expect(meta).toEqual({ title: 'x', lang: 'ur', dir: 'rtl' })
+    // Quoted, as YAML tools may write it, or unknown: the book's language, never the raw text.
+    for (const lang of ['"ur"', 'fr', 'ur" onload="x']) {
+      const quoted = fromMarkdown(`---\ntitle: x\nlang: ${lang}\ndir: rtl\n---\nمتن`, {
+        lang: 'en',
+        dir: 'ltr'
+      })
+      expect(quoted.meta.lang).toBe('en')
+    }
     const unclosed = fromMarkdown('---\ntitle: x\nمتن', { lang: 'en', dir: 'ltr' })
     expect(unclosed.meta).toEqual({ title: '', lang: 'en', dir: 'ltr' })
   })

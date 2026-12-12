@@ -4,6 +4,7 @@ import Paragraph from '@tiptap/extension-paragraph'
 import { MarkdownManager } from '@tiptap/markdown'
 import StarterKit from '@tiptap/starter-kit'
 import { frontMatter, readTitle, splitChapter } from '../../../shared/frontMatter'
+import languages from '../../../shared/languages.json'
 import type { Dir } from '../../../shared/types'
 
 export interface ChapterMeta {
@@ -159,9 +160,11 @@ export function fromMarkdown(
     )
   }
   const dir = values.get('dir')
+  const lang = values.get('lang')
   const meta: ChapterMeta = {
     title: readTitle(text),
-    lang: values.get('lang') || fallback.lang,
+    // Only a known code: the value goes into exported XML and HTML as it is.
+    lang: languages.some((l) => l.code === lang) ? lang! : fallback.lang,
     dir: dir === 'ltr' || dir === 'rtl' ? dir : fallback.dir
   }
 
