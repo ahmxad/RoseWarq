@@ -206,7 +206,9 @@ describe('Given a hand-edited book.json that lists a chapter twice', () => {
     await expect(invoke('book:open')).rejects.toThrow(
       'book.json lists chapter 2 more than once; remove one to open the book'
     )
-    await expect(invoke('book:openRecent', folder)).rejects.toThrow('removed from recent')
+    await expect(invoke('book:openRecent', folder)).rejects.toThrow(
+      'lists chapter 2 more than once; remove one to open the book It was removed from recent books.'
+    )
     expect(await readFile(join(folder, 'book.json'), 'utf8')).toBe(text)
     for (const [index, id] of [1, 2].entries()) {
       expect(await readFile(join(folder, chapterFile(id)))).toEqual(chapters[index])

@@ -84,9 +84,13 @@ export function registerBookHandlers(): void {
     if (!(await getSettings()).recent.includes(folder)) throw new Error('Not a recent book')
     try {
       return await load(folder, files.openBook)
-    } catch {
+    } catch (error) {
       await updateSettings((old) => ({ ...old, recent: old.recent.filter((f) => f !== folder) }))
-      throw new Error(`Could not open ${folder}, so it was removed from recent books.`)
+      // The reason stays: it often says how to fix the book.
+      throw new Error(
+        `Could not open ${folder}: ${(error as Error).message} It was removed from recent books.`,
+        { cause: error }
+      )
     }
   })
   // Title and language of each recent book, for the welcome screen. Reads only; a book that cannot
