@@ -1,0 +1,141 @@
+// Launches the real app with its own profile folder, collects errors from both processes, and
+// keeps a trace and screenshot of a failed test. Native dialogs are answered in the main process
+// by replacing `dialog` methods for that run: nothing in the app changes for tests.
+import {
+  _electron,
+  test as base,
+  expect,
+  type ElectronApplication,
+  type Locator,
+  type Page
+} from '@playwright/test'
+import { mkdtemp, readFile, realpath, rm } from 'fs/promises'
+import { tmpdir } from 'os'
+import { join } from 'path'
+
+export { expect }
+
+const main = join(__dirname, '../out/main/index.js')
+
+export interface Launched {
+  app: ElectronApplication
+  page: Page
+}
+
+interface Fixtures {
+  // The app's userData, kept across relaunches within one test.
+  profile: string
+  // A folder for this test's books and exports.
+  work: string
+  // Renderer exceptions, console errors and main-process JS errors.
+  errors: string[]
+  launch: (...args: string[]) => Promise<Launched>
+}
+
+async function folder(prefix: string): Promise<string> {
+  return realpath(await mkdtemp(join(tmpdir(), prefix)))
+}
+
+export const test = base.extend<Fixtures>({
+  // eslint-disable-next-line no-empty-pattern
+  profile: async ({}, use) => {
+    const dir = await folder('rw-e2e-profile-')
+    await use(dir)
+    await rm(dir, { recursive: true, force: true, maxRetries: 5 })
+  },
+  // eslint-disable-next-line no-empty-pattern
+  work: async ({}, use) => {
+    const dir = await folder('rw-e2e-work-')
+    await use(dir)
+    await rm(dir, { recursive: true, force: true, maxRetries: 5 })
+  },
+  // eslint-disable-next-line no-empty-pattern
+  errors: async ({}, use) => {
+    await use([])
+  },
+  launch: async ({ profile, errors }, use, testInfo) => {
+    const running: Launched[] = []
+    await use(async (...args) => {
+      const app = await _electron.launch({
+        args: [main, `--user-data-dir=${profile}`, ...args],
+        // Never a developer's renderer server.
+        env: { ...process.env, ELECTRON_RENDERER_URL: '' }
+      })
+      // Uncaught errors and console.error in main, not Chromium's own log lines.
+      app.process().stderr?.on('data', (data: Buffer) => {
+        for (const line of String(data).split('\n')) {
+          if (/\b\w*Error: |Uncaught/.test(line)) errors.push(`main: ${line}`)
+        }
+      })
+      await app.context().tracing.start({ screenshots: true, snapshots: true })
+      const page = await app.firstWindow()
+      page.on('pageerror', (error) => errors.push(`renderer: ${error.message}`))
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+      })
+      await page.waitForLoadState('domcontentloaded')
+      running.push({ app, page })
+      return { app, page }
+    })
+    const failed = testInfo.status !== testInfo.expectedStatus
+    for (const [index, { app, page }] of running.entries()) {
+      if (failed && !page.isClosed()) {
+        await testInfo.attach(`screenshot-${index}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png'
+        })
+      }
+      const trace = testInfo.outputPath(`trace-${index}.zip`)
+      await app
+        .context()
+        .tracing.stop(failed ? { path: trace } : undefined)
+        .catch(() => {})
+      await app.close().catch(() => {})
+    }
+    if (failed && errors.length) await testInfo.attach('errors', { body: errors.join('\n') })
+  }
+})
+
+// The next folder dialog answers with `folder`, or is cancelled.
+export async function answerFolder(app: ElectronApplication, folder: string | null): Promise<void> {
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = (async () => ({
+      canceled: !folder,
+      filePaths: folder ? [folder] : []
+    })) as typeof dialog.showOpenDialog
+  }, folder)
+}
+
+// The next save dialog answers with `file`, or is cancelled.
+export async function answerSave(app: ElectronApplication, file: string | null): Promise<void> {
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showSaveDialog = (async () => ({
+      canceled: !file,
+      filePath: file ?? ''
+    })) as typeof dialog.showSaveDialog
+  }, file)
+}
+
+export const editor = (page: Page): Locator => page.getByLabel('Chapter text')
+
+// Creates a book in `folder` through the welcome screen and waits for its first chapter.
+export async function createBook(
+  { app, page }: Launched,
+  folder: string,
+  { title = '', lang = 'English' }: { title?: string; lang?: 'English' | 'Urdu' } = {}
+): Promise<void> {
+  await answerFolder(app, folder)
+  await page.getByLabel('Title').fill(title)
+  await page.getByRole('group', { name: 'Language' }).getByText(lang, { exact: true }).click()
+  await page.getByRole('button', { name: 'Create book…' }).click()
+  await expect(editor(page)).toBeVisible()
+}
+
+// The chapter file on disk, once it contains `text`: the real end of a save, not a timer.
+export async function savedChapter(folder: string, id: number, text: string): Promise<string> {
+  const file = join(folder, 'chapters', `${String(id).padStart(4, '0')}.md`)
+  await expect
+    .poll(() => readFile(file, 'utf8').catch(() => ''), { message: `${file} has "${text}"` })
+    .toContain(text)
+  return readFile(file, 'utf8')
+}
