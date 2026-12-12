@@ -1,0 +1,2 @@
+# Golden book files are compared byte for byte.
+tests/fixtures/** text eol=lf
