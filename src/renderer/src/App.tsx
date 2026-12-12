@@ -23,6 +23,7 @@ import Settings from './Settings'
 import StatusBar from './StatusBar'
 import Welcome from './Welcome'
 import { strings, StringsContext } from './strings'
+import Icon from './ui/Icon'
 
 type SaveState = 'saved' | 'saving' | 'failed'
 
@@ -72,6 +73,8 @@ function App(): React.JSX.Element {
   const [searchOpen, setSearchOpen] = useState(false)
   const [binderOpen, setBinderOpen] = useState(true)
   const [binderWidth, setBinderWidth] = useState(232)
+  // Only the manuscript is shown.
+  const [focus, setFocus] = useState(false)
   // The open chapter's word count, from the editor.
   const [words, setWords] = useState(0)
   // HTML of every chapter, only while a PDF is being made.
@@ -246,6 +249,16 @@ function App(): React.JSX.Element {
 
   const t = strings[settings.uiLang]
 
+  useEffect(() => {
+    if (!focus) return
+    // Escape leaves focus mode unless it closes a dialog. The editor marks every Escape as handled.
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) setFocus(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [focus])
+
   // Saves first, so the open chapter is searched as it is on screen.
   const search = async (query: string): Promise<SearchResults> => {
     await saver.flush()
@@ -267,6 +280,7 @@ function App(): React.JSX.Element {
     swap(async () => {
       setChapter(null)
       setLibrary(null)
+      setFocus(false)
     })
 
   const addChapter = (of: Book): Promise<void> =>
@@ -379,21 +393,33 @@ function App(): React.JSX.Element {
           />
         )}
         {library && book && (
-          <div className="flex h-full flex-col">
-            <Header
-              title={book.title}
-              chapterTitle={chapterName}
-              binderOpen={binderOpen}
-              searchOpen={searchOpen}
-              onLibrary={goLibrary}
-              onBinder={() => setBinderOpen((open) => !open)}
-              onSearch={() => setSearchOpen((open) => !open)}
-              onExport={() => setExportOpen(true)}
-              onFocus={() => {}}
-              onSettings={() => setSettingsOpen(true)}
-            />
+          <div className={`flex h-full flex-col ${focus ? 'focus-mode' : ''}`}>
+            {focus && (
+              <button
+                type="button"
+                className="focus-exit btn fixed end-6 top-3 z-20"
+                onClick={() => setFocus(false)}
+              >
+                <Icon name="close" className="size-3.5" />
+                {t.exitFocus} (Esc)
+              </button>
+            )}
+            {!focus && (
+              <Header
+                title={book.title}
+                chapterTitle={chapterName}
+                binderOpen={binderOpen}
+                searchOpen={searchOpen}
+                onLibrary={goLibrary}
+                onBinder={() => setBinderOpen((open) => !open)}
+                onSearch={() => setSearchOpen((open) => !open)}
+                onExport={() => setExportOpen(true)}
+                onFocus={() => setFocus(true)}
+                onSettings={() => setSettingsOpen(true)}
+              />
+            )}
             <div className="relative flex min-h-0 flex-1">
-              {binderOpen && (
+              {binderOpen && !focus && (
                 <Sidebar
                   chapters={book.chapters}
                   titles={library.titles}
@@ -451,19 +477,22 @@ function App(): React.JSX.Element {
                     font={book.font}
                     fonts={englishFonts}
                     onFont={setFont}
+                    focus={focus}
                   />
                 )}
-                <StatusBar
-                  save={conflict ? 'failed' : saveState}
-                  index={chapterIndex}
-                  count={book.chapters.length}
-                  words={words}
-                  session={sessionWords}
-                  zoom={zoom}
-                  onZoom={setZoom}
-                />
+                {!focus && (
+                  <StatusBar
+                    save={conflict ? 'failed' : saveState}
+                    index={chapterIndex}
+                    count={book.chapters.length}
+                    words={words}
+                    session={sessionWords}
+                    zoom={zoom}
+                    onZoom={setZoom}
+                  />
+                )}
               </main>
-              {searchOpen && (
+              {searchOpen && !focus && (
                 <Search
                   key={openCount}
                   chapters={book.chapters}
