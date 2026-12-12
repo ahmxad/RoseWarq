@@ -105,6 +105,15 @@ describe('EPUB', () => {
     expect(second).toContain('<strong>چھوٹا</strong>')
   })
 
+  it('links every page outside the reading order from the table of contents', async () => {
+    const { files } = await goldenEpub()
+    const opf = files['EPUB/content.opf']
+    const ids = [...opf.matchAll(/<itemref idref="([^"]+)" linear="no"/g)].map((m) => m[1])
+    expect(ids).toEqual(['licenses'])
+    // EPUBCheck OPF-096: non-linear content must be reachable by a link.
+    expect(files['EPUB/nav.xhtml']).toContain('href="licenses.xhtml"')
+  })
+
   it('embeds the Nastaliq font with its license', async () => {
     const { files } = await goldenEpub()
     expect(files['EPUB/fonts/NotoNastaliqUrdu.ttf']).toMatch(/^<\d+ bytes>$/)
