@@ -99,59 +99,48 @@ function Titlebar({ uiLang, studio, focus, onExitFocus }: Props): React.JSX.Elem
   return (
     <header className={`titlebar ${focus ? 'titlebar-focus' : ''}`}>
       <div ref={bar} className="titlebar-area">
-        {!focus && (
-          <>
-            {!isMac && <img src={logo} alt="" width={16} height={16} className="titlebar-logo" />}
-            {!isMac && (
-              <div role="menubar" aria-label={t.menuBar} className="flex" onKeyDown={onMenuKey}>
-                <button
-                  type="button"
-                  role="menuitem"
-                  aria-haspopup="menu"
-                  data-group="all"
-                  // One stop for Tab: this button when narrow, else File; arrows do the rest.
-                  tabIndex={0}
-                  className="titlebar-menu titlebar-all"
-                  aria-label={t.appMenu}
-                  title={t.appMenu}
-                  onClick={(event) => popup(event.currentTarget, 'all')}
-                >
-                  <Icon name="menu" />
-                </button>
-                {names.map((name) => {
-                  const [before, after = ''] = groups[name][uiLang].split('&')
-                  return (
-                    <button
-                      key={name}
-                      type="button"
-                      role="menuitem"
-                      aria-haspopup="menu"
-                      data-group={name}
-                      tabIndex={name === 'file' ? 0 : -1}
-                      className="titlebar-menu titlebar-group"
-                      onClick={(event) => popup(event.currentTarget, name)}
-                    >
-                      {before}
-                      {after && <span className="titlebar-mnemonic">{after[0]}</span>}
-                      {after.slice(1)}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-            {studio && (
-              <>
-                {action('library', t.library, studio.onLibrary, undefined, isMac ? '' : 'ms-1.5')}
-                {action(
-                  'binder',
-                  `${studio.binderOpen ? t.hideBinder : t.showBinder} (Shift+F8)`,
-                  studio.onBinder,
-                  studio.binderOpen
-                )}
-              </>
-            )}
-          </>
-        )}
+        <div className="titlebar-start">
+          {!isMac && !focus && (
+            <img src={logo} alt="" width={16} height={16} className="titlebar-logo" />
+          )}
+          {!isMac && !focus && (
+            <div role="menubar" aria-label={t.menuBar} className="flex" onKeyDown={onMenuKey}>
+              <button
+                type="button"
+                role="menuitem"
+                aria-haspopup="menu"
+                data-group="all"
+                // One stop for Tab: this button when narrow, else File; arrows do the rest.
+                tabIndex={0}
+                className="titlebar-menu titlebar-all"
+                aria-label={t.appMenu}
+                title={t.appMenu}
+                onClick={(event) => popup(event.currentTarget, 'all')}
+              >
+                <Icon name="menu" />
+              </button>
+              {names.map((name) => {
+                const [before, after = ''] = groups[name][uiLang].split('&')
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    role="menuitem"
+                    aria-haspopup="menu"
+                    data-group={name}
+                    tabIndex={name === 'file' ? 0 : -1}
+                    className="titlebar-menu titlebar-group"
+                    onClick={(event) => popup(event.currentTarget, name)}
+                  >
+                    {before}
+                    {after && <span className="titlebar-mnemonic">{after[0]}</span>}
+                    {after.slice(1)}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
         <div className="titlebar-title">
           {studio && !focus && (
             <>
@@ -165,26 +154,37 @@ function Titlebar({ uiLang, studio, focus, onExitFocus }: Props): React.JSX.Elem
             </>
           )}
         </div>
-        {studio && !focus && (
-          <>
-            {action(
-              'inspector',
-              `${studio.inspectorOpen ? t.hideInspector : t.showInspector} (${mod}Alt+I)`,
-              studio.onInspector,
-              studio.inspectorOpen,
-              'rtl:[&_svg]:-scale-x-100'
-            )}
-            {action('export', t.export, studio.onExport)}
-            {action('focus', `${t.focus} (${mod}Shift+F)`, studio.onFocus)}
-            {action('settings', `${t.settings} (${mod},)`, studio.onSettings)}
-          </>
-        )}
-        {focus && (
-          <button type="button" className="focus-exit btn h-7" onClick={onExitFocus}>
-            <Icon name="close" className="size-3.5" />
-            {t.exitFocus} (Esc)
-          </button>
-        )}
+        <div className="titlebar-end">
+          {studio && !focus && (
+            <>
+              {action('library', t.library, studio.onLibrary)}
+              {action('export', t.export, studio.onExport)}
+              {action('focus', `${t.focus} (${mod}Shift+F)`, studio.onFocus)}
+              {action('settings', `${t.settings} (${mod},)`, studio.onSettings)}
+              {/* The panels on either side of the page, as a pair. */}
+              <span aria-hidden="true" className="titlebar-divider" />
+              {action(
+                'binder',
+                `${studio.binderOpen ? t.hideBinder : t.showBinder} (Shift+F8)`,
+                studio.onBinder,
+                studio.binderOpen
+              )}
+              {action(
+                'inspector',
+                `${studio.inspectorOpen ? t.hideInspector : t.showInspector} (${mod}Alt+I)`,
+                studio.onInspector,
+                studio.inspectorOpen,
+                'rtl:[&_svg]:-scale-x-100'
+              )}
+            </>
+          )}
+          {focus && (
+            <button type="button" className="focus-exit btn h-7" onClick={onExitFocus}>
+              <Icon name="close" className="size-3.5" />
+              {t.exitFocus} (Esc)
+            </button>
+          )}
+        </div>
       </div>
     </header>
   )

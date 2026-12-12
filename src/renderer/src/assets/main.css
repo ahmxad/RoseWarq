@@ -173,10 +173,11 @@ body,
   user-select: none;
   -webkit-app-region: drag;
 }
+/* Menus, the title centered in the space between, and the buttons. */
 .titlebar-area {
-  display: flex;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
-  gap: 2px;
   position: absolute;
   inset-block: 0;
   /* Physical, not logical: a block narrower than the bar would move right in Urdu. */
@@ -218,8 +219,22 @@ body,
   width: 1.75rem;
   padding: 0;
 }
+.titlebar-divider {
+  width: 1px;
+  height: 16px;
+  margin-inline: 6px;
+  background: var(--border);
+}
+.titlebar-start,
+.titlebar-end {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.titlebar-end {
+  justify-content: flex-end;
+}
 .titlebar-title {
-  flex: 1;
   min-width: 0;
   padding-inline: 12px;
   overflow: hidden;
