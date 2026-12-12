@@ -1,0 +1,370 @@
+import AxeBuilder from '@axe-core/playwright'
+import type { ElectronApplication } from '@playwright/test'
+import { readFile } from 'fs/promises'
+import { join } from 'path'
+import { createBook, editor, expect, savedChapter, test } from './fixtures'
+
+// Playwright cannot open native menus, so a test clicks the item in the main process: the same
+// click handler the user's mouse would run. `index` picks an item of the item's submenu.
+async function clickMenu(app: ElectronApplication, id: string, index?: number): Promise<void> {
+  await expect.poll(() => menuItem(app, id)).toMatchObject({ enabled: true })
+  await app.evaluate(
+    ({ Menu }, { id, index }) => {
+      const item = Menu.getApplicationMenu()!.getMenuItemById(id)!
+      ;(index === undefined ? item : item.submenu!.items[index]).click()
+    },
+    { id, index }
+  )
+}
+
+interface ItemFacts {
+  label: string
+  enabled: boolean
+  checked: boolean
+  submenu?: { label: string; checked: boolean }[]
+}
+
+const menuItem = (app: ElectronApplication, id: string): Promise<ItemFacts | null> =>
+  app.evaluate(({ Menu }, id) => {
+    const item = Menu.getApplicationMenu()?.getMenuItemById(id)
+    return item
+      ? {
+          label: item.label,
+          enabled: item.enabled,
+          checked: item.checked,
+          submenu: item.submenu?.items.map((i) => ({ label: i.label, checked: i.checked }))
+        }
+      : null
+  }, id)
+
+const groups = (app: ElectronApplication): Promise<string[]> =>
+  app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((item) => item.label) ?? [])
+
+test.describe('Application menu', () => {
+  test('Given the welcome screen, the menu bar is visible, book commands wait for a book, and labels follow the interface language', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    const { app, page } = launched
+    await expect
+      .poll(() => groups(app))
+      .toEqual(
+        process.platform === 'darwin'
+          ? expect.arrayContaining(['File', 'Help'])
+          : [
+              '&File',
+              '&Edit',
+              '&View',
+              '&Insert',
+              'F&ormat',
+              '&Book',
+              '&Navigate',
+              '&Tools',
+              '&Window',
+              '&Help'
+            ]
+      )
+    if (process.platform !== 'darwin') {
+      expect(
+        await app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0].isMenuBarVisible()
+        )
+      ).toBe(true)
+    }
+    await expect.poll(() => menuItem(app, 'file.open')).toMatchObject({ enabled: true })
+    for (const id of [
+      'file.save',
+      'file.close',
+      'file.exportPdf',
+      'navigate.next',
+      'format.bold'
+    ]) {
+      expect(await menuItem(app, id), id).toMatchObject({ enabled: false })
+    }
+
+    await page.getByRole('radiogroup', { name: 'Interface language' }).getByText('اردو').click()
+    await expect.poll(async () => (await groups(app)).includes('فائل')).toBe(true)
+    expect(await menuItem(app, 'file.open')).toMatchObject({ label: 'کتاب کھولیں…' })
+    await page.getByRole('radiogroup', { name: 'انٹرفیس کی زبان' }).getByText('English').click()
+
+    await createBook(launched, work)
+    await expect.poll(() => menuItem(app, 'file.save')).toMatchObject({ enabled: true })
+    expect(await menuItem(app, 'view.binder')).toMatchObject({ checked: true })
+  })
+
+  test('Given an open book, File › Save writes the text and File › Close Book returns to the library', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    const folder = await createBook(launched, work)
+    const { app, page } = launched
+    await editor(page).click()
+    await page.keyboard.type('یہ متن محفوظ ہوا۔')
+    await clickMenu(app, 'file.save')
+    await savedChapter(folder, 1, 'یہ متن محفوظ ہوا۔')
+    await clickMenu(app, 'file.close')
+    await expect(page.getByRole('heading', { name: 'New book' })).toBeVisible()
+    await expect.poll(() => menuItem(app, 'file.save')).toMatchObject({ enabled: false })
+  })
+
+  test('Given an English book, Format › Typography › English Font changes the book font, and the toolbar has no font select', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    const folder = await createBook(launched, work)
+    const { app, page } = launched
+    await expect(
+      page.getByRole('toolbar', { name: 'Formatting' }).getByRole('combobox')
+    ).toHaveCount(1)
+    await expect(page.getByLabel('Font for English text')).toHaveCount(0)
+    await expect
+      .poll(async () => (await menuItem(app, 'format.font'))?.submenu)
+      .toEqual([
+        { label: 'Lora', checked: true },
+        { label: 'Noto Nastaliq Urdu', checked: false }
+      ])
+
+    await clickMenu(app, 'format.font', 1)
+    await expect
+      .poll(async () => JSON.parse(await readFile(join(folder, 'book.json'), 'utf8')).font)
+      .toBe('Noto Nastaliq Urdu')
+    await expect(page.locator('.app')).toHaveAttribute('style', /--font-en: 'Noto Nastaliq Urdu'/)
+    await expect
+      .poll(async () => (await menuItem(app, 'format.font'))?.submenu?.[1].checked)
+      .toBe(true)
+  })
+
+  test('Given mixed text, Insert › Scene Break saves a break between the paragraphs', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    const folder = await createBook(launched, work, { lang: 'Urdu' })
+    const { app, page } = launched
+    await editor(page).click()
+    await page.keyboard.type('پہلا منظر')
+    await clickMenu(app, 'insert.sceneBreak')
+    await page.keyboard.type('Second scene')
+    await expect(editor(page).locator('hr')).toHaveCount(1)
+    const text = await savedChapter(folder, 1, 'Second scene')
+    expect(text).toMatch(/پہلا منظر\n\n---\n\n<!-- rw lang=en dir=ltr -->\nSecond scene\n$/)
+  })
+
+  test('Given two chapters, the Navigate menu and its keys move between them', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    await createBook(launched, work)
+    const { app, page } = launched
+    await page.getByRole('button', { name: 'New chapter' }).click()
+    const binder = page.getByRole('complementary', { name: 'Chapters' })
+    await expect(binder.getByRole('button', { name: /Chapter 2/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+    await expect.poll(() => menuItem(app, 'navigate.next')).toMatchObject({ enabled: false })
+    await clickMenu(app, 'navigate.previous')
+    await expect(binder.getByRole('button', { name: /Chapter 1/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+    await editor(page).click()
+    await page.keyboard.press('ControlOrMeta+PageDown')
+    await expect(binder.getByRole('button', { name: /Chapter 2/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+    await clickMenu(app, 'navigate.goto', 0)
+    await expect(binder.getByRole('button', { name: /Chapter 1/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+  })
+})
+
+test.describe('Command palette', () => {
+  test('Given an open book, the writer finds and runs a command by keyboard, and Escape returns to the text', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    await createBook(launched, work)
+    const { page } = launched
+    await editor(page).click()
+    await page.keyboard.press('ControlOrMeta+Shift+P')
+    const palette = page.getByRole('dialog', { name: 'Commands' })
+    await expect(palette).toBeVisible()
+    await expect(palette.getByRole('combobox')).toBeFocused()
+    await page.keyboard.type('focus')
+    await expect(palette.getByRole('option')).toHaveCount(1)
+    await expect(palette.getByRole('option', { selected: true })).toContainText('Focus Mode')
+    await page.keyboard.press('Enter')
+    await expect(palette).toBeHidden()
+    await expect(page.getByRole('banner')).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('banner')).toBeVisible()
+
+    // Disabled commands are listed but do not run; Escape gives focus back to the text.
+    await editor(page).click()
+    await page.keyboard.press('ControlOrMeta+Shift+P')
+    await page.keyboard.type('next chapter')
+    await expect(palette.getByRole('option', { name: /Next Chapter/ })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+    await page.keyboard.press('Enter')
+    await expect(palette).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(palette).toBeHidden()
+    await expect(editor(page)).toBeFocused()
+  })
+
+  test('Given the Urdu interface, the palette lists Urdu labels and still finds English words', async ({
+    launch
+  }) => {
+    const { page } = await launch()
+    await page.getByRole('radiogroup', { name: 'Interface language' }).getByText('اردو').click()
+    await page.keyboard.press('ControlOrMeta+Shift+P')
+    const palette = page.getByRole('dialog', { name: 'کمانڈز' })
+    await page.keyboard.type('settings')
+    const mod = process.platform === 'darwin' ? '⌘' : 'Ctrl+'
+    await expect(palette.getByRole('option')).toHaveText([`ترتیبات…${mod},`])
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog', { name: 'ترتیبات' })).toBeVisible()
+  })
+
+  test('the keyboard shortcuts reference lists commands with their keys @a11y', async ({
+    launch
+  }) => {
+    const { page } = await launch()
+    await page.keyboard.press('ControlOrMeta+/')
+    const list = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+    await expect(list.getByRole('option', { name: /Command Palette/ })).toContainText(
+      process.platform === 'darwin' ? '⌘⇧P' : 'Ctrl+Shift+P'
+    )
+    await expect(list.getByRole('option', { name: /Move the chapter/ })).toBeVisible()
+    await page.keyboard.type('bold')
+    await expect(list.getByRole('option')).toHaveCount(1)
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .setLegacyMode()
+      .analyze()
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+})
+
+// Context menus are native too: record the one the app pops up, then click its items in main.
+async function recordPopups(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ Menu }) => {
+    Menu.prototype.popup = function (this: Electron.Menu) {
+      ;(globalThis as { popup?: Electron.Menu }).popup = this
+    }
+  })
+}
+
+const popupItems = (app: ElectronApplication): Promise<[string, boolean][]> =>
+  app.evaluate(() =>
+    ((globalThis as { popup?: Electron.Menu }).popup?.items ?? [])
+      .filter((item) => item.type !== 'separator')
+      .map((item) => [item.label, item.enabled] as [string, boolean])
+  )
+
+async function clickPopup(app: ElectronApplication, ...path: string[]): Promise<void> {
+  await app.evaluate((_, path) => {
+    let items = (globalThis as { popup?: Electron.Menu }).popup!.items
+    for (const label of path.slice(0, -1))
+      items = items.find((i) => i.label === label)!.submenu!.items
+    items.find((i) => i.label === path[path.length - 1])!.click()
+    delete (globalThis as { popup?: Electron.Menu }).popup
+  }, path)
+}
+
+test.describe('Context menus', () => {
+  test('Given Urdu text, the editor context menu makes it bold and turns its direction', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    const folder = await createBook(launched, work, { lang: 'Urdu' })
+    const { app, page } = launched
+    await recordPopups(app)
+    await editor(page).click()
+    await page.keyboard.type('اردو متن')
+    await page.keyboard.press('ControlOrMeta+A')
+    await editor(page).click({ button: 'right' })
+    await expect
+      .poll(() => popupItems(app))
+      .toEqual(
+        expect.arrayContaining([
+          ['Copy', true],
+          ['Bold', true],
+          ['Paragraph Direction', true]
+        ])
+      )
+    await clickPopup(app, 'Bold')
+    await savedChapter(folder, 1, '**اردو متن**')
+
+    await editor(page).click({ button: 'right' })
+    await expect.poll(() => popupItems(app)).not.toEqual([])
+    await clickPopup(app, 'Paragraph Direction', 'Left to Right')
+    await expect(editor(page).locator('p').first()).toHaveAttribute('dir', 'ltr')
+    await savedChapter(folder, 1, 'dir=ltr -->\n**اردو متن**')
+  })
+
+  test('Given three chapters, a chapter context menu acts on the chapter clicked, not the open one', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    const folder = await createBook(launched, work)
+    const { app, page } = launched
+    await recordPopups(app)
+    const binder = page.getByRole('complementary', { name: 'Chapters' })
+    for (const n of [2, 3]) {
+      await page.getByRole('button', { name: 'New chapter' }).click()
+      await expect(binder.getByRole('button', { name: `0${n}` })).toHaveAttribute(
+        'aria-current',
+        'page'
+      )
+    }
+    const chapters = async (): Promise<number[]> =>
+      JSON.parse(await readFile(join(folder, 'book.json'), 'utf8')).chapters
+
+    await binder.getByRole('button', { name: /^01/ }).click({ button: 'right' })
+    await expect
+      .poll(() => popupItems(app))
+      .toEqual([
+        ['Open Chapter', true],
+        ['Rename Chapter', true],
+        ['Move Chapter Up', false],
+        ['Move Chapter Down', true],
+        ['New Chapter', true]
+      ])
+    await clickPopup(app, 'Move Chapter Down')
+    await expect.poll(chapters).toEqual([2, 1, 3])
+    // The open chapter stays the third one.
+    await expect(binder.getByRole('button', { name: /^03/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+
+    await binder.getByRole('button', { name: /^02/ }).click({ button: 'right' })
+    await expect.poll(() => popupItems(app)).not.toEqual([])
+    await clickPopup(app, 'Rename Chapter')
+    const title = binder.getByRole('textbox', { name: 'Chapter 2 title' })
+    await expect(title).toBeFocused()
+    await title.fill('دوسرا باب')
+    await page.keyboard.press('Enter')
+    await expect(binder.getByRole('button', { name: /دوسرا باب/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+    await expect
+      .poll(() => readFile(join(folder, 'chapters', '0001.md'), 'utf8'))
+      .toContain('title: "دوسرا باب"')
+  })
+})
