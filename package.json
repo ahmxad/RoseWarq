@@ -75,5 +75,8 @@
     "vitest": "5.1.2"
   },
   "license": "Apache-2.0",
-  "desktopName": "rosewarq.desktop"
+  "desktopName": "rosewarq.desktop",
+  "overrides": {
+    "tar": "8.1.7"
+  }
 }
