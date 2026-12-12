@@ -81,6 +81,7 @@ const en = {
   ltr: 'Left to right',
   switchDirection: 'Switch paragraph direction',
   formatting: 'Formatting',
+  chapterText: 'Chapter text',
   language: { ur: 'Urdu', en: 'English' } as Record<string, string>,
   lossy:
     'This chapter has content RoseWarq cannot keep (such as tables, images, code or HTML). A copy of the original is kept when you edit it.',
@@ -176,6 +177,7 @@ const ur: Strings = {
   ltr: 'بائیں سے دائیں',
   switchDirection: 'پیراگراف کی سمت بدلیں',
   formatting: 'فارمیٹنگ',
+  chapterText: 'باب کا متن',
   language: { ur: 'اردو', en: 'انگریزی' },
   lossy:
     'اس باب میں ایسا مواد ہے جو RoseWarq محفوظ نہیں رکھ سکتا (جیسے جدول، تصاویر، کوڈ یا HTML)۔ ترمیم پر اصل فائل کی نقل رکھ لی جاتی ہے۔',
