@@ -97,7 +97,7 @@ describe('importing Markdown', () => {
 
 describe('importing text', () => {
   it('makes blank lines paragraphs and single newlines line breaks, each with its direction', () => {
-    const file = `﻿${urdu}\r\nدوسری سطر\r\n\r\n\r\n${english}\r\n   \r\n12345\n`
+    const file = `\uFEFF${urdu}\r\nدوسری سطر\r\n\r\n\r\n${english}\r\n   \r\n12345\n`
     const chapter = item('notes.txt', file)
     expect(chapter).toMatchObject({ title: 'notes', format: 'txt', dir: 'rtl', warnings: [] })
     expect(blocks(chapter.text)).toEqual([
