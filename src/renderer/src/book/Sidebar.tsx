@@ -12,6 +12,8 @@ interface Props {
   onRename: (title: string) => void
   onMove: (offset: -1 | 1) => void
   onAdd: () => void
+  // A right click or the context menu key on chapter `id`.
+  onContextMenu: (id: number) => void
   width: number
   onWidth: (width: number) => void
 }
@@ -129,6 +131,10 @@ function Sidebar(props: Props): React.JSX.Element {
                     onClick={() => !active && props.onSelect(id)}
                     onDoubleClick={() => active && setRenaming(true)}
                     onKeyDown={(e) => active && onRowKey(e, index)}
+                    onContextMenu={(e) => {
+                      e.preventDefault()
+                      props.onContextMenu(id)
+                    }}
                   >
                     <span
                       className={`w-5 shrink-0 text-[11px] tabular-nums ${active ? 'text-accent' : 'text-ink-muted'}`}

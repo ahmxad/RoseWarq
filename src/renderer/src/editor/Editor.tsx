@@ -14,6 +14,7 @@ interface Props {
   dir: Dir
   content: JSONContent
   readOnly: boolean
+  autofocus: boolean
   onChange: (doc: Node) => void
   onWords: (words: number) => void
   // Focus mode: the manuscript alone, without the toolbar.
@@ -21,6 +22,8 @@ interface Props {
   // The editor, for the menu commands; null once it is gone.
   onEditor: (editor: TipTap | null) => void
   onFormat: (format: Format) => void
+  // A right click or the context menu key in the text.
+  onContextMenu: () => void
 }
 
 function Editor(props: Props): React.JSX.Element {
@@ -41,7 +44,7 @@ function Editor(props: Props): React.JSX.Element {
       clearTimeout(timer.current)
       timer.current = window.setTimeout(() => count(editor.state.doc), 300)
     },
-    autofocus: !readOnly,
+    autofocus: !readOnly && props.autofocus,
     editable: !readOnly,
     editorProps: { attributes: { class: 'editor', 'aria-label': t.chapterText } }
   })
@@ -72,7 +75,14 @@ function Editor(props: Props): React.JSX.Element {
     <>
       {!props.focus && <Toolbar editor={editor} format={format} lang={lang} readOnly={readOnly} />}
       <div className="canvas" onMouseDown={onPaperDown}>
-        <div className="paper" onMouseDown={onPaperDown}>
+        <div
+          className="paper"
+          onMouseDown={onPaperDown}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            props.onContextMenu()
+          }}
+        >
           <EditorContent editor={editor} />
         </div>
       </div>

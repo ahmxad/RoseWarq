@@ -63,6 +63,8 @@ interface Chapter {
   // Saving would drop part of the file; read-only until the user accepts that.
   lossy: boolean
   locked: boolean
+  // False when the chapter is opened to rename it: its title field has the focus.
+  autofocus: boolean
 }
 
 function App(): React.JSX.Element {
@@ -122,14 +124,23 @@ function App(): React.JSX.Element {
   const keys = useRef(0)
   const book = library?.book
 
-  const show = async (of: Book, id: number): Promise<void> => {
+  const show = async (of: Book, id: number, autofocus = true): Promise<void> => {
     const { text, mtime } = await window.api.book.readChapter(id)
     const { meta: front, doc } = fromMarkdown(text, of)
     const lossy = !isLossless(text, of)
     meta.current = { ...front, saved: toMarkdown(doc, front), mtime }
     latest.current = () => doc
     const { lang, dir } = front
-    setChapter({ key: ++keys.current, id, lang, dir, content: doc, lossy, locked: lossy })
+    setChapter({
+      key: ++keys.current,
+      id,
+      lang,
+      dir,
+      content: doc,
+      lossy,
+      locked: lossy,
+      autofocus
+    })
   }
 
   // Saves first. Nothing can be typed or clicked while a book or chapter is being swapped.
@@ -399,7 +410,7 @@ function App(): React.JSX.Element {
     setFocus(false)
     setBinderOpen(true)
     if (which === chapter?.id) setRenaming(true)
-    else void swap(() => show(book, which)).then(() => setRenaming(true))
+    else void swap(() => show(book, which, false)).then(() => setRenaming(true))
   }
 
   const moveChapter = (id: unknown, offset: -1 | 1): void => {
@@ -609,6 +620,7 @@ function App(): React.JSX.Element {
                   onRename={(title) => chapter && rename(chapter.id, title)}
                   onMove={(offset) => chapter && move(book, chapter.id, offset)}
                   onAdd={() => addChapter(book)}
+                  onContextMenu={(id) => void window.api.menu.popup('chapter', id).catch(() => {})}
                   width={binderWidth}
                   onWidth={setBinderWidth}
                 />
@@ -653,11 +665,13 @@ function App(): React.JSX.Element {
                     dir={chapter.dir}
                     content={chapter.content}
                     readOnly={chapter.locked || conflict}
+                    autofocus={chapter.autofocus}
                     onChange={onChange}
                     onWords={(count) => onWords(chapter.id, count)}
                     focus={focus}
                     onEditor={onEditor}
                     onFormat={setFormat}
+                    onContextMenu={() => void window.api.menu.popup('editor').catch(() => {})}
                   />
                 )}
                 {!focus && statusBar && (
