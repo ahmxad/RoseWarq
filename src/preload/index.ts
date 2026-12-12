@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { type CommandMessage, isCommandId } from '../shared/commands'
 import type { Api } from '../shared/types'
 
 // The only bridge between the renderer and the system. Add one typed method per need.
@@ -30,6 +31,21 @@ const api: Api = {
   search: {
     query: call('search:query'),
     rebuild: call('search:rebuild')
+  },
+  menu: {
+    setState: call('menu:state'),
+    popup: call('menu:popup'),
+    onCommand(run) {
+      // Only known commands with a plain value reach the page.
+      const listener = (_: unknown, message: Partial<CommandMessage> | null): void => {
+        const { id, arg } = message ?? {}
+        if (isCommandId(id) && (arg === undefined || ['string', 'number'].includes(typeof arg))) {
+          run({ id, arg })
+        }
+      }
+      ipcRenderer.on('command', listener)
+      return () => void ipcRenderer.removeListener('command', listener)
+    }
   },
   settings: {
     get: call('settings:get'),

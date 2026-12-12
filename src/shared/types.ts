@@ -1,4 +1,5 @@
-import type { Settings } from './settings'
+import type { CommandId, CommandMessage } from './commands'
+import type { Settings, UiLang } from './settings'
 
 export type Dir = 'ltr' | 'rtl'
 
@@ -41,6 +42,24 @@ export interface SearchResults {
   results: SearchResult[]
   // Chapters that could not be read, so were not searched.
   skipped: number
+}
+
+// A submenu of values (recent books, themes, fonts, chapters); `current` is checked.
+export interface MenuChoice {
+  items: { value: string | number; label: string }[]
+  current?: string | number
+}
+
+// What the renderer tells main, so the menu shows what can be done now.
+export interface MenuState {
+  uiLang: UiLang
+  enabled: CommandId[]
+  checked: CommandId[]
+  canUndo: boolean
+  canRedo: boolean
+  choices: Partial<
+    Record<'file.openRecent' | 'view.theme' | 'format.font' | 'navigate.goto', MenuChoice>
+  >
 }
 
 export type ExportKind = 'pdf' | 'docx' | 'epub'
@@ -86,6 +105,14 @@ export interface Api {
     query: (text: string) => Promise<SearchResults>
     // Builds the index again from the chapter files.
     rebuild: () => Promise<void>
+  }
+  menu: {
+    // Rebuilds the menu bar when anything in it changed.
+    setState: (state: MenuState) => Promise<void>
+    // Shows a context menu for the text, or for the chapter `id` in the binder.
+    popup: (kind: 'editor' | 'chapter', id?: number) => Promise<void>
+    // Calls `run` for each menu command; returns the function that stops it.
+    onCommand: (run: (message: CommandMessage) => void) => () => void
   }
   settings: {
     get: () => Promise<Settings>

@@ -5,6 +5,7 @@ import { join } from 'path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { registerBookHandlers } from '../../src/main/book'
 import { registerExportHandlers } from '../../src/main/export'
+import { registerMenuHandlers } from '../../src/main/menu'
 import { registerSearchHandlers } from '../../src/main/search'
 import { registerSettingsHandlers } from '../../src/main/settings'
 import { defaults, type Settings } from '../../src/shared/settings'
@@ -19,6 +20,7 @@ beforeAll(() => {
   registerExportHandlers()
   registerSearchHandlers()
   registerSettingsHandlers()
+  registerMenuHandlers()
 })
 
 const bookOps: [string, ...unknown[]][] = [
@@ -154,5 +156,24 @@ describe('Given hostile payloads on the other channels', () => {
     for (const data of ['text', [1, 2], { length: 1 }, new ArrayBuffer(1), null]) {
       await expect(invoke('export:docx', data)).rejects.toThrow('Not a document')
     }
+  })
+
+  it('builds the menu from any state payload, and shows only known context menus', async () => {
+    const hostile = [
+      null,
+      'file.save',
+      { enabled: [{ toString: () => 'file.save' }], uiLang: 'fr' },
+      { choices: { 'navigate.goto': { items: 'x'.repeat(100_000) } } },
+      JSON.parse('{"__proto__": {"enabled": ["file.save"]}, "choices": {"__proto__": 1}}')
+    ]
+    for (const value of hostile) {
+      await expect(invoke('menu:state', value)).resolves.toBeUndefined()
+      const save = electron.menu!.flatMap((group) => group.submenu as { id?: string }[])
+      expect(save.find((item) => item.id === 'file.save')).toMatchObject({ enabled: false })
+    }
+    for (const args of [['chapter', 1], ['chapter'], ['../x'], [{}], []]) {
+      await expect(invoke('menu:popup', ...args)).rejects.toThrow('Unknown context menu')
+    }
+    expect(electron.popups).toHaveLength(0)
   })
 })
