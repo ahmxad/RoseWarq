@@ -23,5 +23,6 @@ Windows, macOS, Linux. 4. Minimal code, no extra features.
   Before each commit run `git status` and `git diff --staged --stat`; stage only that change's files.
   Commit only when typecheck, lint (no warnings) and `npm run format:check` pass.
   Subject "type: what changed" (feat, fix, refactor, test, chore, docs), imperative, max 72 chars,
-  specific without opening the diff; a one-line body only when the reason is not obvious. A bug found mid-task: commit the current change, then fix it in its
-  own commit. Never rewrite history, push, amend or force.
+  specific without opening the diff; a one-line body only when the reason is not obvious.
+  A bug found mid-task: commit the current change, then fix it in its own commit.
+  Never rewrite history, push, amend or force.
