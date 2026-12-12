@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { chapterXhtml } from './epub'
+import { strFromU8, unzipSync } from 'fflate'
+import type { Book } from '../../../shared/types'
+import { bookEpub, chapterXhtml } from './epub'
 
 const p = (text: string, dir: string, lang: string): object => ({
   type: 'paragraph',
@@ -50,5 +52,28 @@ describe('chapterXhtml', () => {
     expect(chapterXhtml(doc, 'rtl', 'ur')).toBe(
       '<ul dir="ltr"><li><p xml:lang="en" lang="en">English</p></li><li dir="rtl"><p>اردو</p></li></ul>'
     )
+  })
+})
+
+describe('bookEpub', () => {
+  it('starts each chapter with its title, or "Chapter N" when it has none', () => {
+    const book: Book = {
+      formatVersion: 1,
+      title: 'کتاب',
+      lang: 'ur',
+      dir: 'rtl',
+      font: 'Lora Variable',
+      chapters: [1, 2]
+    }
+    const texts = [
+      '---\ntitle: "پہلا & <باب>"\nlang: ur\ndir: rtl\n---\n\nمتن\n',
+      '---\ntitle: ""\nlang: ur\ndir: rtl\n---\n\nمتن\n'
+    ]
+    const files = unzipSync(bookEpub(texts, book, []))
+    const body = (name: string): string => strFromU8(files[`EPUB/${name}`]).split('<body>\n')[1]
+    expect(body('chapter-1.xhtml').startsWith('<h1>پہلا &amp; &lt;باب&gt;</h1>\n<p>متن</p>')).toBe(
+      true
+    )
+    expect(body('chapter-2.xhtml').startsWith('<h1>Chapter 2</h1>')).toBe(true)
   })
 })
