@@ -117,4 +117,9 @@ export function registerBookHandlers(): void {
   handle('book:readNote', files.readNote)
   handle('book:writeNote', files.writeNote)
   handleChange('book:replaceChapters', snapshots.replaceChapters)
+  handle('book:listSnapshots', snapshots.listSnapshots)
+  handle('book:readSnapshot', snapshots.readSnapshot)
+  handle('book:createSnapshot', snapshots.createSnapshot)
+  handleChange('book:restoreSnapshot', snapshots.restoreSnapshot)
+  handle('book:removeSnapshot', snapshots.removeSnapshot)
 }
