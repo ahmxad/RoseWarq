@@ -15,8 +15,10 @@ const backgrounds: Record<Theme, string> = { light: '#ecebe5', dark: '#171b1a', 
 async function createWindow(): Promise<void> {
   const { theme } = await getSettings()
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
+    width: 1280,
+    height: 800,
+    minWidth: 720,
+    minHeight: 500,
     show: false,
     backgroundColor: backgrounds[theme],
     autoHideMenuBar: true,
