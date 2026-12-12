@@ -118,6 +118,20 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Search snippets in the book's fonts. */
+.snippet {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.snippet[lang='ur'] {
+  font-family: var(--font-ur);
+  font-size: 14px;
+  line-height: 2.1;
+}
+.snippet[lang='en'] {
+  font-family: var(--font-en), var(--font-ur);
+}
+
 /* One visible focus ring for every control. */
 :focus-visible {
   outline: 2px solid var(--accent);
