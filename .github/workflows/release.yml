@@ -35,9 +35,15 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
-      - run: npx electron-vite build
+      # Ubuntu 24.04 blocks the user namespaces Electron's sandbox uses.
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # The real app starts, saves and reopens a book (builds out/ too).
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} npm run test:smoke
       # The targets for this OS come from electron-builder.yml.
       - run: npx electron-builder --publish never
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a scripts/check-package.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installers-${{ matrix.os }}
