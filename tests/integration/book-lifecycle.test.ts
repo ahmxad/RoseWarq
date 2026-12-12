@@ -173,3 +173,26 @@ describe('Given the recent books list', () => {
     expect(await invoke('book:startup')).toBeNull()
   })
 })
+
+describe('Given a hand-edited book.json that lists a chapter twice', () => {
+  it('when the writer opens it, then it fails with a clear message and no file changes', async () => {
+    const { folder } = await create()
+    await invoke('book:addChapter')
+    await settled()
+    const book = JSON.parse(await readFile(join(folder, 'book.json'), 'utf8'))
+    const text = JSON.stringify({ ...book, chapters: [2, 1, 2] })
+    await writeFile(join(folder, 'book.json'), text)
+    const chapters = await Promise.all([1, 2].map((id) => readFile(join(folder, chapterFile(id)))))
+
+    electron.chooseFolder(folder)
+    await expect(invoke('book:open')).rejects.toThrow(
+      'book.json lists chapter 2 more than once; remove one to open the book'
+    )
+    await expect(invoke('book:openRecent', folder)).rejects.toThrow('removed from recent')
+    expect(await readFile(join(folder, 'book.json'), 'utf8')).toBe(text)
+    for (const [index, id] of [1, 2].entries()) {
+      expect(await readFile(join(folder, chapterFile(id)))).toEqual(chapters[index])
+    }
+    expect((await readdir(join(folder, 'chapters'))).sort()).toEqual(['0001.md', '0002.md'])
+  })
+})
