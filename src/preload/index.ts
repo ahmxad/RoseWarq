@@ -23,7 +23,12 @@ const api: Api = {
     setFont: call('setFont'),
     readNote: call('readNote'),
     writeNote: call('writeNote'),
-    replaceChapters: call('replaceChapters')
+    replaceChapters: call('replaceChapters'),
+    listSnapshots: call('listSnapshots'),
+    readSnapshot: call('readSnapshot'),
+    createSnapshot: call('createSnapshot'),
+    restoreSnapshot: call('restoreSnapshot'),
+    removeSnapshot: call('removeSnapshot')
   },
   export: {
     choose: call('export:choose'),

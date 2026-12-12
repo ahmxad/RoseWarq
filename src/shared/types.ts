@@ -114,7 +114,18 @@ export interface Api {
     // `mtime` null: the note must not exist yet. Returns the new mtime.
     writeNote: (target: 'book' | number, text: string, mtime?: number | null) => Promise<number>
     // Rewrites several chapters at once, or none if any changed since `mtime` or a write fails.
+    // Snapshots each chapter first, so Replace All can be undone chapter by chapter.
     replaceChapters: (changes: { id: number; text: string; mtime: number }[]) => Promise<void>
+    // A chapter's snapshots, newest first.
+    listSnapshots: (chapter: number) => Promise<Snapshot[]>
+    // `intact` is false when its metadata is missing or no longer matches the text.
+    readSnapshot: (chapter: number, id: string) => Promise<{ text: string; intact: boolean }>
+    // Snapshots the chapter file as saved now.
+    createSnapshot: (chapter: number, title: string) => Promise<Snapshot>
+    // Snapshots the current file, then writes the snapshot's text; `mtime` is the time of the file
+    // the writer compared with. Returns the new mtime.
+    restoreSnapshot: (chapter: number, id: string, mtime: number) => Promise<number>
+    removeSnapshot: (chapter: number, id: string) => Promise<void>
   }
   export: {
     // Asks where to save; false = cancelled.

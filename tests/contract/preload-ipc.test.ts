@@ -41,7 +41,12 @@ describe('preload API', () => {
         'setFont',
         'readNote',
         'writeNote',
-        'replaceChapters'
+        'replaceChapters',
+        'listSnapshots',
+        'readSnapshot',
+        'createSnapshot',
+        'restoreSnapshot',
+        'removeSnapshot'
       ],
       export: ['choose', 'pdf', 'docx', 'epub'],
       search: ['query', 'rebuild'],

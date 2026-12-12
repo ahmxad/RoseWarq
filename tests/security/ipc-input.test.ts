@@ -32,7 +32,12 @@ const bookOps: [string, ...unknown[]][] = [
   ['book:setFont', 'x'],
   ['book:readNote', 'book'],
   ['book:writeNote', 'book', 'x'],
-  ['book:replaceChapters', []]
+  ['book:replaceChapters', []],
+  ['book:listSnapshots', 1],
+  ['book:readSnapshot', 1, 'x'],
+  ['book:createSnapshot', 1, ''],
+  ['book:restoreSnapshot', 1, 'x', 1],
+  ['book:removeSnapshot', 1, 'x']
 ]
 
 async function openBook(): Promise<string> {
@@ -94,6 +99,26 @@ describe('Given an open book', () => {
     }
     expect(await readFile(join(folder, 'chapters', '0001.md'), 'utf8')).toBe(before)
     expect(await readdir(join(folder, 'notes'))).toEqual([])
+  })
+
+  it('reads and writes snapshots only of listed chapters, by valid id', async () => {
+    const folder = await openBook()
+    const before = await readFile(join(folder, 'chapters', '0001.md'), 'utf8')
+    for (const id of badIds) {
+      await expect(invoke('book:listSnapshots', id), String(id)).rejects.toThrow('Unknown chapter')
+      await expect(invoke('book:createSnapshot', id, ''), String(id)).rejects.toThrow()
+    }
+    for (const snap of ['../../../book.json', '..', '', null, 1, {}, ['x']]) {
+      for (const channel of ['book:readSnapshot', 'book:removeSnapshot']) {
+        await expect(invoke(channel, 1, snap), String(snap)).rejects.toThrow('Unknown snapshot')
+      }
+      await expect(invoke('book:restoreSnapshot', 1, snap, 1)).rejects.toThrow()
+    }
+    for (const title of [null, 1, {}, ['x']]) {
+      await expect(invoke('book:createSnapshot', 1, title)).rejects.toThrow('Not a title')
+    }
+    expect(await readFile(join(folder, 'chapters', '0001.md'), 'utf8')).toBe(before)
+    expect(await readdir(folder)).not.toContain('.rosewarq')
   })
 
   it('reorders only the same chapters', async () => {
