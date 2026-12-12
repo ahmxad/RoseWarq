@@ -10,7 +10,20 @@ export default defineConfig({
       reporter: ['text-summary', 'html', 'lcov'],
       include: ['src/**/*.{ts,tsx}'],
       // React components, the window and the IPC wiring run only inside Electron: E2E covers them.
-      exclude: ['src/**/*.test.ts', 'src/**/*.tsx', 'src/**/*.d.ts', 'src/main/index.ts']
+      exclude: ['src/**/*.test.ts', 'src/**/*.tsx', 'src/**/*.d.ts', 'src/main/index.ts'],
+      // The measured floor (docs/TESTING.md): raise these as coverage grows, never lower them.
+      // direction.ts's editor plugin needs a DOM and is covered by the E2E writing tests.
+      thresholds: {
+        statements: 89,
+        branches: 79,
+        functions: 85,
+        lines: 89,
+        // The code that guards the writer's files and the book format.
+        'src/main/bookFiles.ts': { statements: 99, branches: 98, functions: 100, lines: 100 },
+        'src/main/searchText.ts': { statements: 100, branches: 88, functions: 100, lines: 100 },
+        'src/renderer/src/book/{markdown,saver,wordCount}.ts': { statements: 98, branches: 87 },
+        'src/shared/*.ts': { statements: 100, branches: 100, functions: 100, lines: 100 }
+      }
     },
     projects: [
       { extends: true, test: { name: 'unit', include: ['src/**/*.test.ts'] } },
