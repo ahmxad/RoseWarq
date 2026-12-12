@@ -1,6 +1,6 @@
 # RoseWarq Plan
 
-Scope: Urdu and English only (other languages paused); Linux ships AppImage only until M8.
+Scope: Urdu and English only (other languages paused); Linux ships AppImage and deb from M9.
 
 Priorities: small installer > low RAM/CPU > correct Urdu/Nastaliq + bidi on 3 OSes > minimal code.
 Every milestone ends with: `npm run typecheck && npm run lint` (and `npx vitest run` once added),
