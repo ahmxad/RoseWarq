@@ -34,7 +34,7 @@ test('timings on a 50,000-word book', async ({ launch, work }, testInfo) => {
     }
   })
   await time('type 200 characters', () => editor(page).pressSequentially('ا'.repeat(200)))
-  await page.keyboard.press('ControlOrMeta+F')
+  await page.keyboard.press('ControlOrMeta+Shift+H')
   const results = page.getByRole('list', { name: 'Search' }).getByRole('listitem')
   await time('search, first results', async () => {
     await page.getByLabel('Search the book').fill('village')
