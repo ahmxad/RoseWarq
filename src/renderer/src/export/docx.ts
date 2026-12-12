@@ -162,6 +162,11 @@ export async function bookDocx(texts: string[], book: Book): Promise<Uint8Array>
       children: children.length ? children : [new Paragraph({})]
     }
   })
-  const document = new Document({ title: book.title, numbering, sections })
+  // Word's heading styles, for its outline, but black and plain like the editor's headings.
+  const plain = { run: { color: '000000', italics: false } }
+  const styles = {
+    default: Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`heading${n}`, plain]))
+  }
+  const document = new Document({ title: book.title, numbering, styles, sections })
   return new Uint8Array(await Packer.toArrayBuffer(document))
 }
