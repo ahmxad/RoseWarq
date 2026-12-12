@@ -65,12 +65,13 @@ test.describe('Application menu', () => {
               '&Help'
             ]
       )
+    // The page's title bar shows the groups instead, so the window has no menu bar of its own.
     if (process.platform !== 'darwin') {
-      expect(
-        await app.evaluate(({ BrowserWindow }) =>
-          BrowserWindow.getAllWindows()[0].isMenuBarVisible()
+      await expect
+        .poll(() =>
+          app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMenuBarVisible())
         )
-      ).toBe(true)
+        .toBe(false)
     }
     await expect.poll(() => menuItem(app, 'file.open')).toMatchObject({ enabled: true })
     for (const id of [
@@ -204,9 +205,11 @@ test.describe('Command palette', () => {
     await expect(palette.getByRole('option', { selected: true })).toContainText('Focus Mode')
     await page.keyboard.press('Enter')
     await expect(palette).toBeHidden()
-    await expect(page.getByRole('banner')).toBeHidden()
+    await expect(page.getByRole('banner').getByRole('button', { name: /^Focus mode/ })).toBeHidden()
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('banner')).toBeVisible()
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: /^Focus mode/ })
+    ).toBeVisible()
 
     // Disabled commands are listed but do not run; Escape gives focus back to the text.
     await editor(page).click()

@@ -53,9 +53,9 @@ function Welcome(props: Props): React.JSX.Element {
   }, [recentKey])
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[60rem] px-8 pt-14 pb-10">
-        <header className="mb-10 flex items-start justify-between gap-6">
+        <div className="mb-10 flex items-start justify-between gap-6">
           <div className="flex items-center gap-3.5">
             {/* Decorative: the title next to it already names the app. */}
             <img src={logo} alt="" width={52} height={52} className="logo shrink-0" />
@@ -98,7 +98,7 @@ function Welcome(props: Props): React.JSX.Element {
               <Icon name="settings" />
             </button>
           </div>
-        </header>
+        </div>
 
         {props.error && (
           <p

@@ -36,12 +36,11 @@ import Search, { type ReplacePreview } from './inspector/Search'
 import Snapshots from './inspector/Snapshots'
 import Statistics from './inspector/Statistics'
 import Palette from './Palette'
-import Header from './Header'
+import Titlebar from './Titlebar'
 import Settings from './Settings'
 import StatusBar from './StatusBar'
 import Welcome from './Welcome'
 import { strings, StringsContext } from './strings'
-import Icon from './ui/Icon'
 import { type Action, type Actions, useCommands } from './useCommands'
 import { zooms } from './zoom'
 
@@ -781,10 +780,32 @@ function App(): React.JSX.Element {
   return (
     <StringsContext.Provider value={t}>
       <div
-        className={`app h-screen ${settings.typewriter ? 'typewriter' : ''}`}
+        className={`app flex h-screen flex-col ${settings.typewriter ? 'typewriter' : ''}`}
         style={style}
         inert={busy}
       >
+        <Titlebar
+          uiLang={settings.uiLang}
+          focus={focus && !!library && !!book}
+          onExitFocus={() => setFocus(false)}
+          studio={
+            library && book
+              ? {
+                  title: book.title,
+                  chapterTitle: chapterName,
+                  binderOpen,
+                  inspectorOpen: settings.inspector,
+                  onLibrary: goLibrary,
+                  onBinder: () => setBinderOpen((open) => !open),
+                  onInspector: () =>
+                    changeSettings({ ...settings, inspector: !settings.inspector }),
+                  onExport: () => setExportOpen(true),
+                  onFocus: () => setFocus(true),
+                  onSettings: () => setSettingsOpen(true)
+                }
+              : undefined
+          }
+        />
         {!library && (
           <Welcome
             uiLang={settings.uiLang}
@@ -801,31 +822,7 @@ function App(): React.JSX.Element {
           />
         )}
         {library && book && (
-          <div className={`flex h-full flex-col ${focus ? 'focus-mode' : ''}`}>
-            {focus && (
-              <button
-                type="button"
-                className="focus-exit btn fixed end-6 top-3 z-20"
-                onClick={() => setFocus(false)}
-              >
-                <Icon name="close" className="size-3.5" />
-                {t.exitFocus} (Esc)
-              </button>
-            )}
-            {!focus && (
-              <Header
-                title={book.title}
-                chapterTitle={chapterName}
-                binderOpen={binderOpen}
-                inspectorOpen={settings.inspector}
-                onLibrary={goLibrary}
-                onBinder={() => setBinderOpen((open) => !open)}
-                onInspector={() => changeSettings({ ...settings, inspector: !settings.inspector })}
-                onExport={() => setExportOpen(true)}
-                onFocus={() => setFocus(true)}
-                onSettings={() => setSettingsOpen(true)}
-              />
-            )}
+          <div className={`flex min-h-0 flex-1 flex-col ${focus ? 'focus-mode' : ''}`}>
             <div className="relative flex min-h-0 flex-1">
               {binderOpen && !focus && (
                 <Sidebar
