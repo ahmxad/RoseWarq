@@ -28,7 +28,8 @@ const api: Api = {
     epub: call('export:epub')
   },
   search: {
-    query: call('search:query')
+    query: call('search:query'),
+    rebuild: call('search:rebuild')
   },
   settings: {
     get: call('settings:get'),

@@ -84,6 +84,8 @@ export interface Api {
   search: {
     // The best matching chapters, at most 50; every word must match a word or word start.
     query: (text: string) => Promise<SearchResults>
+    // Builds the index again from the chapter files.
+    rebuild: () => Promise<void>
   }
   settings: {
     get: () => Promise<Settings>

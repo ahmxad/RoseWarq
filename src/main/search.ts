@@ -84,13 +84,18 @@ async function withIndex<T>(task: (index: DatabaseSync) => T): Promise<T> {
     return task(db!)
   } catch (error) {
     if ((error as { code?: string }).code !== 'ERR_SQLITE_ERROR') throw error
-    db?.close()
-    db = null
-    for (const suffix of ['', '-wal', '-journal']) await rm(file + suffix, { force: true })
-    connect()
-    await update(db!)
-    return task(db!)
+    return rebuild(task)
   }
+}
+
+// Deletes the index file and builds it again from the chapter files.
+async function rebuild<T>(task: (index: DatabaseSync) => T): Promise<T> {
+  db?.close()
+  db = null
+  for (const suffix of ['', '-wal', '-journal']) await rm(file + suffix, { force: true })
+  connect()
+  await update(db!)
+  return task(db!)
 }
 
 // Called when a book opens: the index lives in userData, never in the book folder.
@@ -109,6 +114,12 @@ export const openIndex = (folder: string): Promise<void> =>
 export const updateIndex = (): Promise<void> => queued(() => withIndex(() => {}))
 
 export function registerSearchHandlers(): void {
+  ipcMain.handle('search:rebuild', () =>
+    queued(async () => {
+      if (!root) throw new Error('No book is open')
+      await rebuild(() => {})
+    })
+  )
   ipcMain.handle('search:query', (_, query: string) =>
     queued(async (): Promise<SearchResults> => {
       const match = ftsQuery(String(query))
