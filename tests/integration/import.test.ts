@@ -83,12 +83,12 @@ describe('reading the picked files', () => {
     const big = Buffer.alloc(IMPORT_LIMITS.fileBytes + 1, 'a')
     await writeFile(join(dir, 'big.txt'), big)
     const part = Buffer.alloc(IMPORT_LIMITS.fileBytes, 'a')
-    const names = ['1.txt', '2.txt', '3.txt', '4.txt', '5.txt']
+    const names = ['1.txt', '2.txt', '3.txt']
     for (const name of names) await writeFile(join(dir, name), part)
     const sources = await readSources(['big.txt', ...names].map((n) => join(dir, n)))
     expect(sources[0].error).toContain('larger than 5 MB')
-    expect(sources.slice(1, 5).every((s) => !s.error)).toBe(true)
-    expect(sources[5].error).toContain('Together the files are larger than 20 MB')
+    expect(sources.slice(1, 3).every((s) => !s.error)).toBe(true)
+    expect(sources[3].error).toContain('Together the files are larger than 10 MB')
 
     const many = Array.from({ length: IMPORT_LIMITS.files + 1 }, (_, i) => join(dir, `${i}.md`))
     for (const path of many) await writeFile(path, 'x')

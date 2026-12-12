@@ -8,8 +8,9 @@ import { chapterPath, exists, inside, readBook, writeAtomic, writeBook } from '.
 import { snapshotFolder } from './snapshots'
 
 const MiB = 1024 * 1024
-// A 5 MiB file is about 900,000 words of Urdu; parsing one takes a few seconds (docs/TESTING.md).
-export const IMPORT_LIMITS = { fileBytes: 5 * MiB, batchBytes: 20 * MiB, files: 100 }
+// A novel of 100,000 words is about 1 MiB. Preparing 5 MiB for the preview takes about 3 s, during
+// which the window waits, so a batch stops at 10 MiB (timings in docs/TESTING.md).
+export const IMPORT_LIMITS = { fileBytes: 5 * MiB, batchBytes: 10 * MiB, files: 100 }
 
 const FORMATS: Record<string, 'md' | 'txt'> = { '.md': 'md', '.markdown': 'md', '.txt': 'txt' }
 
