@@ -318,51 +318,6 @@ export async function writeNote(
   return (await statOf(root, path))!
 }
 
-export interface ChapterChange {
-  id: number
-  text: string
-  // The file's time when the change was computed.
-  mtime: number
-}
-
-// All or nothing: every file is checked before the first write, and a failed write puts back the
-// chapters already written.
-export async function replaceChapters(root: string, changes: ChapterChange[]): Promise<void> {
-  const book = await readBook(root)
-  if (
-    !Array.isArray(changes) ||
-    changes.length > book.chapters.length ||
-    !changes.every(
-      (c) =>
-        typeof c === 'object' &&
-        c !== null &&
-        book.chapters.includes(c.id) &&
-        typeof c.text === 'string' &&
-        typeof c.mtime === 'number'
-    ) ||
-    new Set(changes.map((c) => c.id)).size !== changes.length
-  ) {
-    throw new Error('Not a list of chapter changes')
-  }
-  const originals: Buffer[] = []
-  for (const { id, mtime } of changes) {
-    await unchanged(root, id, mtime)
-    originals.push(await readFile(await inside(root, chapterPath(id))))
-  }
-  let written = 0
-  try {
-    for (const { id, text } of changes) {
-      await writeAtomic(root, chapterPath(id), text)
-      written++
-    }
-  } catch (error) {
-    for (let i = 0; i < written; i++) {
-      await writeAtomic(root, chapterPath(changes[i].id), originals[i])
-    }
-    throw error
-  }
-}
-
 export async function setFont(root: string, font: string): Promise<void> {
   if (typeof font !== 'string') throw new Error('Not a font')
   await writeBook(root, { ...(await readBook(root)), font })

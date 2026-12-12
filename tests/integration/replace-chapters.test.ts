@@ -2,18 +2,20 @@
 import type { FileHandle } from 'fs/promises'
 import { readFile, utimes } from 'fs/promises'
 import { join } from 'path'
-import { describe, expect, it, vi } from 'vitest'
-import { mtimeOf, replaceChapters } from '../../src/main/bookFiles'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { mtimeOf } from '../../src/main/bookFiles'
+import { listSnapshots, readSnapshot, replaceChapters } from '../../src/main/snapshots'
 import { chapterFile, createTestBook } from '../support/factories'
 import { tempDir } from '../support/tempDir'
 
-// The write of the nth temporary file fails, as when the disk fills up halfway.
-const failing = vi.hoisted(() => ({ at: 0 }))
+// The writes of the listed temporary files fail (counted from 1 since `opened` was reset), as when
+// the disk fills up halfway.
+const failing = vi.hoisted(() => ({ opened: 0, at: [] as number[] }))
 vi.mock('fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('fs/promises')>()
   const open = async (...args: Parameters<typeof real.open>): Promise<FileHandle> => {
     const file = await real.open(...args)
-    if (failing.at > 0 && --failing.at === 0) {
+    if (failing.at.includes(++failing.opened)) {
       file.writeFile = async () => {
         throw Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' })
       }
@@ -35,7 +37,15 @@ async function book(): Promise<{ root: string; texts: string[]; times: number[] 
 const read = (root: string, id: number): Promise<string> =>
   readFile(join(root, chapterFile(id)), 'utf8')
 
+// Each chapter's snapshot opens two files (text, metadata), then each chapter write opens one.
+const fail = (...at: number[]): void => {
+  failing.opened = 0
+  failing.at = at
+}
+
 describe('replaceChapters', () => {
+  beforeEach(() => fail())
+
   it('writes every changed chapter and leaves the others alone', async () => {
     const { root, texts, times } = await book()
     await replaceChapters(root, [
@@ -62,19 +72,73 @@ describe('replaceChapters', () => {
     expect(await read(root, 3)).toBe(texts[2])
   })
 
-  it('puts back the chapters already written when a later write fails', async () => {
+  it('snapshots every changed chapter first, under one operation', async () => {
     const { root, texts, times } = await book()
-    // The first write lands, the second fails.
-    failing.at = 2
+    await replaceChapters(root, [
+      { id: 1, text: 'one\n', mtime: times[0] },
+      { id: 3, text: 'three\n', mtime: times[2] }
+    ])
+    const [one] = await listSnapshots(root, 1)
+    const [three] = await listSnapshots(root, 3)
+    expect(one).toMatchObject({ reason: 'replace', chapters: 2 })
+    expect(three.operation).toBe(one.operation)
+    expect(await listSnapshots(root, 2)).toEqual([])
+    expect((await readSnapshot(root, 1, one.id)).text).toBe(texts[0])
+    expect((await readSnapshot(root, 3, three.id)).text).toBe(texts[2])
+  })
+
+  it('takes no snapshot when nothing is replaced', async () => {
+    const { root } = await book()
+    await replaceChapters(root, [])
+    for (const id of [1, 2, 3]) expect(await listSnapshots(root, id)).toEqual([])
+  })
+
+  it('replaces nothing, and keeps no stray snapshot, when a snapshot cannot be saved', async () => {
+    const { root, texts, times } = await book()
+    // The second chapter's snapshot text.
+    fail(3)
     await expect(
       replaceChapters(root, [
         { id: 1, text: 'one\n', mtime: times[0] },
         { id: 2, text: 'two\n', mtime: times[1] }
       ])
-    ).rejects.toThrow('ENOSPC')
-    failing.at = 0
+    ).rejects.toThrow(/Nothing was replaced.*ENOSPC/)
     expect(await read(root, 1)).toBe(texts[0])
     expect(await read(root, 2)).toBe(texts[1])
+    expect(await listSnapshots(root, 1)).toEqual([])
+    expect(await listSnapshots(root, 2)).toEqual([])
+  })
+
+  it('puts back the chapters already written when a later write fails', async () => {
+    const { root, texts, times } = await book()
+    // Snapshots 1–4, the first chapter write lands, the second fails.
+    fail(6)
+    await expect(
+      replaceChapters(root, [
+        { id: 1, text: 'one\n', mtime: times[0] },
+        { id: 2, text: 'two\n', mtime: times[1] }
+      ])
+    ).rejects.toThrow(/^ENOSPC/)
+    expect(await read(root, 1)).toBe(texts[0])
+    expect(await read(root, 2)).toBe(texts[1])
+    // The snapshots stay: they are copies of the text that is on disk again.
+    expect(await listSnapshots(root, 1)).toHaveLength(1)
+  })
+
+  it('says which chapters could not be put back, and that Snapshots has them', async () => {
+    const { root, texts, times } = await book()
+    // The second chapter write fails, then putting the first one back fails too.
+    fail(6, 7)
+    await expect(
+      replaceChapters(root, [
+        { id: 1, text: 'one\n', mtime: times[0] },
+        { id: 2, text: 'two\n', mtime: times[1] }
+      ])
+    ).rejects.toThrow(/0001\.md could not be put back.*in Snapshots/)
+    expect(await read(root, 1)).toBe('one\n')
+    expect(await read(root, 2)).toBe(texts[1])
+    const [snap] = await listSnapshots(root, 1)
+    expect((await readSnapshot(root, 1, snap.id)).text).toBe(texts[0])
   })
 
   it('refuses malformed lists before touching a file', async () => {

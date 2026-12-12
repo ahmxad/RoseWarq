@@ -5,7 +5,16 @@ import { createHash, randomBytes } from 'crypto'
 import { mkdir, readdir, readFile, rm, stat } from 'fs/promises'
 import { join } from 'path'
 import type { Snapshot } from '../shared/types'
-import { bookWith, chapterPath, exists, inside, mtimeOf, unchanged, writeAtomic } from './bookFiles'
+import {
+  bookWith,
+  chapterPath,
+  exists,
+  inside,
+  mtimeOf,
+  readBook,
+  unchanged,
+  writeAtomic
+} from './bookFiles'
 
 type Reason = Snapshot['reason']
 type Meta = Omit<Snapshot, 'damaged'> & { formatVersion: 1; chapter: number; sha256: string }
@@ -226,4 +235,74 @@ export async function removeSnapshot(root: string, chapter: number, id: string):
   if (!isSnapshotId(id)) throw new Error('Unknown snapshot')
   await rm(await inside(root, fileOf(chapter, id, 'md')))
   await rm(await inside(root, fileOf(chapter, id, 'json')), { force: true })
+}
+
+export interface ChapterChange {
+  id: number
+  text: string
+  // The file's time when the change was computed.
+  mtime: number
+}
+
+// Book-wide Replace All. All or nothing: every file is checked and snapshotted before the first
+// write, and a failed write puts back the chapters already written.
+export async function replaceChapters(root: string, changes: ChapterChange[]): Promise<void> {
+  const book = await readBook(root)
+  if (
+    !Array.isArray(changes) ||
+    changes.length > book.chapters.length ||
+    !changes.every(
+      (c) =>
+        typeof c === 'object' &&
+        c !== null &&
+        book.chapters.includes(c.id) &&
+        typeof c.text === 'string' &&
+        typeof c.mtime === 'number'
+    ) ||
+    new Set(changes.map((c) => c.id)).size !== changes.length
+  ) {
+    throw new Error('Not a list of chapter changes')
+  }
+  const originals: Buffer[] = []
+  for (const { id, mtime } of changes) {
+    await unchanged(root, id, mtime)
+    originals.push(await chapterBytes(root, id))
+  }
+  const operation = newSnapshotId()
+  const taken: [number, string][] = []
+  try {
+    for (const [i, { id }] of changes.entries()) {
+      const fields = { title: '', reason: 'replace' as const, operation, chapters: changes.length }
+      taken.push([id, (await takeSnapshot(root, id, originals[i], fields)).id])
+    }
+  } catch (error) {
+    // Only the snapshots this call just made; nothing was replaced, so they are not needed.
+    await Promise.allSettled(taken.map(([id, snap]) => removeSnapshot(root, id, snap)))
+    throw new Error(
+      `Nothing was replaced: a safety snapshot could not be saved (${(error as Error).message})`,
+      { cause: error }
+    )
+  }
+  let written = 0
+  try {
+    for (const { id, text } of changes) {
+      await writeAtomic(root, chapterPath(id), text)
+      written++
+    }
+  } catch (error) {
+    const lost: string[] = []
+    for (let i = 0; i < written; i++) {
+      try {
+        await writeAtomic(root, chapterPath(changes[i].id), originals[i])
+      } catch {
+        lost.push(chapterPath(changes[i].id))
+      }
+    }
+    if (!lost.length) throw error
+    throw new Error(
+      `Replace All failed (${(error as Error).message}) and ${lost.join(', ')} could not be put ` +
+        'back. Their earlier text is in Snapshots.',
+      { cause: error }
+    )
+  }
 }
