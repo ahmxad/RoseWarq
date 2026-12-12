@@ -393,17 +393,15 @@ function App(): React.JSX.Element {
             />
             <div className="relative flex min-h-0 flex-1">
               {binderOpen && (
-                <aside className="w-[232px] shrink-0 overflow-y-auto border-e border-border bg-sidebar p-3">
-                  <Sidebar
-                    chapters={book.chapters}
-                    titles={library.titles}
-                    activeId={chapter?.id}
-                    onSelect={(id) => swap(() => show(book, id))}
-                    onRename={(title) => chapter && rename(chapter.id, title)}
-                    onMove={(offset) => chapter && move(book, chapter.id, offset)}
-                    onAdd={() => addChapter(book)}
-                  />
-                </aside>
+                <Sidebar
+                  chapters={book.chapters}
+                  titles={library.titles}
+                  activeId={chapter?.id}
+                  onSelect={(id) => swap(() => show(book, id))}
+                  onRename={(title) => chapter && rename(chapter.id, title)}
+                  onMove={(offset) => chapter && move(book, chapter.id, offset)}
+                  onAdd={() => addChapter(book)}
+                />
               )}
               <main className="flex min-w-0 flex-1 flex-col">
                 {error && (
