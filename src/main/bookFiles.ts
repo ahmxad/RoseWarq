@@ -6,10 +6,16 @@ import { frontMatter, readTitle, withTitle } from '../shared/frontMatter'
 import languages from '../shared/languages.json'
 import type { Book, ChapterFile, Dir, OpenedBook } from '../shared/types'
 
+const leaves = (rel: string): boolean =>
+  rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)
+
 // Returns the real path of `path` inside `root`, following symlinks; throws if it leaves the folder.
 export async function inside(root: string, path: string): Promise<string> {
+  const outside = new Error(`"${path}" is outside the book folder`)
   const base = await realpath(root)
   let existing = resolve(base, path)
+  // Before touching the disk: a path such as \\server\share must not be looked up at all.
+  if (leaves(relative(base, existing))) throw outside
   const missing: string[] = []
   for (;;) {
     try {
@@ -22,10 +28,7 @@ export async function inside(root: string, path: string): Promise<string> {
     }
   }
   const real = join(existing, ...missing)
-  const rel = relative(base, real)
-  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
-    throw new Error(`"${path}" is outside the book folder`)
-  }
+  if (leaves(relative(base, real))) throw outside
   return real
 }
 
