@@ -217,6 +217,10 @@ body,
 .editor:focus-visible {
   outline: none;
 }
+/* Selected text in the theme's accent, light enough to read Nastaliq's dots through it. */
+.editor ::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
 
 /* Tailwind's reset removes block styles; logical properties follow each block's `dir`. */
 @layer components {
