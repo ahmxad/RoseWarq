@@ -76,7 +76,7 @@ describe('Given an open book', () => {
 
   it('reorders only the same chapters', async () => {
     const folder = await openBook()
-    for (const order of [[1], [1, 1, 2], [1, 2, 3], 'x', null, { 0: 1, 1: 2 }]) {
+    for (const order of [[1], [1, 1, 2], [1, 2, 3], [2, '1'], 'x', null, { 0: 1, 1: 2 }]) {
       await expect(invoke('book:setChapters', order), JSON.stringify(order)).rejects.toThrow(
         'Not the same chapters'
       )
