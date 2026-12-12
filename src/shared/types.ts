@@ -19,6 +19,11 @@ export interface OpenedBook {
   titles: Record<number, string>
 }
 
+// A book from the recent list; `broken` when its book.json cannot be read.
+export type RecentBook =
+  | { folder: string; title: string; lang: string; broken?: undefined }
+  | { folder: string; broken: true }
+
 export interface ChapterFile {
   text: string
   // The file's modification time, to notice changes made by other programs.
@@ -50,6 +55,7 @@ export interface Api {
     open: () => Promise<OpenedBook | null>
     // Only a folder from the recent books list.
     openRecent: (folder: string) => Promise<OpenedBook>
+    recentInfo: () => Promise<RecentBook[]>
     readChapter: (id: number) => Promise<ChapterFile>
     // `keepOriginal` first copies the file to `<name>.orig`, once. `mtime` (from the last read or
     // write) makes them fail if another program changed the file; they return the new mtime.

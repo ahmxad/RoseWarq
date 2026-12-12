@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { resolve } from 'path'
-import type { OpenedBook } from '../shared/types'
+import type { OpenedBook, RecentBook } from '../shared/types'
 import * as files from './bookFiles'
 import { openIndex, updateIndex } from './search'
 import { getSettings, updateSettings } from './settings'
@@ -80,6 +80,20 @@ export function registerBookHandlers(): void {
       throw new Error(`Could not open ${folder}, so it was removed from recent books.`)
     }
   })
+  // Title and language of each recent book, for the welcome screen. Reads only; a book that cannot
+  // be read is listed as broken and left as it is.
+  ipcMain.handle('book:recentInfo', async (): Promise<RecentBook[]> =>
+    Promise.all(
+      (await getSettings()).recent.map(async (folder) => {
+        try {
+          const { title, lang } = await files.readBook(folder)
+          return { folder, title, lang }
+        } catch {
+          return { folder, broken: true as const }
+        }
+      })
+    )
+  )
   handle('book:readChapter', files.readChapter)
   handleChange('book:writeChapter', files.writeChapter)
   handleChange('book:renameChapter', files.renameChapter)
