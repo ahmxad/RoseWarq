@@ -52,7 +52,10 @@ function Editor(props: Props): React.JSX.Element {
   useEffect(() => () => clearTimeout(timer.current), [])
 
   // The same object while nothing changed, so the menu is told only about changes.
-  const format = useEditorState({ editor, selector: ({ editor: e }) => formatOf(e) })
+  const format = useEditorState({
+    editor,
+    selector: ({ editor: e }) => formatOf(e.state, e.isFocused)
+  })
   const { onEditor, onFormat } = props
   useEffect(() => onFormat(format), [format, onFormat])
   useEffect(() => {

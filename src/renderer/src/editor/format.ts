@@ -1,4 +1,6 @@
-import type { Editor } from '@tiptap/react'
+import { isActive } from '@tiptap/core'
+import { redoDepth, undoDepth } from '@tiptap/pm/history'
+import type { EditorState } from '@tiptap/pm/state'
 import type { Dir } from '../../../shared/types'
 
 export type Block = 'p' | '1' | '2' | '3'
@@ -17,15 +19,20 @@ export interface Format {
   canRedo: boolean
 }
 
-export const formatOf = (e: Editor): Format => ({
-  block: (['1', '2', '3'].find((level) => e.isActive('heading', { level: Number(level) })) ??
-    'p') as Block,
-  bold: e.isActive('bold'),
-  italic: e.isActive('italic'),
-  quote: e.isActive('blockquote'),
-  bullets: e.isActive('bulletList'),
-  numbers: e.isActive('orderedList'),
-  dir: (e.state.selection.$from.parent.attrs.dir ?? 'rtl') as Dir,
-  canUndo: !e.isFocused || e.can().undo(),
-  canRedo: !e.isFocused || e.can().redo()
-})
+// From the editor's state alone, so it can be checked without a page.
+export function formatOf(state: EditorState, focused: boolean): Format {
+  const is = (name: string, attrs?: Record<string, unknown>): boolean =>
+    isActive(state, name, attrs)
+  return {
+    block: (['1', '2', '3'].find((level) => is('heading', { level: Number(level) })) ??
+      'p') as Block,
+    bold: is('bold'),
+    italic: is('italic'),
+    quote: is('blockquote'),
+    bullets: is('bulletList'),
+    numbers: is('orderedList'),
+    dir: (state.selection.$from.parent.attrs.dir ?? 'rtl') as Dir,
+    canUndo: !focused || undoDepth(state) > 0,
+    canRedo: !focused || redoDepth(state) > 0
+  }
+}
