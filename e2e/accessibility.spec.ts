@@ -223,6 +223,41 @@ test.describe('Accessibility @a11y', () => {
     }
   })
 
+  test('the Compile Studio, every tab, in Paper and Midnight, English and Urdu', async ({
+    launch,
+    profile,
+    work
+  }, testInfo) => {
+    await createTestBook(work, {
+      chapters: [{ body: mixed }, { title: 'Second', lang: 'en', dir: 'ltr' }]
+    })
+    for (const uiLang of ['en', 'ur']) {
+      for (const theme of ['light', 'dark']) {
+        await writeFile(join(profile, 'settings.json'), JSON.stringify({ theme, uiLang }))
+        const { app, page } = await launch(`--book=${work}`)
+        await expect(page.locator('.ProseMirror')).toBeVisible()
+        await page.keyboard.press('ControlOrMeta+3')
+        const tabs = page.getByRole('tab')
+        await expect(tabs).toHaveCount(7)
+        await expect(page.locator('.preview-page').first()).toBeVisible({ timeout: 20_000 })
+        for (let i = 0; i < 7; i++) {
+          await tabs.nth(i).click()
+          const name = (await tabs.nth(i).textContent()) ?? String(i)
+          const at = `${theme}, ${uiLang}, ${name}`
+          expect(await violations(page), at).toEqual([])
+          // Kept as the Studio's screenshots, one per tab, language and theme.
+          await page.screenshot({ path: testInfo.outputPath(`studio-${uiLang}-${theme}-${i}.png`) })
+        }
+        // The tabs work with arrow keys, in the reading direction.
+        await tabs.first().click()
+        await page.keyboard.press(uiLang === 'ur' ? 'ArrowLeft' : 'ArrowRight')
+        await expect(tabs.nth(1)).toBeFocused()
+        await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
+        await app.close()
+      }
+    }
+  })
+
   test('the import preview, in English and Urdu', async ({ launch, work }) => {
     const book = join(work, 'book')
     await mkdir(book)
