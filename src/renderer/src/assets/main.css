@@ -356,7 +356,8 @@ body,
 .menu-separator {
   height: 1px;
   margin: 4px 8px;
-  background: var(--border-subtle);
+  /* Not --border-subtle: on Midnight's raised surface it is almost the same color. */
+  background: var(--border);
 }
 .menu-mnemonic {
   text-decoration: underline;
