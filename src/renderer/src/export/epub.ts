@@ -8,7 +8,7 @@ import { readTitle } from '../../../shared/frontMatter'
 import type { Book, Dir } from '../../../shared/types'
 import nastaliqLicense from '../assets/fonts/OFL.txt?raw'
 import nastaliq from '../assets/fonts/NotoNastaliqUrdu.ttf?url'
-import { fromMarkdown } from '../book/markdown'
+import { readerMarkdown } from '../book/markdown'
 import { matterDoc, matterValues } from '../compile/matter'
 import { formatNumber } from '../compile/pages'
 import { bookWords, matterTitle } from '../compile/words'
@@ -154,7 +154,7 @@ export function bookEpub(
   const said = bookWords(lang)
   const values = matterValues(book, matter.author)
   const chapters = texts.map((text, index) => {
-    const { meta, doc } = fromMarkdown(text, book)
+    const { meta, doc } = readerMarkdown(text, book)
     const title = readTitle(text) || `Chapter ${index + 1}`
     const name = `chapter-${index + 1}.xhtml`
     const label = format.chapters.label
