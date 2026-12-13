@@ -14,7 +14,7 @@ import {
 } from '../../../shared/compile'
 import type { Book } from '../../../shared/types'
 import { useStrings } from '../strings'
-import { matterTitle } from './compose'
+import { matterTitle } from './words'
 import { freshId, fromUnit, toUnit, type Unit } from './layouts'
 import {
   headChoices,
