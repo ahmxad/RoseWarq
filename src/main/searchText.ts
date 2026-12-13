@@ -1,5 +1,6 @@
 // Text handling for the search index. No Electron or SQLite here, so it can be tested.
 import { splitChapter } from '../shared/frontMatter'
+import { splitScenes } from '../shared/scenes'
 
 // Arabic yeh, kaf and heh become their Urdu forms. ھ and the alef forms (آ is its own letter) stay.
 const LETTERS: Record<string, string> = {
@@ -22,13 +23,32 @@ export const normalize = (text: string): string =>
     .replace(ARABIC, (letter) => LETTERS[letter])
     .toLowerCase()
 
-// The words of a chapter file, without front matter, markers or Markdown syntax.
-export const plainText = (markdown: string): string =>
-  splitChapter(markdown)
-    .body.replace(/<!--[\s\S]*?-->|&nbsp;|[\\*_#`~]/g, ' ')
+const plainBody = (body: string): string =>
+  body
+    .replace(/<!--[\s\S]*?-->|&nbsp;|[\\*_#`~]/g, ' ')
     .replace(/^[ >]*(?:(?:[-+]|\d+[.)]) +)*/gm, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+
+// What the index keeps of a chapter file: its words, without front matter, markers or Markdown
+// syntax, and where each scene's words start in them.
+export interface IndexText {
+  text: string
+  scenes: [id: string, start: number][]
+}
+
+export function indexText(markdown: string): IndexText {
+  const { head, scenes } = splitScenes(splitChapter(markdown).body)
+  let text = plainBody(head)
+  const starts: IndexText['scenes'] = []
+  for (const { id, body } of scenes) {
+    const words = plainBody(body)
+    if (text && words) text += ' '
+    starts.push([id, text.length])
+    text += words
+  }
+  return { text, scenes: starts }
+}
 
 // The query's words, each a word or word start.
 const words = (query: string): string[] =>
@@ -43,8 +63,8 @@ export const ftsQuery = (query: string): string =>
     .map((word) => `"${word.replaceAll('"', '""')}"*`)
     .join(' ')
 
-// About `size` characters of `text` around the first place one of the query's words appears.
-export function snippet(text: string, query: string, size = 90): string {
+// Where in `text` the first of the query's words appears; 0 if none does.
+function firstMatch(text: string, query: string): number {
   const folded = normalize(text)
   const starts = words(query)
     .map((word) => folded.indexOf(word.match(/[\p{L}\p{N}\p{M}]+/u)![0]))
@@ -53,6 +73,18 @@ export function snippet(text: string, query: string, size = 90): string {
   // Only removed characters change the length, so the match is that many kept characters in.
   let at = 0
   for (let kept = 0; kept < match; at++) if (!isRemoved.test(text[at])) kept++
+  return at
+}
+
+// The scene of the first match; undefined in a plain chapter.
+export const sceneOf = ({ text, scenes }: IndexText, query: string): string | undefined => {
+  const at = firstMatch(text, query)
+  return scenes.findLast(([, start]) => start <= at)?.[0]
+}
+
+// About `size` characters of `text` around the first place one of the query's words appears.
+export function snippet(text: string, query: string, size = 90): string {
+  const at = firstMatch(text, query)
   const start = Math.max(0, at - size / 3)
   const end = Math.min(text.length, start + size)
   return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`

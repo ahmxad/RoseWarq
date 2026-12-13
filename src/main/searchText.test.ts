@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ftsQuery, normalize, plainText, snippet } from './searchText'
+import { ftsQuery, indexText, normalize, sceneOf, snippet } from './searchText'
 
 describe('normalize', () => {
   it('folds Arabic yeh, kaf and heh to Urdu', () => {
@@ -40,7 +40,7 @@ describe('normalize', () => {
   })
 })
 
-describe('plainText', () => {
+describe('indexText', () => {
   it('drops front matter, markers and Markdown syntax', () => {
     const text = [
       '---',
@@ -56,7 +56,39 @@ describe('plainText', () => {
       '> 1. quoted',
       '- &nbsp;'
     ].join('\n')
-    expect(plainText(text)).toBe('ایک عنوان The river . پہلی بات quoted')
+    expect(indexText(text)).toEqual({ text: 'ایک عنوان The river . پہلی بات quoted', scenes: [] })
+  })
+
+  it('keeps where each scene starts in the plain text, and finds the scene of a match', () => {
+    const text = [
+      '---',
+      'title: "باب"',
+      '---',
+      '',
+      '<!-- rw scene id=aaaaaaaa title="Hidden title" -->',
+      '',
+      'پہلا **منظر**',
+      '',
+      '<!-- rw scene id=bbbbbbbb title="" -->',
+      '',
+      'The river.'
+    ].join('\n')
+    const indexed = indexText(text)
+    expect(indexed.text).toBe('پہلا منظر The river.')
+    expect(indexed.scenes).toEqual([
+      ['aaaaaaaa', 0],
+      ['bbbbbbbb', 10]
+    ])
+    expect(sceneOf(indexed, 'riv')).toBe('bbbbbbbb')
+    expect(sceneOf(indexed, 'منظر')).toBe('aaaaaaaa')
+    // A title is not text, so a word only in it is not found in any scene.
+    expect(indexed.text).not.toContain('Hidden')
+  })
+
+  it('gives a plain chapter its text and no scenes', () => {
+    const plain = '---\ntitle: x\n---\n\nOne *two*.'
+    expect(indexText(plain)).toEqual({ text: 'One two .', scenes: [] })
+    expect(sceneOf(indexText(plain), 'two')).toBeUndefined()
   })
 })
 

@@ -43,6 +43,35 @@ describe('Given an indexed book', () => {
     expect(results[0].snippet).toContain('the river')
   })
 
+  it('when a chapter has scenes, then each result names the scene of its first match', async () => {
+    const { root, index } = await openTestBook()
+    const text = [
+      '---\ntitle: ""\nlang: en\ndir: ltr\n---',
+      '<!-- rw scene id=aaaaaaaa title="Lighthouse" -->',
+      'The harbour at dawn.',
+      '<!-- rw scene id=bbbbbbbb title="" -->',
+      'A lighthouse keeper.\n'
+    ].join('\n\n')
+    await writeChapter(root, 2, text)
+    await updateIndex()
+    const found = async (query: string): Promise<SearchResults['results']> =>
+      (await electron.invoke<SearchResults>('search:query', query)).results
+    expect(await found('lighthouse')).toEqual([
+      { id: 2, scene: 'bbbbbbbb', snippet: 'The harbour at dawn. A lighthouse keeper.' }
+    ])
+    expect((await found('harbour'))[0].scene).toBe('aaaaaaaa')
+    expect((await found('village')).find((r) => r.id === 3)?.scene).toBeUndefined()
+    // An index from before scenes is built again, not misread.
+    const { DatabaseSync } = await import('node:sqlite')
+    const old = new DatabaseSync(index)
+    old.exec('drop table chapters')
+    old.exec(
+      `create virtual table chapters using fts5(title, body, text unindexed, mtime unindexed)`
+    )
+    old.close()
+    expect((await found('harbour'))[0].scene).toBe('aaaaaaaa')
+  })
+
   it('when the query uses Arabic letters or harakat, then the Urdu spelling is found', async () => {
     await openTestBook()
     for (const query of ['كتاب', 'کِتاب', 'کتـاب']) expect(await ids(query), query).toEqual([1])
