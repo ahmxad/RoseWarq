@@ -231,7 +231,7 @@ test.describe('Title bar', () => {
     await bar.getByRole('menuitem', { name: 'View' }).click()
     await editor(page).click()
     await expect(page.getByRole('menu')).toHaveCount(0)
-    await expect(page.getByRole('complementary', { name: 'Chapters' })).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Book Navigator' })).toBeVisible()
   })
 
   test('its menus stay inside the window and open toward the end of the line, also narrow and in Urdu', async ({

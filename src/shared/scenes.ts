@@ -67,3 +67,15 @@ export const joinScenes = ({ head, scenes }: SplitBody): string =>
 // The scenes of a chapter file, for lists; [] for a plain chapter.
 export const scenesIn = (text: string): SceneInfo[] =>
   splitScenes(splitChapter(text).body).scenes.map(({ id, title }) => ({ id, title }))
+
+// A place in the manuscript: chapter `id`, or its scene `scene`. Written "3" or "3:k3f9a2b1" in
+// menus and commands.
+export interface Place {
+  id: number
+  scene?: string
+}
+
+export const placeOf = (key: string): Place => {
+  const [id, scene] = key.split(':')
+  return { id: Number(id), ...(scene ? { scene } : {}) }
+}
