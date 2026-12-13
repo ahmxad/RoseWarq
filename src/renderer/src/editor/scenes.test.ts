@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { bookExtensions } from './extensions'
 import {
   addScene,
+  clearSelection,
   deleteScene,
   goToScene,
   moveScene,
@@ -126,6 +127,23 @@ describe('scenes in the editor', () => {
     expect(state.applyTransaction(before).state.doc).toBe(state.doc)
     // Typing inside a scene still works.
     expect(shape(state.apply(state.tr.insertText('!', 3)).doc)).toEqual(['#a:', '1!', '#b:', '2'])
+  })
+
+  it('deletes the text of a selection across scenes and keeps their dividers', () => {
+    const state = stateOf(scene('a'), para('12'), scene('b'), para('34'), para('56'))
+    // From inside "12" to inside "56": the text goes, both dividers stay.
+    const across = state.apply(
+      state.tr.setSelection(TextSelection.create(state.doc, 3, state.doc.content.size - 2))
+    )
+    expect(shape(apply(across, clearSelection(across)).doc)).toEqual(['#a:', '1', '#b:', '6'])
+    // Select all, then Delete: only the dividers are left, each with an empty line to type in.
+    const all = state.apply(
+      state.tr.setSelection(TextSelection.create(state.doc, 0, state.doc.content.size))
+    )
+    expect(shape(apply(all, clearSelection(all)).doc)).toEqual(['#a:', '', '#b:', ''])
+    // Within one scene, the editor's own delete is used.
+    const inside = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 2, 4)))
+    expect(clearSelection(inside)).toBeNull()
   })
 
   it('never pastes a scene divider', () => {

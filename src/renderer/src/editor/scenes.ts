@@ -110,6 +110,28 @@ export function goToScene(state: EditorState, id: string): Transaction | null {
   return state.tr.setSelection(TextSelection.near(state.doc.resolve(inside))).scrollIntoView()
 }
 
+// Backspace or Delete on a selection across dividers: the text goes and the dividers stay, each
+// with an empty line to write in. null when the selection crosses none (the editor deletes).
+export function clearSelection(state: EditorState): Transaction | null {
+  const { from, to, empty } = state.selection
+  const at: number[] = []
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (node.type.name === 'scene' && pos >= from) at.push(pos)
+    return false
+  })
+  if (empty || !at.length) return null
+  const tr = state.tr
+  // From the end, so earlier positions stay right: after each divider, up to the next or `to`.
+  for (let i = at.length - 1; i >= 0; i--) tr.delete(at[i] + 1, at[i + 1] ?? to)
+  if (from < at[0]) tr.delete(from, at[0])
+  for (let i = at.length - 1; i >= 0; i--) {
+    const pos = tr.mapping.map(at[i]) + 1
+    const next = tr.doc.nodeAt(pos)
+    if (!next || next.type.name === 'scene') tr.insert(pos, state.schema.nodes.paragraph.create())
+  }
+  return tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(from)))).scrollIntoView()
+}
+
 export const scenesPlugin = (): Plugin =>
   new Plugin({
     key,
@@ -119,6 +141,14 @@ export const scenesPlugin = (): Plugin =>
       return after === ids(state.doc) && (!after || tr.doc.firstChild?.type.name === 'scene')
     },
     props: {
+      // shortcut: cutting or typing over such a selection still does nothing (the guard refuses
+      // it); handle them here too if writers ask.
+      handleKeyDown(view, event) {
+        if (event.key !== 'Backspace' && event.key !== 'Delete') return false
+        const tr = clearSelection(view.state)
+        if (tr) view.dispatch(tr)
+        return tr !== null
+      },
       // A copied divider would give two scenes one id.
       transformPasted(slice) {
         const kept: PMNode[] = []
