@@ -30,7 +30,7 @@ import {
 } from '../../../shared/compile'
 import languages from '../../../shared/languages.json'
 import type { Book, Dir } from '../../../shared/types'
-import { fromMarkdown } from '../book/markdown'
+import { fromMarkdown, readerMarkdown } from '../book/markdown'
 import { bookWords, matterTitle } from '../compile/words'
 import { frameBox, physicalAlign } from '../compile/layouts'
 import { matterDoc, matterValues } from '../compile/matter'
@@ -354,7 +354,7 @@ export async function bookDocx(
   const wordSections = parts.map((part, index): ISectionOptions => {
     const { meta, doc } = part.kind
       ? matterDoc(part.text, book, values)
-      : fromMarkdown(part.text, book)
+      : readerMarkdown(part.text, book)
     const dir = meta.dir
     const plain = ['title', 'copyright', 'dedication', 'epigraph'].includes(part.kind ?? '')
     const label =

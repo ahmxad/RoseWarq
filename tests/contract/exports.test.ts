@@ -271,4 +271,32 @@ describe('scene breaks', () => {
       .join('')
     expect(xhtml).toMatch(/پہلا منظر<\/p>\s*<hr\/>\s*<p[^>]*>دوسرا منظر/)
   })
+
+  it('come between scenes, once, and scene titles never print', async () => {
+    const { book } = await goldenBook()
+    const scene = (id: string, title: string): string =>
+      `<!-- rw scene id=${id} title="${title}" -->`
+    const text = [
+      '---\ntitle: "باب"\nlang: ur\ndir: rtl\n---\n',
+      scene('aaaaaaaa', 'SceneTitleOne'),
+      'پہلا منظر',
+      scene('bbbbbbbb', 'SceneTitleTwo'),
+      'دوسرا منظر',
+      '---',
+      scene('cccccccc', 'SceneTitleThree'),
+      'تیسرا منظر\n'
+    ].join('\n\n')
+    const docx = strFromU8(unzipSync(await bookDocx([text], book))['word/document.xml'])
+    expect(docx).not.toContain('SceneTitle')
+    expect(docx.match(/<w:pBdr>/g)).toHaveLength(2)
+    expect(docx).toMatch(/باب[\s\S]*پہلا منظر[\s\S]*<w:pBdr>[\s\S]*دوسرا منظر[\s\S]*<w:pBdr>/)
+    const files = epubFiles(bookEpub([text], book, []))
+    expect(Object.values(files).join('')).not.toContain('SceneTitle')
+    const xhtml = Object.entries(files)
+      .filter(([name]) => /chapter/.test(name))
+      .map(([, body]) => body)
+      .join('')
+    expect(xhtml.match(/<hr\/>/g)).toHaveLength(2)
+    expect(xhtml).not.toMatch(/<h1[^>]*>[\s\S]*<hr\/>[\s\S]*پہلا منظر/)
+  })
 })

@@ -148,6 +148,29 @@ export function toMarkdown(doc: JSONContent, chapter: ChapterMeta): string {
   return `${frontMatter(title, lang, dir)}${body}\n`
 }
 
+// The chapter as the reader gets it: a scene break between scenes, never a scene title. A break the
+// writer put at a scene's edge is not doubled.
+function readerDoc(doc: JSONContent): JSONContent {
+  const content: JSONContent[] = []
+  // The last block is the break between two scenes.
+  let made = false
+  for (const node of doc.content ?? []) {
+    const last = content.at(-1)?.type
+    if (node.type === 'scene') {
+      if (last && last !== 'horizontalRule') content.push({ type: 'horizontalRule' })
+      // A break already there now stands for the scene too.
+      made = last !== undefined
+      continue
+    }
+    if (node.type === 'horizontalRule' && made) continue
+    content.push(node)
+    made = false
+  }
+  // Empty last scenes leave no break at the chapter's end.
+  if (made) content.pop()
+  return { ...doc, content }
+}
+
 // The Markdown library overflows the stack past about 350 nested lists or quotes; Word stops at 9.
 export const MAX_NESTING = 100
 
@@ -232,4 +255,13 @@ export function isLossless(text: string, fallback: Omit<ChapterMeta, 'title'>): 
   // Adding the front matter to a file that has none loses nothing.
   if (!/^\uFEFF?---\r?\n/.test(text)) written = written.replace(/^---[\s\S]*?\n---\n/, '')
   return comparable(written) === comparable(text)
+}
+
+// A chapter file as the compile and the exports read it.
+export function readerMarkdown(
+  text: string,
+  fallback: Omit<ChapterMeta, 'title'>
+): ReturnType<typeof fromMarkdown> {
+  const { meta, doc } = fromMarkdown(text, fallback)
+  return { meta, doc: readerDoc(doc) }
 }

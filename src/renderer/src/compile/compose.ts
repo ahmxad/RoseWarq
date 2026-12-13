@@ -9,7 +9,7 @@ import {
   type MatterItem
 } from '../../../shared/compile'
 import type { Book, Dir } from '../../../shared/types'
-import { fromMarkdown } from '../book/markdown'
+import { readerMarkdown } from '../book/markdown'
 import { bookExtensions } from '../editor/extensions'
 import { flow } from './flow'
 import { contentBox, fillFields, frameBox, physicalAlign } from './layouts'
@@ -50,7 +50,7 @@ function markdownHtml(text: string, book: Book, values?: Record<string, string>)
   const key = `${book.lang}\n${book.dir}\n${JSON.stringify(values ?? null)}\n${text}`
   let result = htmlCache.get(key)
   if (!result) {
-    const { meta, doc } = values ? matterDoc(text, book, values) : fromMarkdown(text, book)
+    const { meta, doc } = values ? matterDoc(text, book, values) : readerMarkdown(text, book)
     const direction = extensions.TextDirection.configure({ direction: meta.dir })
     result = { html: generateHTML(doc, [...bookExtensions(meta.lang), direction]), ...meta }
   }

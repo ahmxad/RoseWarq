@@ -7,6 +7,7 @@ import {
   isLossless,
   MAX_NESTING,
   nesting,
+  readerMarkdown,
   toMarkdown
 } from './markdown'
 
@@ -213,6 +214,21 @@ describe('scenes', () => {
       'paragraph'
     ])
     expect(toMarkdown(doc, chapter).endsWith('\n\nایک\n\n---\n\nدو\n')).toBe(true)
+  })
+
+  it('gives readers one break between scenes and no titles', () => {
+    const types = (...lines: string[]): (string | undefined)[] =>
+      readerMarkdown(`---\ntitle: ""\n---\n\n${lines.join('\n\n')}\n`, chapter).doc.content!.map(
+        (node) => node.type
+      )
+    const at = (id: string): string => `<!-- rw scene id=${id} title="T" -->`
+    const [rule, para] = ['horizontalRule', 'paragraph']
+    expect(types(at('a'), 'x', at('b'), 'y')).toEqual([para, rule, para])
+    // The writer's own break at either edge of a scene is not doubled.
+    expect(types(at('a'), 'x', '---', at('b'), '---', 'y')).toEqual([para, rule, para])
+    // Empty scenes add nothing; a plain chapter keeps its breaks as they are.
+    expect(types(at('a'), at('b'), 'x', at('c'))).toEqual([para])
+    expect(types('---', 'x', '---', '---', 'y')).toEqual([rule, para, rule, rule, para])
   })
 
   it('never reads typed marker text as a scene', () => {
