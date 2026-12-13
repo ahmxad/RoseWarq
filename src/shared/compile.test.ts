@@ -143,6 +143,15 @@ describe('compile settings', () => {
     expect(layoutFrames(layouts, 'gone')).toEqual([])
   })
 
+  it('keeps every preset frame anchored to a side clear of the page’s edge', () => {
+    for (const preset of presets) {
+      for (const frame of preset.format.layouts.flatMap((layout) => layout.frames)) {
+        if (frame.anchorX !== 'center')
+          expect(frame.x, `${preset.id} ${frame.id}`).toBeGreaterThan(5)
+      }
+    }
+  })
+
   it('has built-in presets that are valid formats', () => {
     expect(new Set(presets.map((p) => p.id)).size).toBe(presets.length)
     for (const preset of presets) {

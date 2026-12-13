@@ -239,9 +239,10 @@ const standard: Format = {
   overrides: []
 }
 
-// Running heads of a printed book: one text on even pages, another on odd, none on openings.
-const heads = (even: string, odd: string): Frame[] => [
-  frame({ id: 'folio', anchorX: 'outside', align: 'outside', w: 30 }),
+// Running heads of a printed book: one text on even pages, another on odd, none on openings. The
+// page number lines up with the text's outside edge.
+const heads = (even: string, odd: string, outside: number): Frame[] => [
+  frame({ id: 'folio', anchorX: 'outside', align: 'outside', x: outside, w: 30 }),
   frame({ id: 'head-even', name: 'Even head', text: even, side: 'even', anchorY: 'top', w: 100 }),
   frame({ id: 'head-odd', name: 'Odd head', text: odd, side: 'odd', anchorY: 'top', w: 100 })
 ]
@@ -267,7 +268,7 @@ export const presets: { id: string; name: { en: string; ur: string }; format: Fo
       page: book('5.5x8.5', { top: 18, bottom: 20, inside: 20, outside: 15, gutter: 0 }),
       type: { ...standard.type, size: 11, lineLatin: 1.45, spacing: 0, indent: 1.5, justify: true },
       chapters: { ...standard.chapters, begin: 'odd', label: true, sink: 40, titleAlign: 'center' },
-      layouts: layouts(heads('{book}', '{chapter}'), ['head-even', 'head-odd'])
+      layouts: layouts(heads('{book}', '{chapter}', 15), ['head-even', 'head-odd'])
     }
   },
   {
@@ -293,7 +294,7 @@ export const presets: { id: string; name: { en: string; ur: string }; format: Fo
         titleAlign: 'center'
       },
       sections: { ...standard.sections, main: section('urdu', true), back: section('urdu', false) },
-      layouts: layouts(heads('{book}', '{chapter}'), ['head-even', 'head-odd'])
+      layouts: layouts(heads('{book}', '{chapter}', 15), ['head-even', 'head-odd'])
     }
   },
   {
@@ -311,7 +312,7 @@ export const presets: { id: string; name: { en: string; ur: string }; format: Fo
         justify: true
       },
       chapters: { ...standard.chapters, begin: 'odd', label: true, sink: 50, titleAlign: 'center' },
-      layouts: layouts(heads('{author}', '{book}'), ['head-even', 'head-odd'])
+      layouts: layouts(heads('{author}', '{book}', 16), ['head-even', 'head-odd'])
     }
   },
   {
