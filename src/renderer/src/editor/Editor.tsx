@@ -26,7 +26,8 @@ interface Props {
   onEditor: (editor: TipTap | null) => void
   onFormat: (format: Format) => void
   // A right click or the context menu key in the text.
-  onContextMenu: () => void
+  // At x, y in the page.
+  onContextMenu: (x: number, y: number) => void
   // The find bar is open while this is a number; a new number brings the focus back to it.
   find: number | null
   onCloseFind: () => void
@@ -96,7 +97,7 @@ function Editor(props: Props): React.JSX.Element {
           onMouseDown={onPaperDown}
           onContextMenu={(event) => {
             event.preventDefault()
-            props.onContextMenu()
+            props.onContextMenu(event.clientX, event.clientY)
           }}
         >
           <EditorContent editor={editor} />

@@ -838,7 +838,9 @@ function App(): React.JSX.Element {
                   onRename={(title) => chapter && rename(chapter.id, title)}
                   onMove={(offset) => chapter && move(book, chapter.id, offset)}
                   onAdd={() => addChapter(book)}
-                  onContextMenu={(id) => void window.api.menu.popup('chapter', id).catch(() => {})}
+                  onContextMenu={(id, x, y) =>
+                    void window.api.menu.popup('chapter', id, x, y).catch(() => {})
+                  }
                   width={binderWidth}
                   onWidth={setBinderWidth}
                 />
@@ -889,7 +891,9 @@ function App(): React.JSX.Element {
                     focus={focus}
                     onEditor={onEditor}
                     onFormat={setFormat}
-                    onContextMenu={() => void window.api.menu.popup('editor').catch(() => {})}
+                    onContextMenu={(x, y) =>
+                      void window.api.menu.popup('editor', undefined, x, y).catch(() => {})
+                    }
                     find={find}
                     onCloseFind={() => setFind(null)}
                   />

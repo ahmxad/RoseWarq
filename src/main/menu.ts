@@ -1,6 +1,12 @@
 // The application menu and the context menus, built from the command registry and the state the
 // renderer reports. A click only sends a command id back; the renderer runs it.
-import { BrowserWindow, Menu, type MenuItemConstructorOptions, type WebContents } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  Menu,
+  type MenuItemConstructorOptions,
+  type WebContents
+} from 'electron'
 import {
   accelerator,
   type CommandId,
@@ -11,7 +17,7 @@ import {
   label
 } from '../shared/commands'
 import { themes, type UiLang, uiLangs } from '../shared/settings'
-import type { MenuChoice, MenuState } from '../shared/types'
+import type { MenuChoice, MenuNode, MenuState } from '../shared/types'
 import * as ipc from './ipc'
 import { overlayColors } from './window'
 
@@ -352,12 +358,61 @@ export function contextTemplate(
   ]
 }
 
+// The keys Electron gives these roles itself, shown beside them in the page's menus.
+const roleKeys: Partial<Record<string, string>> = {
+  undo: 'Mod+Z',
+  redo: 'Mod+Shift+Z',
+  cut: 'Mod+X',
+  copy: 'Mod+C',
+  paste: 'Mod+V',
+  selectAll: 'Mod+A',
+  togglefullscreen: 'F11'
+}
+
+// A menu as plain data, for the page to draw (Windows and Linux).
+export function toNodes(items: Item[], platform: NodeJS.Platform): MenuNode[] {
+  return items.map((item) => {
+    if (item.type === 'separator') return { label: '', type: 'separator', enabled: false }
+    // Windows quits with Alt+F4, which the system handles; Electron gives Quit no key there.
+    const roleKey =
+      item.role === 'quit' ? (platform === 'win32' ? undefined : 'Mod+Q') : roleKeys[item.role!]
+    const keys = item.accelerator?.toString().replace('CmdOrCtrl', 'Mod') ?? roleKey
+    return {
+      label: item.label ?? '',
+      enabled: item.enabled !== false,
+      ...(item.type === 'checkbox' || item.type === 'radio'
+        ? { type: item.type, checked: item.checked === true }
+        : {}),
+      ...(keys ? { keys } : {}),
+      ...(Array.isArray(item.submenu) ? { submenu: toNodes(item.submenu, platform) } : {})
+    }
+  })
+}
+
+// What a role item does when the page's menu picks it; the native menu does the same itself.
+const roleActions: Partial<
+  Record<string, (contents: WebContents, window: BrowserWindow | null) => void>
+> = {
+  undo: (contents) => contents.undo(),
+  redo: (contents) => contents.redo(),
+  cut: (contents) => contents.cut(),
+  copy: (contents) => contents.copy(),
+  paste: (contents) => contents.paste(),
+  selectAll: (contents) => contents.selectAll(),
+  quit: () => app.quit(),
+  about: () => app.showAboutPanel(),
+  togglefullscreen: (_, window) => window?.setFullScreen(!window.isFullScreen()),
+  minimize: (_, window) => window?.minimize()
+}
+
 // `platform` is a parameter so tests can check the Windows and Linux bar on any OS.
 export function registerMenuHandlers(platform: NodeJS.Platform = process.platform): void {
   const mac = platform === 'darwin'
   let state = validMenuState(null)
   let built = ''
   let overlay = ''
+  // The menu the page shows now (not on macOS): a click names an item of this one only.
+  let open: Item[] = []
   ipc.handle('menu:state', (event, raw: unknown) => {
     state = validMenuState(raw)
     const window = BrowserWindow.fromWebContents(event.sender)
@@ -395,6 +450,10 @@ export function registerMenuHandlers(platform: NodeJS.Platform = process.platfor
       if (!Array.isArray(submenu) || Number.isNaN(at(x)) || Number.isNaN(at(y))) {
         throw new Error('Unknown menu')
       }
+      if (!mac) {
+        open = submenu
+        return toNodes(submenu, platform)
+      }
       Menu.buildFromTemplate(submenu).popup({ window, x: at(x), y: at(y) })
       return
     }
@@ -402,7 +461,34 @@ export function registerMenuHandlers(platform: NodeJS.Platform = process.platfor
     if (kind !== 'editor' && !(kind === 'chapter' && chapters.includes(id as number))) {
       throw new Error('Unknown context menu')
     }
-    Menu.buildFromTemplate(contextTemplate(state, kind, id as number, send)).popup({ window })
+    const template = contextTemplate(state, kind, id as number, send)
+    if (!mac) {
+      open = template
+      return toNodes(template, platform)
+    }
+    Menu.buildFromTemplate(template).popup({ window })
+    return
+  })
+  // A pick in the page's menu: `path` is the item's index in the menu, then in each submenu.
+  ipc.handle('menu:click', (event, path: unknown) => {
+    const items = open
+    open = []
+    let item: Item | undefined
+    let list: Item[] | undefined = items
+    if (!Array.isArray(path) || path.length === 0 || path.length > 4) {
+      throw new Error('Unknown menu item')
+    }
+    for (const index of path) {
+      item = Number.isSafeInteger(index) && index >= 0 ? list?.[index as number] : undefined
+      list = Array.isArray(item?.submenu) ? item.submenu : undefined
+    }
+    if (!item || item.type === 'separator' || item.submenu || item.enabled === false) {
+      throw new Error('Unknown menu item')
+    }
+    if (item.role)
+      roleActions[item.role]?.(event.sender, BrowserWindow.fromWebContents(event.sender))
+    // The builder's clicks take no arguments.
+    else (item.click as (() => void) | undefined)?.()
   })
 }
 

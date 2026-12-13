@@ -52,7 +52,7 @@ describe('preload API', () => {
       import: ['choose'],
       export: ['choose', 'pdf', 'docx', 'epub'],
       search: ['query', 'rebuild'],
-      menu: ['setState', 'popup', 'onCommand'],
+      menu: ['setState', 'popup', 'click', 'onCommand'],
       settings: ['get', 'set']
     })
     for (const methods of Object.values(api)) {

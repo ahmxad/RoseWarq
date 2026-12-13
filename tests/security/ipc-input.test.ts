@@ -232,5 +232,9 @@ describe('Given hostile payloads on the other channels', () => {
       await expect(invoke('menu:popup', ...args)).rejects.toThrow('Unknown context menu')
     }
     expect(electron.popups).toHaveLength(0)
+    // No menu was shown, so no pick can run anything.
+    for (const path of [[0], [0, 0], [], null, '0', [{ valueOf: () => 0 }], [Infinity]]) {
+      await expect(invoke('menu:click', path)).rejects.toThrow('Unknown menu item')
+    }
   })
 })

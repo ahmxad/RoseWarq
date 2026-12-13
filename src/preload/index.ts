@@ -47,6 +47,7 @@ const api: Api = {
   menu: {
     setState: call('menu:state'),
     popup: call('menu:popup'),
+    click: call('menu:click'),
     onCommand(run) {
       // Only known commands with a plain value reach the page.
       const listener = (_: unknown, message: Partial<CommandMessage> | null): void => {
