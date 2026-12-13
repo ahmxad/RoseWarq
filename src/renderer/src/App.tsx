@@ -948,7 +948,8 @@ function App(): React.JSX.Element {
     pending.current = run
     void swap(async () => {
       try {
-        await show(book, id)
+        // No autofocus: it would put the caret at the start after `run` has placed it.
+        await show(book, id, false)
       } catch (e) {
         pending.current = null
         throw e
