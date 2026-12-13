@@ -4,15 +4,19 @@ import { join } from 'path'
 import { createTestBook, english, urdu } from '../tests/support/factories'
 import { editor, expect, test } from './fixtures'
 
-// The next open dialog answers with these files.
+// The next open dialog answers with these files, and counts that it was asked.
 async function answerFiles(app: ElectronApplication, files: string[]): Promise<void> {
   await app.evaluate(({ dialog }, files) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: !files.length,
-      filePaths: files
-    })) as typeof dialog.showOpenDialog
+    dialog.showOpenDialog = (async () => {
+      ;(globalThis as { picks?: number }).picks =
+        ((globalThis as { picks?: number }).picks ?? 0) + 1
+      return { canceled: !files.length, filePaths: files }
+    }) as typeof dialog.showOpenDialog
   }, files)
 }
+
+const picks = (app: ElectronApplication): Promise<number> =>
+  app.evaluate(() => (globalThis as { picks?: number }).picks ?? 0)
 
 test('Given Markdown and text files, the writer previews, retitles, reorders and imports them', async ({
   launch,
@@ -41,6 +45,9 @@ test('Given Markdown and text files, the writer previews, retitles, reorders and
   await page.keyboard.press('ControlOrMeta+Shift+P')
   await page.keyboard.type('import')
   await page.keyboard.press('Enter')
+  // The page is busy until the empty answer is back, and drops shortcuts meanwhile.
+  await expect.poll(() => picks(app)).toBe(1)
+  await expect(page.locator('.app')).not.toHaveAttribute('inert')
   const dialog = page.getByRole('dialog', { name: 'Import chapters' })
   await expect(dialog).toBeHidden()
 
