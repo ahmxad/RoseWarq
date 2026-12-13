@@ -116,6 +116,12 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 | Synopsis or status lost, attached to the wrong chapter, or leaking into the text | `plan.test.ts` shared and integration (`.rosewarq/planning.json` keyed by chapter id across reorders; another program's change, a damaged or newer file refused and left unchanged; unknown entries kept; a reused id forgotten; chapter files, snapshots, restores and word counts untouched), `atomic-save.test.ts`, `book-format.test.ts` (golden bytes), `ipc-input.test.ts`, `paths.test.ts`, `search.test.ts` (not indexed); E2E `corkboard.spec.ts` (restart, Reload and Keep mine), `export.spec.ts` (not in DOCX or EPUB), `accessibility.spec.ts` (axe on the board, editing and the card menu in every theme, English and Urdu) |
 | Delete Book trashing the wrong folder, or half a book | `recent-books.test.ts` (whole folder with chapters, notes, assets and snapshots moves together; only after that the entry and index go; a Trash failure, a missing folder, a path not in the list, a relative path, a symlinked book, a non-book folder and a folder that is or holds home are refused with nothing moved; the open book is let go); `menu.test.ts` (Delete disabled for a book that cannot be read); E2E `welcome.spec.ts` (Cancel, Escape and Enter keep the book) |
 | Remove from Recent touching files | `recent-books.test.ts`, E2E `welcome.spec.ts` (folder tree unchanged, also after restart) |
+| An existing book changed by opening it, or text lost when scenes are added | `scenes.test.ts` shared (a chapter without markers is read and written byte for byte; titles with `-->`, quotes and Urdu), integration `scenes.test.ts` (on a copy of `v1-mixed`: open writes nothing; the first scene keeps every byte and moves `book.json` to format 2; plain writes stay format 1; replace, restore and import move it too), `markdown.test.ts` (round trips with scenes), `book-format.test.ts` (format 3 refused, nothing written) |
+| Scene dividers lost, duplicated or typed into | editor `scenes.test.ts` (add, rename, move, delete with undo, Delete across dividers keeps them, paste never copies one); E2E `navigator.spec.ts` (Select All and Delete, Undo, the file after each step) |
+| Scene titles printed, or breaks doubled | `markdown.test.ts` (reader breaks), `exports.test.ts` (DOCX and EPUB: two breaks, no titles); E2E `navigator.spec.ts` (Final Preview pages) |
+| Search or counts naming the wrong scene | `searchText.test.ts`, `search.test.ts` (scene of a result; an old index rebuilt), `stats.test.ts` |
+| References lost, overwritten, or leaking into the book | `references.test.ts` shared (validation, pruning) and integration (`notes/references.json` and one note each; reorder keeps links; another program's change, a damaged or newer file refused and left unchanged; a deleted reference's note removed), `paths.test.ts`, `ipc-input.test.ts`, `preload-ipc.test.ts`; E2E `navigator.spec.ts` (`book.json` untouched, restart) |
+| Navigator not usable by keyboard or screen reader, or wrong in Urdu | E2E `navigator.spec.ts` (arrows, F2, Alt+arrows, menu key; → or ← by reading direction; axe on the navigator, lists and profiles in Paper, Sepia and Midnight, English and Urdu; 760 px) |
 | Platform differences | the whole Vitest suite on 3 OSes; smoke on Windows and macOS each PR; full E2E on 3 OSes nightly |
 
 ## Coverage
@@ -166,6 +172,10 @@ prints the median. Compare only runs on the same machine, with the same build ty
 | Same day: before M12 and after M12, alternating, from `/home` (308 309 308 / 304 302 302) | | | | 308 / 302 MiB |
 | After M13, same machine, median of 3 (290 293 293 / 235 287 286; book in `/tmp`) | 118.3 MiB | 95.6 MiB | 293 MiB | 286 MiB |
 | After the Compile Studio, same machine, median of 3 (182 274 274 / 287 287 289; book in `/tmp`) | 118.3 MiB | 95.7 MiB | 274 MiB | 287 MiB |
+| After the Book Navigator, scenes and references, same machine, median of 3 (246 245 271 / 288 289 288; book in `/tmp`) | 118.3 MiB | 95.7 MiB | 246 MiB | 288 MiB |
+
+A 155,000-word book of 200 chapters with 8 scenes each (`make-test-book.mjs <folder> 160000 200 8`)
+measures 300 MiB (301 300 299).
 
 The M12 rise against the M11 row is the machine, not the code: the commit before M12, measured
 alternately with M12 on the same day and from the same disk, uses as much or more. The same build
@@ -211,6 +221,21 @@ the ranges overlap, though four of five pairs go the same way. Statistics does n
 keystroke (its counts and the word count wait 300 ms after typing; the selection check returns at
 once for an empty selection), so the rest is not its code. In `npm run test:performance` after
 M13 the two timings were 3987 and 3937 ms (with Statistics faster). Left as is; no threshold.
+
+### Navigator timings (`perf.spec.ts`, this machine, 2026-12-13)
+
+The 200-chapter book with 8 scenes each; each time includes Playwright's own work per key.
+
+| Work | ms |
+|---|---|
+| Start with the book to its first chapter | 2305 |
+| Open 50 chapters in the tree by keyboard (up to 608 rows) | 6436 |
+| 100 rows down by keyboard | 3495 |
+| Open scene 6 of chapter 40 | 448 |
+| Type 200 characters in a chapter with scenes (the same book without scenes: 2392) | 3164 |
+| New Scene, named | 1061 |
+
+Before rows re-rendered only when they changed, 100 rows down took 10,528 ms.
 
 ## Security checks
 
@@ -274,6 +299,15 @@ The IPC sender check follows Electron's security checklist. The page is the `fil
 - EPUB is reflowable: page size, margins, numbers, headers and frames are left out by design.
 - The compile has been run on Linux only; Windows and macOS print through the same Chromium code
   but are not yet checked by eye.
+- A book with scenes is format 2; RoseWarq versions before scenes refuse it rather than show the
+  markers as text. A chapter without scenes is never changed by this version.
+- A scene's links to references are dropped at the next save of the references after the scene is
+  deleted; undoing the delete brings the text back but not those links.
+- Scene breaks are the only way scenes appear in the compiled book (no titles, no setting).
+- Scene Move Earlier/Later in the context menu are always enabled; at the first or last scene they
+  do nothing.
+- Cutting or typing over a selection across scene dividers does nothing; Backspace and Delete
+  remove the text and keep the dividers.
 - Screenshots at 1280×720, 1366×768, 1920×1080, 1024 and 760 px wide are attached to the
   layout test for people to look at; they are not compared, as fonts render differently per OS.
 
