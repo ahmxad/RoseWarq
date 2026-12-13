@@ -1068,6 +1068,10 @@ body,
     font-size: 0.95em;
     text-indent: 0;
   }
+  /* Centred text stays centred in justified books: the chapter label lines up with its title. */
+  :is(header.opening, .matter-title, .matter-dedication, .matter-epigraph) p {
+    text-align: inherit;
+  }
   .chapter-title {
     margin: 0;
     font-size: var(--title-size);
