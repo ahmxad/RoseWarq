@@ -1050,7 +1050,8 @@ function App(): React.JSX.Element {
     '--font-en': `'${book?.font ?? fontOf('en')}'`,
     '--editor-size': `${settings.fontSize}px`,
     '--editor-line': settings.lineHeight,
-    '--zoom': zoom
+    '--zoom': zoom,
+    '--scene-label': JSON.stringify(t.sceneWord)
   } as React.CSSProperties
 
   return (

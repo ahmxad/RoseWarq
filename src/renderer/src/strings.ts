@@ -44,6 +44,8 @@ const en = {
   newChapter: 'New chapter',
   chapter: (n: number): string => `Chapter ${n}`,
   scene: (n: number): string => `Scene ${n}`,
+  // Before a number, for a scene with no title.
+  sceneWord: 'Scene',
   chapterTitle: (n: number): string => `Chapter ${n} title`,
   chapterCount: (n: number): string => `${n} ${n === 1 ? 'chapter' : 'chapters'}`,
   moveUp: 'Move chapter up',
@@ -579,6 +581,7 @@ const ur: Strings = {
   newChapter: 'نیا باب',
   chapter: (n) => `باب ${n}`,
   scene: (n) => `منظر ${n}`,
+  sceneWord: 'منظر',
   chapterTitle: (n) => `باب ${n} کا عنوان`,
   chapterCount: (n) => `${n} ${n === 1 ? 'باب' : 'ابواب'}`,
   moveUp: 'باب اوپر لے جائیں',
