@@ -50,7 +50,7 @@ test('timings on a 50,000-word book', async ({ launch, work }, testInfo) => {
   })
   await time('corkboard, move a card by keyboard', async () => {
     await page.keyboard.press('Alt+ArrowRight')
-    await expect(page.getByRole('status').filter({ hasText: 'Moved to position' })).toHaveCount(1)
+    await expect(page.getByText('Moved to position')).toHaveCount(1)
   })
   await page.keyboard.press('ControlOrMeta+1')
   await time('corkboard again, from the cache', async () => {
@@ -113,7 +113,7 @@ test('timings of the corkboard on a 300-chapter book', async ({ launch, work }, 
   await time('10 cards moved by keyboard', async () => {
     for (let i = 1; i <= 10; i++) {
       await page.keyboard.press('Alt+ArrowRight')
-      await expect(page.getByRole('status').filter({ hasText: `position ${i + 1}` })).toHaveCount(1)
+      await expect(page.getByText(`Moved to position ${i + 1}`)).toHaveCount(1)
     }
   })
   await time('a status changed', async () => {

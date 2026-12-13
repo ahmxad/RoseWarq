@@ -217,7 +217,7 @@ test('Given cards, the keyboard selects and moves them, mirrored in Urdu, and th
   await expect(title(1)).toBeFocused()
   await page.keyboard.press('Alt+ArrowRight')
   await expect.poll(() => order(work)).toEqual([1, 3, 2])
-  await expect(page.getByRole('status').filter({ hasText: 'Moved to position 3' })).toHaveCount(1)
+  await expect(page.getByText('Moved to position 3')).toHaveCount(1)
   // The moved card keeps the focus, so it can go on moving.
   await expect(title(2)).toBeFocused()
   await page.keyboard.press('Alt+ArrowUp')

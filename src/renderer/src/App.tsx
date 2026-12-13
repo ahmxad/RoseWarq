@@ -1257,7 +1257,7 @@ function App(): React.JSX.Element {
             </div>
           </div>
         )}
-        <p role="status" className="sr-only">
+        <p aria-live="polite" className="sr-only">
           {announcement}
         </p>
         <Menus />
