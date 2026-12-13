@@ -5,8 +5,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'pat
 import { setTimeout as sleep } from 'timers/promises'
 import { frontMatter, readTitle, withTitle } from '../shared/frontMatter'
 import languages from '../shared/languages.json'
-import { scenesIn } from '../shared/scenes'
-import type { Book, ChapterFile, Dir, OpenedBook } from '../shared/types'
+import { isSceneId, scenesIn } from '../shared/scenes'
+import type { Book, ChapterFile, Dir, NoteTarget, OpenedBook } from '../shared/types'
 
 // True when `rel`, a relative path, goes outside the folder it is relative to.
 export const leaves = (rel: string): boolean =>
@@ -317,10 +317,16 @@ export async function setChapters(
 }
 
 // Notes sit beside the chapters, never in book.json, so counts, search and exports never see them.
-export type NoteTarget = 'book' | number
+// A reference's notes (docs/adr/0004).
+export const referenceNote = (id: string): string => join('notes', 'references', `${id}.md`)
 
 async function notePath(root: string, target: unknown): Promise<string> {
   if (target === 'book') return join('notes', 'book.md')
+  if (typeof target === 'string' && target.startsWith('ref:')) {
+    const id = target.slice(4)
+    if (!isSceneId(id)) throw new Error('Not a reference')
+    return referenceNote(id)
+  }
   await bookWith(root, target as number)
   return join('notes', chapterPath(target as number))
 }
