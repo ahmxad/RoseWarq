@@ -8,12 +8,15 @@ import { readTitle } from '../shared/frontMatter'
 import type { SearchResults } from '../shared/types'
 import * as files from './bookFiles'
 import * as ipc from './ipc'
-import { ftsQuery, normalize, plainText, snippet } from './searchText'
+import { ftsQuery, indexText, normalize, sceneOf, snippet } from './searchText'
 
 // One row per chapter (rowid = chapter id). `title` and `body` are normalized for matching; `text`
-// is the original words for snippets; `mtime` tells which chapters changed since they were indexed.
+// is the original words for snippets; `scenes` is where each scene starts in `text` (JSON);
+// `mtime` tells which chapters changed since they were indexed. An index without `scenes` fails
+// with an SQLite error and is built again.
 const SCHEMA = `create virtual table if not exists chapters using fts5(
-  title, body, text unindexed, mtime unindexed, tokenize = "unicode61 categories 'L* N* Co Mn'")`
+  title, body, text unindexed, scenes unindexed, mtime unindexed,
+  tokenize = "unicode61 categories 'L* N* Co Mn'")`
 
 let db: DatabaseSync | null = null
 let file = ''
@@ -61,11 +64,20 @@ async function update(index: DatabaseSync): Promise<void> {
         continue
       }
       const { text, mtime } = chapter
-      const words = plainText(text)
+      const words = indexText(text)
       index.prepare('delete from chapters where rowid = ?').run(id)
       index
-        .prepare('insert into chapters (rowid, title, body, text, mtime) values (?, ?, ?, ?, ?)')
-        .run(id, normalize(readTitle(text)), normalize(words), words, mtime)
+        .prepare(
+          'insert into chapters (rowid, title, body, text, scenes, mtime) values (?, ?, ?, ?, ?, ?)'
+        )
+        .run(
+          id,
+          normalize(readTitle(text)),
+          normalize(words.text),
+          words.text,
+          JSON.stringify(words.scenes),
+          mtime
+        )
     }
     for (const id of indexed.keys()) index.prepare('delete from chapters where rowid = ?').run(id)
     index.exec('commit')
@@ -143,10 +155,18 @@ export function registerSearchHandlers(): void {
       const results = await withIndex((index) =>
         index
           .prepare(
-            'select rowid as id, text from chapters where chapters match ? order by rank limit 50'
+            'select rowid as id, text, scenes from chapters where chapters match ? order by rank limit 50'
           )
           .all(match)
-          .map((row) => ({ id: Number(row.id), snippet: snippet(String(row.text), String(query)) }))
+          .map((row) => {
+            const text = String(row.text)
+            const scene = sceneOf({ text, scenes: JSON.parse(String(row.scenes)) }, String(query))
+            return {
+              id: Number(row.id),
+              ...(scene ? { scene } : {}),
+              snippet: snippet(text, String(query))
+            }
+          })
       )
       return { results, skipped }
     })

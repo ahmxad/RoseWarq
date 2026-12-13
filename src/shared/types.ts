@@ -70,6 +70,8 @@ export type ImportSource =
 export interface SearchResult {
   // Chapter id.
   id: number
+  // The scene of the first match, in a chapter with scenes.
+  scene?: string
   // A few original words around the first match.
   snippet: string
 }
