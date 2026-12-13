@@ -132,6 +132,8 @@ function App(): React.JSX.Element {
   // The open chapter's editor and what its selection is in, for the menu.
   const [editor, setEditor] = useState<TipTap | null>(null)
   const [format, setFormat] = useState<Format | null>(null)
+  // Asks the Compile Studio for its Preview tab when it goes up; 0 for its first tab.
+  const [preview, setPreview] = useState(0)
   // The open chapter's word count, from the editor.
   const [words, setWords] = useState(0)
   // The scene the caret is in, with its words, for the navigator and the status bar.
@@ -836,10 +838,12 @@ function App(): React.JSX.Element {
     setView('corkboard')
   }
 
-  const showCompile = (): void => {
+  // Final Preview is the Compile Studio's Preview tab.
+  const showCompile = (preview = false): void => {
     if (!book) return
     setFind(null)
     setFocus(false)
+    setPreview((n) => (preview ? n + 1 : 0))
     setView('compile')
   }
 
@@ -1038,7 +1042,12 @@ function App(): React.JSX.Element {
       enabled: studio,
       checked: studio && view === 'corkboard'
     },
-    'view.compile': { run: showCompile, enabled: studio, checked: studio && view === 'compile' },
+    'view.compile': {
+      run: () => showCompile(),
+      enabled: studio,
+      checked: studio && view === 'compile'
+    },
+    'view.preview': { run: () => showCompile(true), enabled: studio },
     'view.binder': { run: () => setBinderOpen((on) => !on), enabled: studio, checked: binderOpen },
     'view.inspector': {
       run: () => {
@@ -1321,7 +1330,7 @@ function App(): React.JSX.Element {
                       ? contextMenu('scene', `${place.id}:${place.scene}`, at, keyboard)
                       : contextMenu('chapter', place.id, at, keyboard))
                   }
-                  onPreview={showCompile}
+                  onPreview={() => showCompile(true)}
                   width={binderWidth}
                   onWidth={setBinderWidth}
                 />
@@ -1362,6 +1371,7 @@ function App(): React.JSX.Element {
                 {view === 'compile' && (
                   <CompileStudio
                     book={book}
+                    preview={preview}
                     titles={library.titles}
                     readTexts={async () => {
                       await saver.flush()
@@ -1561,7 +1571,7 @@ function App(): React.JSX.Element {
             onExport={(kind) =>
               ({ pdf: exportPdf, docx: exportDocx, epub: exportEpub })[kind](book)
             }
-            onCompile={showCompile}
+            onCompile={() => showCompile()}
             onClose={() => setExportOpen(false)}
           />
         )}

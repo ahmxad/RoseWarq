@@ -122,3 +122,48 @@ test('Given an existing book, the writer splits a chapter into scenes, names, mo
   await expect(editor(page)).toContainText('The train came in late.')
   await savedChapter(work, 1, 'The train came in late.')
 })
+
+test('Given a book with scenes, Final Preview shows the finished pages with scene breaks and no scene titles', async ({
+  launch,
+  work
+}, testInfo) => {
+  const body = [
+    '<!-- rw scene id=aaa title="Hidden Title" -->',
+    'The first scene.',
+    '<!-- rw scene id=bbb title="Another Hidden" -->',
+    'The second scene.'
+  ].join('\n\n')
+  await createTestBook(work, {
+    lang: 'en',
+    title: 'Preview',
+    chapters: [{ title: 'Opening', body, lang: 'en', dir: 'ltr' }]
+  })
+  const { page } = await launch(`--book=${work}`)
+  await expect(editor(page).locator('.scene-divider')).toHaveText([
+    'Hidden Title',
+    'Another Hidden'
+  ])
+
+  await navigator(page).getByRole('button', { name: 'Final Preview' }).click()
+  await expect(page.getByRole('tab', { name: 'Preview', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+  const pages = page.locator('.preview-page > .book-page')
+  await expect(pages.first()).toContainText('The second scene.', { timeout: 20_000 })
+  await expect(pages.locator('hr')).toHaveCount(1)
+  await expect(pages.filter({ hasText: 'Hidden' })).toHaveCount(0)
+  await shot(page, testInfo, '11-final-preview')
+
+  // Already open on another tab, Final Preview goes back to Preview.
+  await page.getByRole('tab', { name: 'Document', exact: true }).click()
+  await page.keyboard.press('ControlOrMeta+Shift+P')
+  await page.keyboard.type('Final Preview')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('tab', { name: 'Preview', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+  await page.getByRole('button', { name: 'Back to writing' }).click()
+  await expect(editor(page)).toContainText('The second scene.')
+})
