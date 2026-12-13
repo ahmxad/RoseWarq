@@ -2,6 +2,7 @@
 // attached and saved in the test's output folder for people to look at, not compared.
 import { mkdir, readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
+import AxeBuilder from '@axe-core/playwright'
 import type { Page, TestInfo } from '@playwright/test'
 import { createTestBook, english, mixed, urdu } from '../tests/support/factories'
 import { editor, expect, savedChapter, test } from './fixtures'
@@ -316,4 +317,138 @@ test('Given references, the writer links them to a scene and a chapter, and the 
   await scene.getByRole('button', { name: 'Unlink The river' }).click()
   await expect(scene.getByRole('listitem')).toHaveText([/Amina/])
   await expect(chapter.getByRole('listitem')).toHaveText([/Amina/, /The river/])
+})
+
+// A book with scenes and references, for the screenshots and the automated accessibility checks.
+async function storyBook(work: string): Promise<void> {
+  const scenes = (...parts: [string, string, string][]): string =>
+    parts
+      .map(
+        ([id, title, text]) =>
+          `<!-- rw scene id=${id} title=${JSON.stringify(title)} -->\n\n${text}`
+      )
+      .join('\n\n')
+  await createTestBook(work, {
+    title: 'دریا کی کہانی',
+    chapters: [
+      { title: 'گاؤں', body: scenes(['s1', 'صبح', urdu], ['s2', 'بازار', urdu], ['s3', '', urdu]) },
+      {
+        title: 'The Journey',
+        body: scenes(['s4', 'Departure', english], ['s5', 'دریا کے کنارے پر ایک لمبی شام', mixed]),
+        lang: 'en',
+        dir: 'ltr'
+      },
+      { title: 'واپسی', body: urdu }
+    ]
+  })
+  const ref = (
+    id: string,
+    kind: string,
+    name: string,
+    aliases: string[],
+    links: object[]
+  ): object => ({ id, kind, name, aliases, links })
+  await mkdir(join(work, 'notes', 'references'), { recursive: true })
+  await writeFile(
+    join(work, 'notes', 'references.json'),
+    JSON.stringify({
+      formatVersion: 1,
+      references: [
+        ref(
+          'amina',
+          'character',
+          'آمنہ',
+          ['Amina', 'اماں'],
+          [{ chapter: 1, scene: 's1' }, { chapter: 2 }]
+        ),
+        ref('karim', 'character', 'Karim', ['کریم'], [{ chapter: 2, scene: 's5' }]),
+        ref(
+          'river',
+          'location',
+          'دریا',
+          ['The river'],
+          [{ chapter: 2, scene: 's5' }, { chapter: 3 }]
+        ),
+        ref('bazaar', 'location', 'The bazaar', [], [{ chapter: 1, scene: 's2' }]),
+        ref('timeline', 'note', 'Timeline', [], [])
+      ]
+    })
+  )
+  await writeFile(join(work, 'notes', 'references', 'amina.md'), `${urdu}\n`)
+}
+
+async function violations(page: Page): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .setLegacyMode()
+    .analyze()
+  return violations.map(
+    (v) => `${v.id}: ${v.help} — ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`
+  )
+}
+
+test('Given a book with scenes and references, the navigator and its pages in English, Urdu, every theme and a narrow window @a11y', async ({
+  launch,
+  profile,
+  work
+}, testInfo) => {
+  await storyBook(work)
+  const looks = [
+    ['light', 'en'],
+    ['light', 'ur'],
+    ['sepia', 'en'],
+    ['sepia', 'ur'],
+    ['dark', 'en'],
+    ['dark', 'ur']
+  ] as const
+  for (const [theme, uiLang] of looks) {
+    await writeFile(join(profile, 'settings.json'), JSON.stringify({ theme, uiLang }))
+    const { app, page } = await launch(`--book=${work}`)
+    const at = `${theme}-${uiLang}`
+    // The editor, by its class: its label is in the interface language.
+    const text = page.locator('.ProseMirror.editor').first()
+    await expect(text).toBeVisible()
+    const trees = page.locator('.binder').getByRole('tree')
+    await expect(trees.first().getByRole('treeitem')).toHaveCount(6)
+    // Every kind open, so the whole navigator shows.
+    const refRows = trees.nth(1).getByRole('treeitem')
+    for (let i = 0; i < (await refRows.count()); i++) {
+      if ((await refRows.nth(i).getAttribute('aria-expanded')) === 'false') {
+        // Opening follows the reading direction: ← in Urdu.
+        await refRows.nth(i).press(uiLang === 'ur' ? 'ArrowLeft' : 'ArrowRight')
+      }
+    }
+    await expect(refRows).toHaveCount(8)
+    expect(await violations(page), at).toEqual([])
+    await shot(page, testInfo, `navigator-${at}`)
+
+    // Each kind's list, and a profile with its backlinks.
+    for (const kind of [0, 3, 6]) {
+      await refRows.nth(kind).click()
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      expect(await violations(page), `${at} list ${kind}`).toEqual([])
+      if (theme === 'light') await shot(page, testInfo, `list-${kind}-${uiLang}`)
+    }
+    await refRows.nth(4).click()
+    expect(await violations(page), `${at} profile`).toEqual([])
+    if (theme === 'light') await shot(page, testInfo, `location-profile-${uiLang}`)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(text).toBeVisible()
+
+    if (theme === 'light' && uiLang === 'en') {
+      await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].setContentSize(760, 600)
+      )
+      await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(760)
+      await expect(
+        page.locator('.binder').getByRole('button', { name: 'Final Preview' })
+      ).toBeVisible()
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      ).toBeLessThanOrEqual(0)
+      await shot(page, testInfo, 'narrow-760')
+    }
+    await app.close()
+  }
 })
