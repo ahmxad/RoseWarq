@@ -26,8 +26,9 @@ Rules for new tests:
 - Behaviour, not implementation: check the file on disk, the text on screen, the bytes exported.
 - Real files, real SQLite, real TipTap. Mock only what a test cannot drive: OS dialogs (E2E
   replaces `dialog.showOpenDialog`/`showSaveDialog` in the main process for that run; the app has no
-  test switch), native menus (E2E clicks the real menu item in main and replaces `Menu.popup` to
-  record a context menu) and, in the atomic-save test, one failing disk step.
+  test switch), native menus (E2E clicks the real application menu item in main; on macOS it replaces
+  `Menu.popup` to record a context menu; on Windows and Linux the page draws the title bar's and
+  the context menus, and E2E uses them like a writer) and, in the atomic-save test, one failing disk step.
 - No sleeps to wait for a save: wait for the chapter file to contain the text (`savedChapter()`)
   or for an element. The one exception proves that a navigation does *not* happen.
 - Every test gets its own temp folders and app profile; never a real userData or book folder.
@@ -37,10 +38,10 @@ Rules for new tests:
 
 | Command | Runs | Needs a build |
 |---|---|---|
-| `npm test` | unit + integration + contract + security, 291 tests (about 15 s) | no |
+| `npm test` | unit + integration + contract + security, 298 tests (about 15 s) | no |
 | `npm run test:unit` / `test:integration` / `test:contract` | one Vitest group | no |
 | `npm run test:coverage` | `npm test` with V8 coverage → `coverage/` (text, HTML, LCOV); fails under the thresholds | no |
-| `npm run test:e2e` | every E2E test except performance, 50 tests (about 6 min) | builds `out/` |
+| `npm run test:e2e` | every E2E test except performance, 58 tests (about 6 min) | builds `out/` |
 | `npm run test:smoke` | E2E `@smoke` only | builds `out/` |
 | `npm run test:security` | Vitest security + E2E `@security` | builds `out/` |
 | `npm run test:accessibility` | E2E `@a11y` | builds `out/` |
@@ -93,8 +94,8 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 | Broken exports | `exports.test.ts` (DOCX XML, EPUB package); E2E `export.spec.ts` (PDF, DOCX, EPUB from the app); nightly EPUBCheck |
 | Renderer reaching Node or arbitrary IPC | `preload-ipc.test.ts`, `packaging-config.test.ts`, E2E `security.spec.ts` |
 | Fonts missing offline | E2E checks Nastaliq is loaded (`document.fonts`); `check-package.sh` checks the packaged fonts and licenses |
-| A command that runs twice, on the wrong chapter or while disabled | `commands.test.ts` (one shortcut each, physical keys for an Urdu layout), `useCommands.test.ts`, `menu.test.ts` (shown, not registered, accelerators; context menus name their chapter); E2E `menu.spec.ts` |
-| Hostile menu IPC (`menu:state`, `menu:popup`, `command`) | `menu.test.ts`, `ipc-input.test.ts`, `preload-ipc.test.ts` |
+| A command that runs twice, on the wrong chapter or while disabled | `commands.test.ts` (one shortcut each, physical keys for an Urdu layout), `useCommands.test.ts`, `menu.test.ts` (shown, not registered, accelerators; context menus name their chapter; a pick in the page's menu runs once, only from the menu shown last); E2E `menu.spec.ts` (context menus: Bold, direction, chapter actions, Copy and Paste) |
+| Hostile menu IPC (`menu:state`, `menu:popup`, `menu:click`, `command`) | `menu.test.ts`, `ipc-input.test.ts`, `preload-ipc.test.ts` |
 | Replace losing marks, direction or ZWNJ; matching across letter forms | `find.test.ts` (literal, case, whole word with Urdu marks and ZWNJ, first character's marks, one undo step), `replaceBook.test.ts` (through the Markdown reader; files it cannot keep are skipped); E2E `find.spec.ts` |
 | Book replace overwriting a chapter changed elsewhere, or half applied | `replace-chapters.test.ts` (every mtime checked before any write; a failed write puts the earlier chapters back); E2E `find.spec.ts` (changed on disk after the preview: nothing replaced) |
 | Notes leaking into the manuscript, counts, search or exports | `notes.test.ts`, `search.test.ts` (notes not indexed); E2E `inspector.spec.ts` (not in binder or word count), `export.spec.ts` (not in DOCX or EPUB) |
@@ -104,7 +105,7 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 | Replace All without a way back | `replace-chapters.test.ts` (one snapshot per changed chapter, shared operation; a failed snapshot replaces nothing; rollback; a failed rollback names the files and points to Snapshots) |
 | Snapshots in the binder, counts, search or exports | `snapshots.test.ts` (`openBook` unchanged), `search.test.ts`, E2E `snapshots.spec.ts` (binder, word count), `export.spec.ts` (DOCX, EPUB, PDF pages) |
 | Import overwriting or losing text | `import.test.ts` (ids skip listed and unlisted chapter files, notes and snapshot folders; a failed write leaves `book.json` and removes only its own files; limits; encodings), `importFile.test.ts` (Markdown kept verbatim when the editor cannot keep it; text that looks like Markdown stays text; differences reported); E2E `import.spec.ts` (sources byte for byte) |
-| Title bar covering, dragging or duplicating things (Window Controls Overlay) | `window.test.ts` (frame options per platform; button colors equal the `main.css` tokens); `menu.test.ts` (title bar groups pop up from the one menu, odd groups and coordinates refused; no in-window menu bar; button colors follow theme and focus mode); E2E `titlebar.spec.ts` (popups under their buttons, Alt + letter by physical key, ← →, drag and no-drag regions, nothing under the window buttons maximized, full screen, at 760 px and in Urdu), `menu.spec.ts`, `focus.spec.ts` |
+| Title bar covering, dragging or duplicating things (Window Controls Overlay) | `window.test.ts` (frame options per platform; button colors equal the `main.css` tokens); `menu.test.ts` (title bar groups served from the one menu as data: labels, keys, checks, disabled items, submenus; odd groups and coordinates refused; no in-window menu bar; button colors follow theme and focus mode); E2E `titlebar.spec.ts` (menus under their buttons, Alt + letter by physical key, ↑ ↓ Home End, letters, submenus, ← → to the next group, hover, disabled items, clicks outside, focus given back, inside the window at 760 px and in a corner, mirrored in Urdu), `accessibility.spec.ts` (axe on open menus, Paper and Midnight, English and Urdu), `menu.spec.ts`, `focus.spec.ts` |
 | Platform differences | the whole Vitest suite on 3 OSes; smoke on Windows and macOS each PR; full E2E on 3 OSes nightly |
 
 ## Coverage
@@ -325,5 +326,6 @@ reviewed by a native speaker.
 | macOS: traffic lights centered in the bar; File, Edit, … in the system menu bar only; full screen | | | | | |
 | GNOME and XFCE: buttons, drag and resize | | | | | |
 | Alt + underlined letter opens a menu; ← → move along the bar (English and Urdu) | | | | | |
+| Windows/Linux menus: themed in Paper, Sepia, Midnight; a screen reader (NVDA, Orca) reads items, checks and submenus | | | | | |
 | Error messages say what happened and what to do | | | | | |
 | 200 % text zoom: nothing cut off | | | | | |
