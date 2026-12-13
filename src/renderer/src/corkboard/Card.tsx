@@ -14,6 +14,8 @@ interface Props {
   plan: ChapterPlan
   // null while the count is being read.
   words: number | null
+  // 0 for a plain chapter.
+  scenes: number
   selected: boolean
   // The field being edited on this card, if any.
   editing: CardField | null
@@ -194,7 +196,10 @@ function Card(props: Props): React.JSX.Element {
             ))}
           </select>
         </span>
-        <span className="ms-auto shrink-0 tabular-nums">
+        {props.scenes > 0 && (
+          <span className="ms-auto shrink-0 tabular-nums">{t.sceneCount(props.scenes)}</span>
+        )}
+        <span className={`${props.scenes > 0 ? '' : 'ms-auto '}shrink-0 tabular-nums`}>
           {words === null ? '…' : t.words(words.toLocaleString(t.locale), words)}
         </span>
       </div>

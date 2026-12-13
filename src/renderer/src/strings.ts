@@ -48,6 +48,7 @@ const en = {
   newScene: 'New scene',
   // Before a number, for a scene with no title.
   sceneWord: 'Scene',
+  sceneCount: (n: number): string => (n === 1 ? '1 scene' : `${n} scenes`),
   navigator: 'Book Navigator',
   manuscript: 'Manuscript',
   // References (characters, locations, notes about the book).
@@ -630,6 +631,7 @@ const ur: Strings = {
   sceneTitle: (n) => `منظر ${n} کا عنوان`,
   newScene: 'نیا منظر',
   sceneWord: 'منظر',
+  sceneCount: (n) => `${n} منظر`,
   navigator: 'کتاب کا نقشہ',
   manuscript: 'مسودہ',
   references: 'حوالہ جات',
