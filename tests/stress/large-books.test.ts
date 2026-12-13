@@ -11,6 +11,7 @@ import {
   setChapters,
   writeChapter
 } from '../../src/main/bookFiles'
+import { readPlan, writePlan } from '../../src/main/plan'
 import { fromMarkdown, isLossless, toMarkdown } from '../../src/renderer/src/book/markdown'
 import { chapterWords } from '../../src/renderer/src/book/wordCount'
 import type { SearchResults } from '../../src/shared/types'
@@ -87,6 +88,30 @@ describe('a book with 300 chapters', () => {
     const reopened = await openBook(root)
     expect(reopened.book.chapters).toEqual(reversed)
     expect(Object.keys(reopened.titles)).toHaveLength(301)
+  })
+})
+
+describe('corkboard planning for 300 chapters', () => {
+  it('keeps a synopsis and status for each, by id, through 300 writes and a reorder', async () => {
+    const root = await generated(3_000, 300)
+    let mtime: number | null = null
+    await timed('300 chapters: write 300 synopses', async () => {
+      for (let id = 1; id <= 300; id++) {
+        mtime = await writePlan(
+          root,
+          id,
+          { synopsis: `خلاصہ ${id} `.repeat(40), status: 'writing' },
+          mtime
+        )
+      }
+    })
+    await setChapters(
+      root,
+      Array.from({ length: 300 }, (_, i) => 300 - i)
+    )
+    const { plans } = await timed('300 chapters: read planning', () => readPlan(root))
+    expect(Object.keys(plans)).toHaveLength(300)
+    expect(plans[123].synopsis.startsWith('خلاصہ 123 ')).toBe(true)
   })
 })
 

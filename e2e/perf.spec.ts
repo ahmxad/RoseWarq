@@ -41,6 +41,24 @@ test('timings on a 50,000-word book', async ({ launch, work }, testInfo) => {
     await expect(results).toHaveCount(20)
   })
 
+  // The corkboard counts every chapter from disk once, then from the cache.
+  const cards = page.locator('li[data-card]')
+  await time('corkboard, every card with its count', async () => {
+    await page.keyboard.press('ControlOrMeta+2')
+    await expect(cards).toHaveCount(20)
+    await expect(page.locator('.card-footer').filter({ hasText: '…' })).toHaveCount(0)
+  })
+  await time('corkboard, move a card by keyboard', async () => {
+    await page.keyboard.press('Alt+ArrowRight')
+    await expect(page.getByRole('status').filter({ hasText: 'Moved to position' })).toHaveCount(1)
+  })
+  await page.keyboard.press('ControlOrMeta+1')
+  await time('corkboard again, from the cache', async () => {
+    await page.keyboard.press('ControlOrMeta+2')
+    await expect(page.locator('.card-footer').filter({ hasText: '…' })).toHaveCount(0)
+  })
+  await page.keyboard.press('ControlOrMeta+1')
+
   const inspector = page.getByRole('complementary', { name: 'Inspector' })
   await time('statistics, whole book counted', async () => {
     await inspector.getByRole('tab', { name: 'Statistics' }).click()
@@ -69,6 +87,47 @@ test('timings on a 50,000-word book', async ({ launch, work }, testInfo) => {
 
   console.table(timings)
   await testInfo.attach('timings.json', {
+    body: JSON.stringify(timings, null, 2),
+    contentType: 'application/json'
+  })
+})
+
+test('timings of the corkboard on a 300-chapter book', async ({ launch, work }, testInfo) => {
+  const book = join(work, 'book')
+  execFileSync(process.execPath, ['scripts/make-test-book.mjs', book, '150000', '300'])
+  const timings: Record<string, number> = {}
+  const time = async (name: string, run: () => Promise<unknown>): Promise<void> => {
+    const start = performance.now()
+    await run()
+    timings[name] = Math.round(performance.now() - start)
+  }
+  const { page } = await launch(`--book=${book}`)
+  await expect(editor(page)).toBeVisible()
+  const cards = page.locator('li[data-card]')
+  const counting = page.locator('.card-footer').filter({ hasText: '…' })
+  await time('300 cards shown', async () => {
+    await page.keyboard.press('ControlOrMeta+2')
+    await expect(cards).toHaveCount(300)
+  })
+  await time('300 cards counted', () => expect(counting).toHaveCount(0))
+  await time('10 cards moved by keyboard', async () => {
+    for (let i = 1; i <= 10; i++) {
+      await page.keyboard.press('Alt+ArrowRight')
+      await expect(page.getByRole('status').filter({ hasText: `position ${i + 1}` })).toHaveCount(1)
+    }
+  })
+  await time('a status changed', async () => {
+    await cards.nth(5).locator('select').selectOption('done')
+    await expect(page.locator('.corkboard-bar [role=status]')).toHaveText('')
+  })
+  await page.keyboard.press('ControlOrMeta+1')
+  await time('300 cards again, from the cache', async () => {
+    await page.keyboard.press('ControlOrMeta+2')
+    await expect(cards).toHaveCount(300)
+    await expect(counting).toHaveCount(0)
+  })
+  console.table(timings)
+  await testInfo.attach('corkboard-timings.json', {
     body: JSON.stringify(timings, null, 2),
     contentType: 'application/json'
   })

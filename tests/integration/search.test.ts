@@ -4,6 +4,7 @@ import { join } from 'path'
 import { describe, expect, it, vi } from 'vitest'
 import { mtimeOf, writeChapter, writeNote } from '../../src/main/bookFiles'
 import { importChapters } from '../../src/main/importFiles'
+import { writePlan } from '../../src/main/plan'
 import { createSnapshot, replaceChapters, restoreSnapshot } from '../../src/main/snapshots'
 import type { SearchResults } from '../../src/shared/types'
 import { chapterFile, createTestBook, english, mixed, urdu } from '../support/factories'
@@ -70,6 +71,15 @@ describe('Given an indexed book', () => {
     await writeNote(root, 'book', 'zebra\n')
     await writeNote(root, 1, 'zebra\n')
     await updateIndex()
+    expect(await ids('zebra')).toEqual([])
+  })
+
+  it('when synopses hold a word, then searching finds no chapter for it, also after a rebuild', async () => {
+    const { root } = await openTestBook()
+    await writePlan(root, 2, { synopsis: 'zebra crossing', status: 'done' })
+    await updateIndex()
+    expect(await ids('zebra')).toEqual([])
+    await electron.invoke('search:rebuild')
     expect(await ids('zebra')).toEqual([])
   })
 

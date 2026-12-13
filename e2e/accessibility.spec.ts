@@ -176,6 +176,53 @@ test.describe('Accessibility @a11y', () => {
     }
   })
 
+  test('the corkboard, a card being edited and its menu, in every theme, English and Urdu', async ({
+    launch,
+    profile,
+    work
+  }) => {
+    await createTestBook(work, {
+      chapters: [{ body: mixed }, { title: 'Second', lang: 'en', dir: 'ltr' }, { title: '' }]
+    })
+    await mkdir(join(work, '.rosewarq'))
+    await writeFile(
+      join(work, '.rosewarq', 'planning.json'),
+      JSON.stringify({
+        formatVersion: 1,
+        chapters: {
+          1: { synopsis: 'گاؤں کی صبح\nMorning.', status: 'done' },
+          2: { status: 'writing' }
+        }
+      })
+    )
+    for (const uiLang of ['en', 'ur']) {
+      for (const theme of ['light', 'sepia', 'dark']) {
+        await writeFile(join(profile, 'settings.json'), JSON.stringify({ theme, uiLang }))
+        const { app, page } = await launch(`--book=${work}`)
+        await expect(page.locator('.ProseMirror')).toBeVisible()
+        await page.keyboard.press('ControlOrMeta+2')
+        const cards = page.locator('li[data-card]')
+        await expect(cards).toHaveCount(3)
+        const at = `${theme}, ${uiLang}`
+        expect(await violations(page), at).toEqual([])
+        await cards.nth(1).locator('.card-synopsis').click()
+        await expect(cards.nth(1).getByRole('textbox')).toBeFocused()
+        expect(await violations(page), `${at}, editing`).toEqual([])
+        await page.keyboard.press('Escape')
+        // The focus is back on the card's title, the one stop of the board.
+        await expect(cards.nth(1).locator('.card-title')).toBeFocused()
+        if (process.platform !== 'darwin') {
+          await cards.nth(1).locator('.card-more').click()
+          await expect(page.getByRole('menu')).toBeVisible()
+          expect(await violations(page), `${at}, card menu`).toEqual([])
+          await page.keyboard.press('Escape')
+          await expect(cards.nth(1).locator('.card-more')).toBeFocused()
+        }
+        await app.close()
+      }
+    }
+  })
+
   test('the import preview, in English and Urdu', async ({ launch, work }) => {
     const book = join(work, 'book')
     await mkdir(book)
