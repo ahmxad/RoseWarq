@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { ElectronApplication } from '@playwright/test'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
-import { createBook, editor, expect, savedChapter, test } from './fixtures'
+import { createBook, editor, expect, type Launched, savedChapter, test } from './fixtures'
 
 // Playwright cannot open native menus, so a test clicks the item in the main process: the same
 // click handler the user's mouse would run. `index` picks an item of the item's submenu.
@@ -260,8 +260,12 @@ test.describe('Command palette', () => {
   })
 })
 
-// Context menus are native too: record the one the app pops up, then click its items in main.
+// Context menus are native on macOS: recorded in main and clicked there. Elsewhere the page draws
+// them, and the test uses them as the writer would.
+const mac = process.platform === 'darwin'
+
 async function recordPopups(app: ElectronApplication): Promise<void> {
+  if (!mac) return
   await app.evaluate(({ Menu }) => {
     Menu.prototype.popup = function (this: Electron.Menu) {
       ;(globalThis as { popup?: Electron.Menu }).popup = this
@@ -269,14 +273,36 @@ async function recordPopups(app: ElectronApplication): Promise<void> {
   })
 }
 
-const popupItems = (app: ElectronApplication): Promise<[string, boolean][]> =>
-  app.evaluate(() =>
-    ((globalThis as { popup?: Electron.Menu }).popup?.items ?? [])
-      .filter((item) => item.type !== 'separator')
-      .map((item) => [item.label, item.enabled] as [string, boolean])
-  )
+// The labels of the open context menu and whether each is enabled.
+const popupItems = ({ app, page }: Launched): Promise<[string, boolean][]> =>
+  mac
+    ? app.evaluate(() =>
+        ((globalThis as { popup?: Electron.Menu }).popup?.items ?? [])
+          .filter((item) => item.type !== 'separator')
+          .map((item) => [item.label, item.enabled] as [string, boolean])
+      )
+    : page
+        .locator('.menu')
+        .first()
+        .locator(':scope > * > [data-index]')
+        .evaluateAll((items) =>
+          items.map((item) => [
+            item.querySelector('.menu-label')!.textContent!,
+            !item.hasAttribute('aria-disabled')
+          ])
+        )
 
-async function clickPopup(app: ElectronApplication, ...path: string[]): Promise<void> {
+async function clickPopup({ app, page }: Launched, ...path: string[]): Promise<void> {
+  if (!mac) {
+    for (const label of path) {
+      await page
+        .locator('.menu-item')
+        .filter({ has: page.locator('.menu-label').getByText(label, { exact: true }) })
+        .click()
+    }
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    return
+  }
   await app.evaluate((_, path) => {
     let items = (globalThis as { popup?: Electron.Menu }).popup!.items
     for (const label of path.slice(0, -1))
@@ -300,7 +326,7 @@ test.describe('Context menus', () => {
     await page.keyboard.press('ControlOrMeta+A')
     await editor(page).click({ button: 'right' })
     await expect
-      .poll(() => popupItems(app))
+      .poll(() => popupItems(launched))
       .toEqual(
         expect.arrayContaining([
           ['Copy', true],
@@ -308,12 +334,12 @@ test.describe('Context menus', () => {
           ['Paragraph Direction', true]
         ])
       )
-    await clickPopup(app, 'Bold')
+    await clickPopup(launched, 'Bold')
     await savedChapter(folder, 1, '**اردو متن**')
 
     await editor(page).click({ button: 'right' })
-    await expect.poll(() => popupItems(app)).not.toEqual([])
-    await clickPopup(app, 'Paragraph Direction', 'Left to Right')
+    await expect.poll(() => popupItems(launched)).not.toEqual([])
+    await clickPopup(launched, 'Paragraph Direction', 'Left to Right')
     await expect(editor(page).locator('p').first()).toHaveAttribute('dir', 'ltr')
     await savedChapter(folder, 1, 'dir=ltr -->\n**اردو متن**')
   })
@@ -339,7 +365,7 @@ test.describe('Context menus', () => {
 
     await binder.getByRole('button', { name: /^01/ }).click({ button: 'right' })
     await expect
-      .poll(() => popupItems(app))
+      .poll(() => popupItems(launched))
       .toEqual([
         ['Open Chapter', true],
         ['Rename Chapter', true],
@@ -347,7 +373,7 @@ test.describe('Context menus', () => {
         ['Move Chapter Down', true],
         ['New Chapter', true]
       ])
-    await clickPopup(app, 'Move Chapter Down')
+    await clickPopup(launched, 'Move Chapter Down')
     await expect.poll(chapters).toEqual([2, 1, 3])
     // The open chapter stays the third one.
     await expect(binder.getByRole('button', { name: /^03/ })).toHaveAttribute(
@@ -356,8 +382,8 @@ test.describe('Context menus', () => {
     )
 
     await binder.getByRole('button', { name: /^02/ }).click({ button: 'right' })
-    await expect.poll(() => popupItems(app)).not.toEqual([])
-    await clickPopup(app, 'Rename Chapter')
+    await expect.poll(() => popupItems(launched)).not.toEqual([])
+    await clickPopup(launched, 'Rename Chapter')
     const title = binder.getByRole('textbox', { name: 'Chapter 2 title' })
     await expect(title).toBeFocused()
     await title.fill('دوسرا باب')
@@ -369,5 +395,27 @@ test.describe('Context menus', () => {
     await expect
       .poll(() => readFile(join(folder, 'chapters', '0001.md'), 'utf8'))
       .toContain('title: "دوسرا باب"')
+  })
+
+  test('Given selected text, Copy and Paste from the context menu act on the text', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    const folder = await createBook(launched, work)
+    const { app, page } = launched
+    await recordPopups(app)
+    await editor(page).click()
+    await page.keyboard.type('Ink')
+    await page.keyboard.press('ControlOrMeta+A')
+    await editor(page).click({ button: 'right' })
+    await expect.poll(() => popupItems(launched)).toContainEqual(['Copy', true])
+    await clickPopup(launched, 'Copy')
+    await page.keyboard.press('End')
+    await editor(page).click({ button: 'right' })
+    await expect.poll(() => popupItems(launched)).toContainEqual(['Paste', true])
+    await clickPopup(launched, 'Paste')
+    // The copy was the whole paragraph, so it comes back as one.
+    await savedChapter(folder, 1, 'Ink\n\nInk\n')
   })
 })

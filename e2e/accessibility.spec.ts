@@ -111,6 +111,42 @@ test.describe('Accessibility @a11y', () => {
     }
   })
 
+  test('the menus with a submenu open, and a context menu, in Paper and Midnight, English and Urdu', async ({
+    launch,
+    work
+  }) => {
+    test.skip(process.platform === 'darwin', 'macOS shows its menus natively')
+    await createTestBook(work, { chapters: [{ body: mixed }] })
+    const { page } = await launch(`--book=${work}`)
+    await expect(editor(page)).toBeVisible()
+    // Paper and Midnight, by the names each interface gives them.
+    for (const [lang, theme] of [
+      ['English', 'Paper'],
+      ['English', 'Midnight'],
+      ['اردو', 'کاغذ'],
+      ['اردو', 'رات']
+    ]) {
+      await page.keyboard.press('ControlOrMeta+Comma')
+      const settings = page.getByRole('dialog').first()
+      await settings.getByText(lang, { exact: true }).click()
+      await settings.getByText(theme, { exact: true }).click()
+      await page.keyboard.press('Escape')
+      // View, its last item (Theme) and that submenu, by keyboard.
+      await page.keyboard.press('Alt+KeyV')
+      await page.keyboard.press('End')
+      await page.keyboard.press(lang === 'English' ? 'ArrowRight' : 'ArrowLeft')
+      await expect(page.getByRole('menu')).toHaveCount(2)
+      expect(await violations(page), `menu, ${theme}`).toEqual([])
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      // The text's label is in the interface language.
+      await page.locator('.paper').click({ button: 'right' })
+      await expect(page.getByRole('menu')).toBeVisible()
+      expect(await violations(page), `context menu, ${theme}`).toEqual([])
+      await page.keyboard.press('Escape')
+    }
+  })
+
   test('the import preview, in English and Urdu', async ({ launch, work }) => {
     const book = join(work, 'book')
     await mkdir(book)
