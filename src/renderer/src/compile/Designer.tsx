@@ -9,7 +9,8 @@ import {
 } from '../../../shared/compile'
 import type { Book } from '../../../shared/types'
 import { useStrings } from '../strings'
-import { bookWords, frameStyle } from './compose'
+import { frameStyle } from './compose'
+import { bookWords } from './words'
 import {
   type Box,
   contentBox,

@@ -13,6 +13,7 @@ import { fromMarkdown } from '../book/markdown'
 import { bookExtensions } from '../editor/extensions'
 import { flow } from './flow'
 import { contentBox, fillFields, frameBox, physicalAlign } from './layouts'
+import { bookWords, matterTitle } from './words'
 import { formatNumber, type Part, type PlannedPage, planPages, type PlanWarning } from './pages'
 
 export type CompileWarning =
@@ -28,49 +29,6 @@ export interface Composition {
   plan: PlannedPage[]
   warnings: CompileWarning[]
 }
-
-// Words printed in the book, in the book's language (not the app's).
-const words = {
-  en: {
-    chapter: (n: string) => `Chapter ${n}`,
-    sections: { front: 'Front matter', main: '', back: 'Back matter' },
-    matter: {
-      title: 'Title page',
-      copyright: 'Copyright',
-      dedication: 'Dedication',
-      epigraph: 'Epigraph',
-      toc: 'Contents',
-      preface: 'Preface',
-      foreword: 'Foreword',
-      acknowledgements: 'Acknowledgements',
-      appendix: 'Appendix',
-      afterword: 'Afterword',
-      about: 'About the author'
-    }
-  },
-  ur: {
-    chapter: (n: string) => `باب ${n}`,
-    sections: { front: 'ابتدائیہ', main: '', back: 'ضمیمہ جات' },
-    matter: {
-      title: 'سرورق',
-      copyright: 'حقوقِ اشاعت',
-      dedication: 'انتساب',
-      epigraph: 'سرنامہ',
-      toc: 'فہرست',
-      preface: 'دیباچہ',
-      foreword: 'پیش لفظ',
-      acknowledgements: 'اظہارِ تشکر',
-      appendix: 'ضمیمہ',
-      afterword: 'پس نوشت',
-      about: 'مصنف کے بارے میں'
-    }
-  }
-}
-export const bookWords = (lang: string): (typeof words)['en'] =>
-  lang === 'ur' ? words.ur : words.en
-
-export const matterTitle = (item: MatterItem, lang: string): string =>
-  item.title || bookWords(lang).matter[item.kind]
 
 const URDU_FONT = 'Noto Nastaliq Urdu'
 // An empty line keeps its height.
