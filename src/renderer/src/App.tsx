@@ -852,11 +852,13 @@ function App(): React.JSX.Element {
     showReferences({ kind, id })
   }
 
-  const removeReference = (id: string): void => {
+  const removeReference = async (id: string): Promise<void> => {
     const gone = refs.file.references.find((each) => each.id === id)
     if (!gone || !window.confirm(t.deleteReference(gone.name))) return
-    refs.change((file) => ({ ...file, references: file.references.filter((r) => r.id !== id) }))
+    // Its notes close and save first: a note saved after the index would bring its file back.
     if (refPage.id === id) setRefPage({ kind: gone.kind })
+    await notesSaver.flush()
+    refs.change((file) => ({ ...file, references: file.references.filter((r) => r.id !== id) }))
   }
 
   const renamedReference = (id: string, name: string | null): void => {
@@ -1102,7 +1104,7 @@ function App(): React.JSX.Element {
       enabled: false
     },
     'reference.delete': {
-      run: (arg) => typeof arg === 'string' && removeReference(arg),
+      run: (arg) => typeof arg === 'string' && void removeReference(arg),
       enabled: false
     },
     'view.corkboard': {
@@ -1476,6 +1478,7 @@ function App(): React.JSX.Element {
                     notesSaver={notesSaver}
                     onPage={setRefPage}
                     onAdd={addReference}
+                    onDelete={(id) => void removeReference(id)}
                     onOpen={openPlace}
                     onBack={showEditor}
                   />

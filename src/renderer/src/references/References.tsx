@@ -23,6 +23,7 @@ interface Props {
   notesSaver: Saver
   onPage: (page: RefPage) => void
   onAdd: (kind: ReferenceKind) => void
+  onDelete: (id: string) => void
   onOpen: (place: Place) => void
   // Back to the manuscript.
   onBack: () => void
@@ -254,14 +255,7 @@ function Profile(props: Props & { reference: Reference }): React.JSX.Element {
         type="button"
         className="btn btn-danger h-8 self-start"
         disabled={readOnly}
-        onClick={() => {
-          if (!window.confirm(t.deleteReference(reference.name))) return
-          refs.change((file) => ({
-            ...file,
-            references: file.references.filter((each) => each.id !== reference.id)
-          }))
-          props.onPage({ kind: reference.kind })
-        }}
+        onClick={() => props.onDelete(reference.id)}
       >
         {t.refDelete}
       </button>
