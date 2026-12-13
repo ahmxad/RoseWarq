@@ -94,6 +94,10 @@ describe('shortcuts', () => {
       'tools.palette'
     )
     expect(commandForKey(press('F8', { shiftKey: true }), true)).toBe('view.binder')
+    expect(commandForKey(press('Digit2', { ctrlKey: true }), false)).toBe('view.corkboard')
+    expect(commandForKey(press('Digit1', { metaKey: true }), true)).toBe('view.editor')
+    // Mod+Alt+2 stays the editor's Heading 2.
+    expect(commandForKey(press('Digit2', { ctrlKey: true, altKey: true }), false)).toBeUndefined()
     expect(commandForKey(press('KeyB', { metaKey: true }), true)).toBeUndefined()
     expect(commandForKey(press('KeyQ', { ctrlKey: true }), false)).toBeUndefined()
   })

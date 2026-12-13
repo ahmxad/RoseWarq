@@ -70,6 +70,9 @@ export const commands = {
     ur: 'کتاب میں تلاش اور تبدیلی',
     keys: 'Mod+Shift+H'
   },
+  // Scrivener's keys for its text and corkboard views.
+  'view.editor': { group: 'view', en: 'Editor', ur: 'مسودہ', keys: 'Mod+1' },
+  'view.corkboard': { group: 'view', en: 'Corkboard', ur: 'کارک بورڈ', keys: 'Mod+2' },
   'view.binder': { group: 'view', en: 'Chapter Binder', ur: 'ابواب کا پینل', keys: 'Shift+F8' },
   'view.inspector': {
     group: 'view',
@@ -151,9 +154,11 @@ export const commands = {
   },
   'book.newChapter': { group: 'book', en: 'New Chapter', ur: 'نیا باب' },
   'book.rename': { group: 'book', en: 'Rename Chapter', ur: 'باب کا نام بدلیں', keys: 'F2' },
-  // Alt+↑/↓ belong to the focused binder row only: in the text they would surprise.
-  'book.moveUp': { group: 'book', en: 'Move Chapter Up', ur: 'باب اوپر لے جائیں' },
-  'book.moveDown': { group: 'book', en: 'Move Chapter Down', ur: 'باب نیچے لے جائیں' },
+  'book.editSynopsis': { group: 'book', en: 'Edit Synopsis', ur: 'خلاصہ لکھیں' },
+  // Alt+arrow keys belong to the focused binder row or card only: in the text they would surprise.
+  // Earlier and later, not up and down: on the corkboard the chapters run in rows.
+  'book.moveUp': { group: 'book', en: 'Move Chapter Earlier', ur: 'باب پہلے لے جائیں' },
+  'book.moveDown': { group: 'book', en: 'Move Chapter Later', ur: 'باب بعد میں لے جائیں' },
   'book.rebuildIndex': {
     group: 'book',
     en: 'Rebuild Search Index',
