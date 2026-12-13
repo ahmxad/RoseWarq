@@ -1280,6 +1280,7 @@ function App(): React.JSX.Element {
                       editor={editor}
                       chapters={book.chapters}
                       titles={library.titles}
+                      scenes={library.scenes}
                       openId={chapter?.id}
                       load={loadStats}
                       session={sessionWords}

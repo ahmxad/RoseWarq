@@ -1,6 +1,7 @@
 import { type Editor, useEditorState } from '@tiptap/react'
 import { useEffect, useState } from 'react'
 import { limits } from '../../../shared/settings'
+import type { SceneInfo } from '../../../shared/types'
 import { progress } from '../book/session'
 import { addStats, type DocStats, docStats, textStats } from '../book/stats'
 import { useStrings } from '../strings'
@@ -10,16 +11,24 @@ interface Props {
   editor: Editor | null
   chapters: number[]
   titles: Record<number, string>
+  scenes: Record<number, SceneInfo[]>
   openId: number | undefined
   // Every other chapter's counts, from disk.
   load: () => Promise<{ stats: Map<number, DocStats>; skipped: number }>
   session: number
   goal: number
   onGoal: (goal: number) => void
-  onOpen: (id: number) => void
+  onOpen: (id: number, scene?: string) => void
 }
 
-const zero: DocStats = { words: 0, chars: 0, charsNoSpaces: 0, paragraphs: 0, headings: 0 }
+const zero: DocStats = {
+  words: 0,
+  chars: 0,
+  charsNoSpaces: 0,
+  paragraphs: 0,
+  headings: 0,
+  scenes: []
+}
 
 // Counts of the open chapter (unsaved text included), the selection and the whole book, and the
 // session's progress. Only real counts: no history is kept, so none is shown.
@@ -190,7 +199,7 @@ function Statistics(props: Props): React.JSX.Element {
             <table className="mt-3 w-full text-[12px] tabular-nums">
               <caption className="label mb-1 text-start">{t.chaptersByLength}</caption>
               <tbody>
-                {chapters.map((id, index) => (
+                {chapters.map((id, index) => [
                   <tr
                     key={id}
                     className={`cursor-default hover:bg-hover ${id === openId ? 'font-medium' : ''}`}
@@ -214,8 +223,28 @@ function Statistics(props: Props): React.JSX.Element {
                     <td className="w-12 py-1 pe-1 text-end text-ink-muted">
                       {share(per.get(id)?.words ?? 0)}
                     </td>
-                  </tr>
-                ))}
+                  </tr>,
+                  // Each scene under its chapter; a scene's name is its title or its place.
+                  ...(per.get(id)?.scenes ?? []).map((words, i) => {
+                    const scene = props.scenes[id]?.[i]
+                    return (
+                      <tr key={`${id}:${i}`} className="text-ink-muted hover:bg-hover">
+                        <td />
+                        <td className="max-w-0 truncate py-0.5 ps-3">
+                          <button
+                            type="button"
+                            className="max-w-full truncate text-start"
+                            onClick={() => props.onOpen(id, scene?.id)}
+                          >
+                            <bdi>{scene?.title || t.scene(i + 1)}</bdi>
+                          </button>
+                        </td>
+                        <td className="py-0.5 text-end">{n(words)}</td>
+                        <td />
+                      </tr>
+                    )
+                  })
+                ])}
               </tbody>
             </table>
           </>
