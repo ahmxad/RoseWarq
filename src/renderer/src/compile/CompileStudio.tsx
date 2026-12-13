@@ -31,6 +31,8 @@ interface Props {
   // Exports with these settings, which may not be on disk yet.
   onExport: (kind: ExportKind, file: CompileFile) => Promise<void>
   onBack: () => void
+  // Shows the Preview tab when it goes up (Final Preview); 0 opens the first tab.
+  preview: number
 }
 
 // How the finished book looks: settings on one side, the real pages on the other.
@@ -47,7 +49,12 @@ function CompileStudio(props: Props): React.JSX.Element {
   const [dirty, setDirty] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [presetList, setPresetList] = useState<Preset[]>([])
-  const [tab, setTab] = useState<Tab>('document')
+  const [tab, setTab] = useState<Tab>(props.preview ? 'preview' : 'document')
+  const [asked, setAsked] = useState(props.preview)
+  if (props.preview !== asked) {
+    setAsked(props.preview)
+    if (props.preview) setTab('preview')
+  }
   const [unit, setUnit] = useState<Unit>('mm')
   const [texts, setTexts] = useState<string[] | null>(null)
   const [composition, setComposition] = useState<Composition | null>(null)
