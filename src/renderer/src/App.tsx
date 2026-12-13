@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
 import { newSceneId, type Place, placeOf, scenesIn } from '../../shared/scenes'
+import type { Reference, ReferenceKind } from '../../shared/references'
 import {
   defaults,
   type InspectorTab,
@@ -22,6 +23,9 @@ import { replaceInChapter } from './book/replaceBook'
 import { createSaver, type Saver } from './book/saver'
 import { net, record, type Session } from './book/session'
 import Navigator from './book/Navigator'
+import References, { type RefPage } from './references/References'
+import ReferenceTree from './references/ReferenceTree'
+import { useReferences } from './references/useReferences'
 import type { CardField } from './corkboard/Card'
 import Corkboard from './corkboard/Corkboard'
 import CompileStudio from './compile/CompileStudio'
@@ -205,7 +209,10 @@ function App(): React.JSX.Element {
   const [announcement, setAnnouncement] = useState('')
   // The manuscript, the chapters as cards, or the Compile Studio. The editor stays mounted under
   // the others, so its unsaved text, history and place are kept.
-  const [view, setView] = useState<'editor' | 'corkboard' | 'compile'>('editor')
+  const [view, setView] = useState<'editor' | 'corkboard' | 'compile' | 'reference'>('editor')
+  // The reference page shown in the 'reference' view, and the reference renamed in the navigator.
+  const [refPage, setRefPage] = useState<RefPage>({ kind: 'character' })
+  const [refRenaming, setRefRenaming] = useState<string | null>(null)
   // The corkboard's selected card.
   const [selected, setSelected] = useState(0)
   // Synopsis and status of the chapters, or why they cannot be read (then they cannot be changed).
@@ -237,6 +244,7 @@ function App(): React.JSX.Element {
   // The card field being edited on the corkboard.
   const [cardEdit, setCardEdit] = useState<{ id: number; field: CardField } | null>(null)
   const book = library?.book
+  const refs = useReferences(library?.scenes)
 
   const show = async (of: Book, id: number, autofocus = true): Promise<void> => {
     const { text, mtime } = await window.api.book.readChapter(id)
@@ -393,10 +401,12 @@ function App(): React.JSX.Element {
   // Planning writes go to the open book: they land, or the writer lets them go, before another
   // book opens.
   const settlePlans = async (): Promise<boolean> => {
-    if (await planSaver.run(writePlans)) return true
+    const saved = await Promise.all([planSaver.run(writePlans), refs.flush()])
+    if (!saved.includes(false)) return true
     if (!window.confirm(strings[uiLang()].closeUnsaved)) return false
     planSaver.discard()
     planFile.current.unsaved.clear()
+    refs.discard()
     return true
   }
 
@@ -424,6 +434,8 @@ function App(): React.JSX.Element {
       setView('editor')
       setCardEdit(null)
       await loadPlan()
+      await refs.load()
+      setRefPage({ kind: 'character' })
       setOpenCount((count) => count + 1)
       session.current.clear()
       setSessionWords(0)
@@ -459,26 +471,30 @@ function App(): React.JSX.Element {
       // Commits a chapter title that is still being typed.
       ;(document.activeElement as HTMLElement | null)?.blur()
       const plansUnsaved = planSaver.pending() || planFile.current.unsaved.size > 0
-      if (!saver.pending() && !notesSaver.pending() && !plansUnsaved) return
+      if (!saver.pending() && !notesSaver.pending() && !plansUnsaved && !refs.pending()) return
       event.preventDefault()
-      void Promise.all([saver.flush(), notesSaver.flush(), planSaver.run(writePlans)]).then(
-        (results) => {
-          if (results.includes(false)) {
-            if (!window.confirm(strings[uiLang()].closeUnsaved)) return
-            saver.discard()
-            notesSaver.discard()
-            planSaver.discard()
-            planFile.current.unsaved.clear()
-          }
-          // A task later: a save with nothing to write ends in this task, and a close sent before
-          // the reply that cancelled the first one is dropped, leaving the app open.
-          setTimeout(() => window.close())
+      void Promise.all([
+        saver.flush(),
+        notesSaver.flush(),
+        planSaver.run(writePlans),
+        refs.flush()
+      ]).then((results) => {
+        if (results.includes(false)) {
+          if (!window.confirm(strings[uiLang()].closeUnsaved)) return
+          saver.discard()
+          notesSaver.discard()
+          planSaver.discard()
+          planFile.current.unsaved.clear()
+          refs.discard()
         }
-      )
+        // A task later: a save with nothing to write ends in this task, and a close sent before
+        // the reply that cancelled the first one is dropped, leaving the app open.
+        setTimeout(() => window.close())
+      })
     }
     window.addEventListener('beforeunload', onUnload)
     return () => window.removeEventListener('beforeunload', onUnload)
-  }, [saver, notesSaver, planSaver])
+  }, [saver, notesSaver, planSaver, refs])
 
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme
@@ -821,6 +837,39 @@ function App(): React.JSX.Element {
     settings.inspector && settings.inspectorTab === tab
 
   // The manuscript again, with the caret where it was. A synopsis being typed is saved now.
+  const showReferences = (page: RefPage): void => {
+    setFind(null)
+    setFocus(false)
+    setRefPage(page)
+    setView('reference')
+  }
+
+  const addReference = (kind: ReferenceKind): void => {
+    const id = newSceneId()
+    const fresh: Reference = { id, kind, name: t.refKinds[kind].unnamed, aliases: [], links: [] }
+    refs.change((file) => ({ ...file, references: [...file.references, fresh] }))
+    showReferences({ kind, id })
+  }
+
+  const removeReference = (id: string): void => {
+    const gone = refs.file.references.find((each) => each.id === id)
+    if (!gone || !window.confirm(t.deleteReference(gone.name))) return
+    refs.change((file) => ({ ...file, references: file.references.filter((r) => r.id !== id) }))
+    if (refPage.id === id) setRefPage({ kind: gone.kind })
+  }
+
+  const renamedReference = (id: string, name: string | null): void => {
+    setRefRenaming(null)
+    const trimmed = name?.trim()
+    if (!trimmed) return
+    refs.change((file) => ({
+      ...file,
+      references: file.references.map((each) =>
+        each.id === id ? { ...each, name: trimmed } : each
+      )
+    }))
+  }
+
   const showEditor = (): void => {
     flushSync(() => {
       setView('editor')
@@ -1037,6 +1086,23 @@ function App(): React.JSX.Element {
     },
     'edit.findInBook': { run: openSearch, enabled: studio },
     'view.editor': { run: showEditor, enabled: studio, checked: studio && view === 'editor' },
+    'view.references': {
+      run: () => (view === 'reference' ? showEditor() : showReferences(refPage)),
+      enabled: studio,
+      checked: studio && view === 'reference'
+    },
+    'reference.rename': {
+      run: (arg) => {
+        if (typeof arg !== 'string' || !refs.file.references.some((r) => r.id === arg)) return
+        setBinderOpen(true)
+        setRefRenaming(arg)
+      },
+      enabled: false
+    },
+    'reference.delete': {
+      run: (arg) => typeof arg === 'string' && removeReference(arg),
+      enabled: false
+    },
     'view.corkboard': {
       run: () => showCorkboard(),
       enabled: studio,
@@ -1330,6 +1396,18 @@ function App(): React.JSX.Element {
                       ? contextMenu('scene', `${place.id}:${place.scene}`, at, keyboard)
                       : contextMenu('chapter', place.id, at, keyboard))
                   }
+                  references={
+                    <ReferenceTree
+                      references={refs.file.references}
+                      page={view === 'reference' ? refPage : null}
+                      renaming={refRenaming}
+                      onPage={showReferences}
+                      onAdd={addReference}
+                      onStartRename={setRefRenaming}
+                      onRenamed={renamedReference}
+                      onMenu={(id, at, keyboard) => void contextMenu('reference', id, at, keyboard)}
+                    />
+                  }
                   onPreview={() => showCompile(true)}
                   width={binderWidth}
                   onWidth={setBinderWidth}
@@ -1380,6 +1458,23 @@ function App(): React.JSX.Element {
                     onExport={(kind, file) =>
                       ({ pdf: exportPdf, docx: exportDocx, epub: exportEpub })[kind](book, file)
                     }
+                    onBack={showEditor}
+                  />
+                )}
+                {view === 'reference' && (
+                  <References
+                    page={refPage}
+                    refs={refs}
+                    book={book}
+                    outline={{
+                      chapters: book.chapters,
+                      titles: library.titles,
+                      scenes: library.scenes
+                    }}
+                    notesSaver={notesSaver}
+                    onPage={setRefPage}
+                    onAdd={addReference}
+                    onOpen={openPlace}
                     onBack={showEditor}
                   />
                 )}
