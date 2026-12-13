@@ -4,6 +4,7 @@ import { cp, readdir, readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
 import { openBook, readBook } from '../../src/main/bookFiles'
+import { readPlan, writePlan } from '../../src/main/plan'
 import { fromMarkdown, isLossless, toMarkdown } from '../../src/renderer/src/book/markdown'
 import { chapterFile } from '../support/factories'
 import { tempDir } from '../support/tempDir'
@@ -123,5 +124,49 @@ describe('chapter files', () => {
       return value
     })
     expect(attrs).toEqual(['ur/rtl', 'ur/rtl', 'en/ltr', 'ur/rtl', 'en/ltr', 'ur/rtl'])
+  })
+})
+
+// Synopsis and status beside the book, by chapter id. book.json and the chapters stay version 1.
+describe('.rosewarq/planning.json, version 1', () => {
+  it('is written in this exact form, and never changes the book', async () => {
+    const root = await tempDir()
+    await cp(golden, root, { recursive: true })
+    const before = await Promise.all(
+      ['book.json', chapterFile(1), chapterFile(2)].map((f) => readFile(join(root, f)))
+    )
+    await writePlan(root, 2, { synopsis: 'پہلی سطر\nSecond line', status: 'writing' })
+    await writePlan(root, 1, { synopsis: '', status: 'done' })
+    expect(await readFile(join(root, '.rosewarq', 'planning.json'), 'utf8')).toBe(
+      [
+        '{',
+        '  "formatVersion": 1,',
+        '  "chapters": {',
+        '    "1": {',
+        '      "status": "done"',
+        '    },',
+        '    "2": {',
+        '      "synopsis": "پہلی سطر\\nSecond line",',
+        '      "status": "writing"',
+        '    }',
+        '  }',
+        '}',
+        ''
+      ].join('\n')
+    )
+    const after = await Promise.all(
+      ['book.json', chapterFile(1), chapterFile(2)].map((f) => readFile(join(root, f)))
+    )
+    expect(after).toEqual(before)
+  })
+
+  it('reads a file written by hand, with a BOM and keys it does not know', async () => {
+    const root = await tempDir()
+    await cp(golden, root, { recursive: true })
+    const { mkdir } = await import('fs/promises')
+    await mkdir(join(root, '.rosewarq'))
+    const file = { formatVersion: 1, note: 'x', chapters: { 2: { synopsis: 's', tag: 1 } } }
+    await writeFile(join(root, '.rosewarq', 'planning.json'), '\uFEFF' + JSON.stringify(file))
+    expect((await readPlan(root)).plans).toEqual({ 2: { synopsis: 's', status: null } })
   })
 })

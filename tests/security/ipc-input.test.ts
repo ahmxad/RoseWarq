@@ -39,6 +39,8 @@ const bookOps: [string, ...unknown[]][] = [
   ['book:restoreSnapshot', 1, 'x', 1],
   ['book:removeSnapshot', 1, 'x'],
   ['book:importChapters', ['x']],
+  ['book:readPlan'],
+  ['book:writePlan', 1, { synopsis: '', status: null }],
   ['import:choose']
 ]
 
@@ -101,6 +103,31 @@ describe('Given an open book', () => {
     }
     expect(await readFile(join(folder, 'chapters', '0001.md'), 'utf8')).toBe(before)
     expect(await readdir(join(folder, 'notes'))).toEqual([])
+  })
+
+  it('writes chapter planning only for listed chapters, as a valid plan', async () => {
+    const folder = await openBook()
+    const plan = { synopsis: 'x', status: 'done' }
+    for (const id of badIds) {
+      await expect(invoke('book:writePlan', id, plan), String(id)).rejects.toThrow()
+    }
+    for (const bad of [
+      null,
+      'x',
+      [],
+      { synopsis: 'x' },
+      { synopsis: ['x'], status: null },
+      { synopsis: 'x', status: 'finished' },
+      { synopsis: 'x'.repeat(20_001), status: null },
+      { synopsis: 'x', status: { toString: 'done' } }
+    ]) {
+      await expect(invoke('book:writePlan', 1, bad)).rejects.toThrow('Not a chapter plan')
+    }
+    for (const mtime of ['1', {}, [1]]) {
+      await expect(invoke('book:writePlan', 1, plan, mtime)).rejects.toThrow('Not a file time')
+    }
+    expect(await readdir(folder)).not.toContain('.rosewarq')
+    expect(await invoke('book:readPlan', '../../etc/passwd')).toEqual({ plans: {}, mtime: null })
   })
 
   it('reads and writes snapshots only of listed chapters, by valid id', async () => {

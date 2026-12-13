@@ -31,7 +31,9 @@ const api: Api = {
     createSnapshot: call('createSnapshot'),
     restoreSnapshot: call('restoreSnapshot'),
     removeSnapshot: call('removeSnapshot'),
-    importChapters: call('importChapters')
+    importChapters: call('importChapters'),
+    readPlan: call('readPlan'),
+    writePlan: call('writePlan')
   },
   import: {
     choose: call('import:choose')
