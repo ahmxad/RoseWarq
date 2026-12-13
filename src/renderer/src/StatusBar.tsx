@@ -40,9 +40,10 @@ function StatusBar(props: Props): React.JSX.Element {
         {t.chapter(index)} / {number(count)}
       </span>
       {props.scene && (
-        <bdi className="max-w-48 truncate">
-          {t.sceneWords(props.scene.name, t.words(number(props.scene.words), props.scene.words))}
-        </bdi>
+        // Only the name is isolated: an Urdu name must not turn the English count around.
+        <span className="max-w-48 truncate">
+          <bdi>{props.scene.name}</bdi>: {t.words(number(props.scene.words), props.scene.words)}
+        </span>
       )}
       <span>{t.words(number(words), words)}</span>
       {(session !== 0 || goal > 0) && (
