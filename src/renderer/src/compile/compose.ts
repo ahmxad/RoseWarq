@@ -38,15 +38,22 @@ const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFE
 const escape = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+type Html = { html: string; lang: string; dir: Dir; title: string }
+// The last compile's HTML by Markdown, so a settings change does not parse the book again.
+let htmlCache = new Map<string, Html>()
+let htmlUsed = new Map<string, Html>()
+
 // Markdown as the editor would show it, with its language and direction.
-function markdownHtml(
-  text: string,
-  lang: string,
-  dir: Dir
-): { html: string; lang: string; dir: Dir; title: string } {
-  const { meta, doc } = fromMarkdown(text, { lang, dir })
-  const direction = extensions.TextDirection.configure({ direction: meta.dir })
-  return { html: generateHTML(doc, [...bookExtensions(meta.lang), direction]), ...meta }
+function markdownHtml(text: string, lang: string, dir: Dir): Html {
+  const key = `${lang}\n${dir}\n${text}`
+  let result = htmlCache.get(key)
+  if (!result) {
+    const { meta, doc } = fromMarkdown(text, { lang, dir })
+    const direction = extensions.TextDirection.configure({ direction: meta.dir })
+    result = { html: generateHTML(doc, [...bookExtensions(meta.lang), direction]), ...meta }
+  }
+  htmlUsed.set(key, result)
+  return result
 }
 
 // Fills fields in the text of an element, never in its markup.
@@ -193,7 +200,9 @@ export async function compose(
   for (const font of [URDU_FONT, english]) {
     if (!document.fonts.check(`16px "${font}"`)) warnings.push({ code: 'missingFont', font })
   }
+  htmlUsed = new Map()
   const parts = partSources(file, book, texts)
+  htmlCache = htmlUsed
   // The contents list every part after them, with a column for numbers filled in at the end.
   const tocAt = parts.findIndex((part) => part.html.includes('class="toc"'))
   if (tocAt >= 0) {
@@ -208,6 +217,7 @@ export async function compose(
   }
 
   const measuring = pageElement(file, book)
+  delete host.dataset.frames
   host.replaceChildren(measuring)
   const key = JSON.stringify([format.page, format.type, format.chapters, english])
   const flowed: HTMLElement[][] = []
@@ -290,7 +300,9 @@ export async function compose(
     return element
   })
 
-  // Frames are checked once laid out, on the real pages.
+  // Frames are checked once laid out, on the real pages. Their text stays unlaid until the preview
+  // shows them, which lays out only the pages in view.
+  host.dataset.frames = ''
   host.replaceChildren(...pages)
   for (const page of pages) {
     const index = Number(page.dataset.page)

@@ -1242,6 +1242,8 @@ body,
   position: relative;
   flex: none;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+  /* Only the pages in view are laid out and painted: a book has hundreds. */
+  content-visibility: auto;
 
   > .book-page {
     position: absolute;
@@ -1363,6 +1365,10 @@ body,
   left: -100000px;
   visibility: hidden;
   pointer-events: none;
+}
+/* While the frames are checked, the pages' text is not laid out: it was measured already. */
+.compose-host[data-frames] .page-text {
+  content-visibility: hidden;
 }
 
 /* PDF export: while printing, only the print view (the compiled pages) is shown. Its page size
