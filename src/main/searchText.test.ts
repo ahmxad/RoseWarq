@@ -83,6 +83,8 @@ describe('indexText', () => {
     expect(sceneOf(indexed, 'منظر')).toBe('aaaaaaaa')
     // A title is not text, so a word only in it is not found in any scene.
     expect(indexed.text).not.toContain('Hidden')
+    // Found only in the chapter title (by the index): no scene is named.
+    expect(sceneOf(indexed, 'Hidden')).toBeUndefined()
   })
 
   it('gives a plain chapter its text and no scenes', () => {
