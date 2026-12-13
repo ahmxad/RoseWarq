@@ -71,13 +71,14 @@ function References(props: Props): React.JSX.Element {
       </div>
       <p
         role="status"
-        className={`shrink-0 border-t border-border-subtle px-4 py-1.5 text-[12px] ${
+        // Shown only while saving or after a failure; the status bar already says Saved.
+        className={`shrink-0 border-t border-border-subtle px-4 py-1.5 text-[12px] empty:hidden ${
           refs.error || refs.save === 'failed' ? 'text-danger' : 'text-ink-muted'
         }`}
       >
         {refs.error
           ? t.refsUnreadable(refs.error)
-          : { saved: t.saved, saving: t.saving, failed: t.notSaved }[refs.save]}
+          : { saved: '', saving: t.saving, failed: t.notSaved }[refs.save]}
       </p>
       {refs.conflict && (
         <p role="alert" className="flex shrink-0 items-center gap-2 px-4 py-2 text-[12px]">
