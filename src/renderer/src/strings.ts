@@ -267,7 +267,11 @@ const en = {
     done: 'Done'
   },
   planUnreadable: (reason: string): string =>
-    `Synopses and statuses cannot be shown or changed: ${reason}`
+    `Synopses and statuses cannot be shown or changed: ${reason}`,
+  planConflict: 'Another program changed the synopses and statuses on disk.',
+  editSynopsis: 'Edit synopsis',
+  synopsisOf: (name: string): string => `Synopsis of ${name}`,
+  statusOf: (name: string): string => `Status of ${name}`
 }
 
 export type Strings = typeof en
@@ -532,7 +536,11 @@ const ur: Strings = {
     done: 'مکمل'
   },
   planUnreadable: (reason) =>
-    `خلاصے اور حالتیں نہ دکھائی جا سکتی ہیں نہ بدلی جا سکتی ہیں: ${reason}`
+    `خلاصے اور حالتیں نہ دکھائی جا سکتی ہیں نہ بدلی جا سکتی ہیں: ${reason}`,
+  planConflict: 'کسی اور پروگرام نے ڈسک پر خلاصے اور حالتیں بدل دی ہیں۔',
+  editSynopsis: 'خلاصہ لکھیں',
+  synopsisOf: (name) => `${name} کا خلاصہ`,
+  statusOf: (name) => `${name} کی حالت`
 }
 
 export const strings: Record<UiLang, Strings> = { en, ur }

@@ -12,13 +12,14 @@ import {
   type UiLang,
   validSettings
 } from '../../shared/settings'
-import type { PlanFile } from '../../shared/plan'
+import { type ChapterPlan, type ChapterStatus, noPlan } from '../../shared/plan'
 import type { Book, ExportKind, MenuState, OpenedBook, SearchResults } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
 import { replaceInChapter } from './book/replaceBook'
 import { createSaver, type Saver } from './book/saver'
 import { net, record, type Session } from './book/session'
 import Sidebar from './book/Sidebar'
+import type { CardField } from './corkboard/Card'
 import Corkboard from './corkboard/Corkboard'
 import { chapterStats, type DocStats } from './book/stats'
 import { chapterWords } from './book/wordCount'
@@ -174,9 +175,32 @@ function App(): React.JSX.Element {
   const [view, setView] = useState<'editor' | 'corkboard'>('editor')
   // The corkboard's selected card.
   const [selected, setSelected] = useState(0)
-  // Synopsis and status of the chapters, or why they cannot be read.
-  const [plan, setPlan] = useState<PlanFile>({ plans: {}, mtime: null })
+  // Synopsis and status of the chapters, or why they cannot be read (then they cannot be changed).
+  const [plans, setPlans] = useState<Record<number, ChapterPlan>>({})
   const [planError, setPlanError] = useState('')
+  // The plans as last changed, the planning file's time (undefined: write without checking) and
+  // the chapters whose plan is not saved yet. A write reads them when it runs, so it saves the
+  // latest plans and a slower, older write can never land after it.
+  const planFile = useRef<{
+    plans: Record<number, ChapterPlan>
+    mtime?: number | null
+    unsaved: Set<number>
+  }>({ plans: {}, mtime: null, unsaved: new Set() })
+  // Planning saves in its own queue, like notes.
+  const [planSave, setPlanSave] = useState<SaveState>('saved')
+  const [planConflict, setPlanConflict] = useState(false)
+  const [planSaver] = useState(() => {
+    const created: Saver = createSaver((e) => {
+      if (e === null) return void setTimeout(() => !created.pending() && setPlanSave('saved'))
+      setPlanSave('failed')
+      const text = errorText(e)
+      if (text.includes('changed on disk')) setPlanConflict(true)
+      else setError(strings[uiLang()].notSavedError(text))
+    })
+    return created
+  })
+  // The card field being edited on the corkboard.
+  const [cardEdit, setCardEdit] = useState<{ id: number; field: CardField } | null>(null)
   const book = library?.book
 
   const show = async (of: Book, id: number, autofocus = true): Promise<void> => {
@@ -267,7 +291,69 @@ function App(): React.JSX.Element {
       await window.api.export.epub(bookEpub(texts, of, await bookFonts(of)))
     })
 
+  // Writes every plan not saved yet, one chapter at a time.
+  const writePlans = async (): Promise<void> => {
+    const file = planFile.current
+    for (const id of [...file.unsaved]) {
+      // A change made during the write marks it unsaved again, and queues another write.
+      file.unsaved.delete(id)
+      try {
+        file.mtime = await window.api.book.writePlan(id, file.plans[id] ?? noPlan, file.mtime)
+      } catch (e) {
+        file.unsaved.add(id)
+        throw e
+      }
+    }
+  }
+
+  // Reads the open book's planning again; what was not saved is dropped.
+  const loadPlan = async (): Promise<void> => {
+    planSaver.discard()
+    try {
+      const { plans, mtime } = await window.api.book.readPlan()
+      planFile.current = { plans, mtime, unsaved: new Set() }
+      setPlanError('')
+    } catch (e) {
+      // The book opens; only its planning cannot be changed, so its file is never written.
+      planFile.current = { plans: {}, mtime: null, unsaved: new Set() }
+      setPlanError(errorText(e))
+    }
+    setPlans(planFile.current.plans)
+    setPlanConflict(false)
+    setPlanSave('saved')
+  }
+
+  // Writes the writer's plans over another program's change, chapter by chapter.
+  const keepMyPlans = (): void => {
+    planFile.current.mtime = undefined
+    setPlanConflict(false)
+    void planSaver.run(writePlans)
+  }
+
+  // Planning writes go to the open book: they land, or the writer lets them go, before another
+  // book opens.
+  const settlePlans = async (): Promise<boolean> => {
+    if (await planSaver.run(writePlans)) return true
+    if (!window.confirm(strings[uiLang()].closeUnsaved)) return false
+    planSaver.discard()
+    planFile.current.unsaved.clear()
+    return true
+  }
+
+  // A synopsis is saved after a pause in typing, a status at once.
+  const changePlan = (id: number, change: Partial<ChapterPlan>, now: boolean): void => {
+    const file = planFile.current
+    if (planError) return
+    file.plans = { ...file.plans, [id]: { ...(file.plans[id] ?? noPlan), ...change } }
+    file.unsaved.add(id)
+    setPlans(file.plans)
+    setPlanSave('saving')
+    if (now) void planSaver.run(writePlans)
+    else planSaver.edit(writePlans)
+  }
+
   const openWith = async (request: () => Promise<OpenedBook | null>): Promise<void> => {
+    if (!(await settlePlans())) return
     await swap(async () => {
       const opened = await request()
       if (!opened) return
@@ -276,14 +362,8 @@ function App(): React.JSX.Element {
       setLibrary(opened)
       savedOrder.current = opened.book.chapters
       setView('editor')
-      try {
-        setPlan(await window.api.book.readPlan())
-        setPlanError('')
-      } catch (e) {
-        // The book opens; only its planning stays hidden, and its file is never written.
-        setPlan({ plans: {}, mtime: null })
-        setPlanError(errorText(e))
-      }
+      setCardEdit(null)
+      await loadPlan()
       setOpenCount((count) => count + 1)
       session.current.clear()
       setSessionWords(0)
@@ -318,20 +398,25 @@ function App(): React.JSX.Element {
     const onUnload = (event: BeforeUnloadEvent): void => {
       // Commits a chapter title that is still being typed.
       ;(document.activeElement as HTMLElement | null)?.blur()
-      if (!saver.pending() && !notesSaver.pending()) return
+      const plansUnsaved = planSaver.pending() || planFile.current.unsaved.size > 0
+      if (!saver.pending() && !notesSaver.pending() && !plansUnsaved) return
       event.preventDefault()
-      void Promise.all([saver.flush(), notesSaver.flush()]).then((results) => {
-        if (results.includes(false)) {
-          if (!window.confirm(strings[uiLang()].closeUnsaved)) return
-          saver.discard()
-          notesSaver.discard()
+      void Promise.all([saver.flush(), notesSaver.flush(), planSaver.run(writePlans)]).then(
+        (results) => {
+          if (results.includes(false)) {
+            if (!window.confirm(strings[uiLang()].closeUnsaved)) return
+            saver.discard()
+            notesSaver.discard()
+            planSaver.discard()
+            planFile.current.unsaved.clear()
+          }
+          window.close()
         }
-        window.close()
-      })
+      )
     }
     window.addEventListener('beforeunload', onUnload)
     return () => window.removeEventListener('beforeunload', onUnload)
-  }, [saver, notesSaver])
+  }, [saver, notesSaver, planSaver])
 
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme
@@ -514,12 +599,14 @@ function App(): React.JSX.Element {
   }
 
   // Back to the welcome screen, after the last save.
-  const goLibrary = (): Promise<void> =>
-    swap(async () => {
+  const goLibrary = async (): Promise<void> => {
+    if (!(await settlePlans())) return
+    await swap(async () => {
       setChapter(null)
       setLibrary(null)
       setFocus(false)
     })
+  }
 
   // `write`: the new chapter's text gets the focus; on the corkboard its card is selected.
   const addChapter = (of: Book, write = true): Promise<void> =>
@@ -540,11 +627,22 @@ function App(): React.JSX.Element {
       )
     })
 
+  // The open chapter keeps its front matter and file time; another one (a card) is renamed on disk.
   const rename = (id: number, title: string): void => {
+    if (title === (library?.titles[id] ?? '')) return
+    const setTitle = (): void =>
+      setLibrary((old) => old && { ...old, titles: { ...old.titles, [id]: title } })
+    if (id !== chapter?.id) {
+      setTitle()
+      void saver.run(async () => {
+        await window.api.book.renameChapter(id, title)
+      })
+      return
+    }
     const front = meta.current
-    if (!front || title === library?.titles[id]) return
+    if (!front) return
     front.title = title
-    setLibrary((old) => old && { ...old, titles: { ...old.titles, [id]: title } })
+    setTitle()
     void saver.run(async () => {
       front.mtime = await window.api.book.renameChapter(id, title, front.mtime)
     })
@@ -640,16 +738,21 @@ function App(): React.JSX.Element {
   const inspectorOn = (tab: InspectorTab): boolean =>
     settings.inspector && settings.inspectorTab === tab
 
-  // The manuscript again, with the caret where it was.
+  // The manuscript again, with the caret where it was. A synopsis being typed is saved now.
   const showEditor = (): void => {
-    flushSync(() => setView('editor'))
+    flushSync(() => {
+      setView('editor')
+      setCardEdit(null)
+    })
+    void planSaver.flush()
     editor?.commands.focus()
   }
 
-  const showCorkboard = (): void => {
+  // The corkboard, with the open chapter's card selected, or `id`'s.
+  const showCorkboard = (id = chapter?.id): void => {
     if (!book) return
     setFind(null)
-    setSelected(chapter?.id ?? book.chapters[0])
+    setSelected(id ?? book.chapters[0])
     setView('corkboard')
   }
 
@@ -668,9 +771,19 @@ function App(): React.JSX.Element {
   const target = (id: unknown): number | undefined =>
     typeof id === 'number' ? (book?.chapters.includes(id) ? id : undefined) : current
 
+  // On the corkboard the card's title is edited, as the synopsis is.
+  const editCard = (id: unknown, field: CardField): void => {
+    const which = target(id)
+    if (!book || which === undefined || (field === 'synopsis' && planError)) return
+    setFocus(false)
+    showCorkboard(which)
+    setCardEdit({ id: which, field })
+  }
+
   const startRename = (id: unknown): void => {
     const which = target(id)
     if (!book || which === undefined) return
+    if (view === 'corkboard') return editCard(which, 'title')
     setFocus(false)
     setBinderOpen(true)
     if (which === chapter?.id) setRenaming(true)
@@ -741,7 +854,7 @@ function App(): React.JSX.Element {
     'edit.findInBook': { run: openSearch, enabled: studio },
     'view.editor': { run: showEditor, enabled: studio, checked: studio && view === 'editor' },
     'view.corkboard': {
-      run: showCorkboard,
+      run: () => showCorkboard(),
       enabled: studio,
       checked: studio && view === 'corkboard'
     },
@@ -823,7 +936,11 @@ function App(): React.JSX.Element {
       run: () => book && void (view === 'corkboard' ? addCard(book) : addChapter(book)),
       enabled: studio
     },
-    'book.rename': { run: startRename, enabled: chapter !== null },
+    'book.rename': { run: startRename, enabled: current !== undefined },
+    'book.editSynopsis': {
+      run: (id) => editCard(id, 'synopsis'),
+      enabled: current !== undefined && !planError
+    },
     'book.moveUp': { run: (id) => moveChapter(id, -1), enabled: moveAt > 0 },
     'book.moveDown': { run: (id) => moveChapter(id, 1), enabled: moveAt >= 0 && moveAt < last },
     'book.rebuildIndex': {
@@ -1001,7 +1118,7 @@ function App(): React.JSX.Element {
                   <Corkboard
                     chapters={book.chapters}
                     titles={library.titles}
-                    plans={plan.plans}
+                    plans={plans}
                     planError={planError}
                     openId={chapter?.id}
                     openWords={words}
@@ -1010,6 +1127,20 @@ function App(): React.JSX.Element {
                     onSelect={setSelected}
                     onOpen={goTo}
                     onAdd={() => void addCard(book)}
+                    editing={cardEdit}
+                    onEdit={(id, field) => {
+                      setCardEdit(field && { id, field })
+                      if (!field) void planSaver.flush()
+                    }}
+                    onRename={rename}
+                    onSynopsis={(id, synopsis) => changePlan(id, { synopsis }, false)}
+                    onStatus={(id, status: ChapterStatus | null) =>
+                      changePlan(id, { status }, true)
+                    }
+                    save={planSave}
+                    conflict={planConflict}
+                    onReload={() => void loadPlan()}
+                    onKeepMine={keepMyPlans}
                   />
                 )}
                 {chapter && (

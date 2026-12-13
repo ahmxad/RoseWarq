@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { type ChapterPlan, noPlan } from '../../../shared/plan'
+import { type ChapterPlan, type ChapterStatus, noPlan } from '../../../shared/plan'
 import type { DocStats } from '../book/stats'
 import { useStrings } from '../strings'
 import Icon from '../ui/Icon'
 import { contextMenu } from '../ui/menus'
-import Card from './Card'
+import Card, { type CardField } from './Card'
 
 const onMenu = (id: number, anchor: DOMRect, keyboard: boolean): void =>
   void contextMenu('chapter', id, anchor, keyboard)
@@ -24,6 +24,18 @@ interface Props {
   onSelect: (id: number) => void
   onOpen: (id: number) => void
   onAdd: () => void
+  // The card field being edited.
+  editing: { id: number; field: CardField } | null
+  onEdit: (id: number, field: CardField | null) => void
+  onRename: (id: number, title: string) => void
+  onSynopsis: (id: number, synopsis: string) => void
+  onStatus: (id: number, status: ChapterStatus | null) => void
+  // Saving synopses and statuses.
+  save: 'saved' | 'saving' | 'failed'
+  // Another program changed the planning file: reload it, or write the writer's changes anyway.
+  conflict: boolean
+  onReload: () => void
+  onKeepMine: () => void
 }
 
 // The book's chapters as index cards, in the order of book.json: the same order as the binder,
@@ -40,7 +52,13 @@ function Corkboard(props: Props): React.JSX.Element {
   useEffect(() => {
     latest.current = props
   })
-  const [onOpen] = useState(() => (id: number) => latest.current.onOpen(id))
+  const [calls] = useState(() => ({
+    onOpen: (id: number) => latest.current.onOpen(id),
+    onEdit: (id: number, field: CardField | null) => latest.current.onEdit(id, field),
+    onRename: (id: number, title: string) => latest.current.onRename(id, title),
+    onSynopsis: (id: number, synopsis: string) => latest.current.onSynopsis(id, synopsis),
+    onStatus: (id: number, status: ChapterStatus | null) => latest.current.onStatus(id, status)
+  }))
 
   // Read again when another chapter is opened: the one left has a saved count now.
   useEffect(() => {
@@ -62,9 +80,10 @@ function Corkboard(props: Props): React.JSX.Element {
   const focusCard = (id: number): void =>
     list.current?.querySelector<HTMLElement>(`[data-card="${id}"] .card-title`)?.focus()
 
-  // The board opens on the selected card, so the arrow keys work at once.
+  // The board opens on the selected card, so the arrow keys work at once; a card field opened
+  // with it (Edit Synopsis from the binder) keeps the focus.
   useEffect(() => {
-    focusCard(selected)
+    if (!list.current?.contains(document.activeElement)) focusCard(selected)
     // Only when the board appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -98,8 +117,14 @@ function Corkboard(props: Props): React.JSX.Element {
         <span className="text-[12px] text-ink-muted tabular-nums">
           {t.chapterCount(chapters.length)} · {t.words(total.toLocaleString(t.locale), total)}
         </span>
-        <span className="text-[12px] text-ink-muted max-md:hidden">{t.corkboardHint}</span>
-        <button type="button" className="btn ms-auto h-7" onClick={props.onAdd}>
+        <span className="text-[12px] text-ink-muted max-lg:hidden">{t.corkboardHint}</span>
+        <span
+          role="status"
+          className={`ms-auto text-[12px] ${props.save === 'failed' ? 'text-danger' : 'text-ink-muted'}`}
+        >
+          {props.save !== 'saved' && { saving: t.saving, failed: t.notSaved }[props.save]}
+        </span>
+        <button type="button" className="btn h-7" onClick={props.onAdd}>
           <Icon name="plus" className="size-3.5" />
           {t.newChapter}
         </button>
@@ -107,6 +132,17 @@ function Corkboard(props: Props): React.JSX.Element {
       {props.planError && (
         <p role="alert" className="corkboard-notice">
           {t.planUnreadable(props.planError)}
+        </p>
+      )}
+      {props.conflict && (
+        <p role="status" className="corkboard-notice flex items-center gap-3">
+          <span>{t.planConflict}</span>
+          <button type="button" className="btn h-7 shrink-0" onClick={props.onReload}>
+            {t.reload}
+          </button>
+          <button type="button" className="btn h-7 shrink-0" onClick={props.onKeepMine}>
+            {t.keepMine}
+          </button>
         </p>
       )}
       <div className="corkboard">
@@ -120,9 +156,11 @@ function Corkboard(props: Props): React.JSX.Element {
               plan={plans[id] ?? noPlan}
               words={wordsOf(id)}
               selected={id === selected}
+              editing={props.editing?.id === id ? props.editing.field : null}
+              readOnly={props.planError !== ''}
               onSelect={props.onSelect}
-              onOpen={onOpen}
               onMenu={onMenu}
+              {...calls}
             />
           ))}
         </ol>
