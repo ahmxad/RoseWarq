@@ -958,6 +958,26 @@ body,
       outline: 2px solid var(--accent);
       outline-offset: 4px;
     }
+    /* The start of a scene: its title, or "Scene N" counted here, over a thin rule. Never printed:
+       the compile turns it into a scene break. */
+    counter-reset: scene;
+    .scene-divider {
+      counter-increment: scene;
+      margin-block: 1.4em 0.5em;
+      padding-block-end: 0.2em;
+      border-bottom: 1px solid var(--border);
+      color: var(--ink-muted);
+      font-family: var(--font-ui);
+      font-size: calc(12px * var(--zoom, 1));
+      line-height: 1.6;
+      user-select: none;
+    }
+    .scene-divider:first-child {
+      margin-block-start: 0;
+    }
+    .scene-divider:empty::before {
+      content: var(--scene-label) ' ' counter(scene);
+    }
 
     /* Bullets and quote bars go to the side of their first paragraph. */
     :is(ul, ol):has(> li:first-child > p[dir='ltr']),
