@@ -6,6 +6,7 @@ import { mkdir, readdir, readFile, rm, stat } from 'fs/promises'
 import { join } from 'path'
 import type { Snapshot } from '../shared/types'
 import {
+  allowScenes,
   bookWith,
   chapterPath,
   exists,
@@ -225,6 +226,7 @@ export async function restoreSnapshot(
     restored: id
   })
   await unchanged(root, chapter, mtime)
+  await allowScenes(root, [data.toString('utf8')])
   await writeAtomic(root, chapterPath(chapter), data)
   return mtimeOf(root, chapter)
 }
@@ -283,6 +285,10 @@ export async function replaceChapters(root: string, changes: ChapterChange[]): P
       { cause: error }
     )
   }
+  await allowScenes(
+    root,
+    changes.map(({ text }) => text)
+  )
   let written = 0
   try {
     for (const { id, text } of changes) {

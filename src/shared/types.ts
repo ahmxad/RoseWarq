@@ -7,7 +7,8 @@ export type Dir = 'ltr' | 'rtl'
 
 // book.json
 export interface Book {
-  formatVersion: 1
+  // 2 once a chapter has scenes.
+  formatVersion: 1 | 2
   title: string
   lang: string
   dir: Dir

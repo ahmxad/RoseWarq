@@ -46,7 +46,8 @@ describe('book.json, version 1', () => {
   })
 
   const bad: [string, unknown][] = [
-    ['formatVersion', { ...valid, formatVersion: 2 }],
+    ['formatVersion', { ...valid, formatVersion: 0 }],
+    ['formatVersion', { ...valid, formatVersion: 2.5 }],
     ['formatVersion', { ...valid, formatVersion: '1' }],
     ['title', { ...valid, title: undefined }],
     ['title', { ...valid, title: 7 }],
@@ -69,6 +70,17 @@ describe('book.json, version 1', () => {
       expect(await readFile(join(root, 'book.json'), 'utf8')).toBe(text)
     })
   }
+
+  it('opens version 2 (a book with scenes) and refuses a newer one by name', async () => {
+    expect(await readBook(await bookWith(JSON.stringify({ ...valid, formatVersion: 2 })))).toEqual({
+      ...valid,
+      formatVersion: 2
+    })
+    const newer = JSON.stringify({ ...valid, formatVersion: 3 })
+    const root = await bookWith(newer)
+    await expect(readBook(root)).rejects.toThrow('saved by a newer RoseWarq (format 3)')
+    expect(await readFile(join(root, 'book.json'), 'utf8')).toBe(newer)
+  })
 
   it('refuses invalid JSON and a book whose chapter file is missing, and writes nothing', async () => {
     await expect(readBook(await bookWith('{ "formatVersion": 1,'))).rejects.toThrow(
