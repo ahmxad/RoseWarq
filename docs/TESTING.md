@@ -306,8 +306,8 @@ The IPC sender check follows Electron's security checklist. The page is the `fil
 - Scene breaks are the only way scenes appear in the compiled book (no titles, no setting).
 - Scene Move Earlier/Later in the context menu are always enabled; at the first or last scene they
   do nothing.
-- Cutting or typing over a selection across scene dividers does nothing; Backspace and Delete
-  remove the text and keep the dividers.
+- A selection across scene dividers loses its text, never the dividers, on Backspace, Delete, Cut
+  or typing; an input method's composition over such a selection is refused.
 - Screenshots at 1280×720, 1366×768, 1920×1080, 1024 and 760 px wide are attached to the
   layout test for people to look at; they are not compared, as fonts render differently per OS.
 

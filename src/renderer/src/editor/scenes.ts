@@ -141,13 +141,27 @@ export const scenesPlugin = (): Plugin =>
       return after === ids(state.doc) && (!after || tr.doc.firstChild?.type.name === 'scene')
     },
     props: {
-      // shortcut: cutting or typing over such a selection still does nothing (the guard refuses
-      // it); handle them here too if writers ask.
       handleKeyDown(view, event) {
         if (event.key !== 'Backspace' && event.key !== 'Delete') return false
         const tr = clearSelection(view.state)
         if (tr) view.dispatch(tr)
         return tr !== null
+      },
+      // Typing over it: the text goes, then the typed text starts where the selection did.
+      handleTextInput(view, _from, _to, text) {
+        const tr = clearSelection(view.state)
+        if (tr) view.dispatch(tr.insertText(text))
+        return tr !== null
+      },
+      handleDOMEvents: {
+        // The editor copies, then its own delete is refused; the text goes right after.
+        cut(view) {
+          queueMicrotask(() => {
+            const tr = clearSelection(view.state)
+            if (tr) view.dispatch(tr)
+          })
+          return false
+        }
       },
       // A copied divider would give two scenes one id.
       transformPasted(slice) {
