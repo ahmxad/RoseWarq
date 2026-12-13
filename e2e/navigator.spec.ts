@@ -167,3 +167,76 @@ test('Given a book with scenes, Final Preview shows the finished pages with scen
   await page.getByRole('button', { name: 'Back to writing' }).click()
   await expect(editor(page)).toContainText('The second scene.')
 })
+
+test('Given a book, the writer keeps characters, locations and notes with other names and notes', async ({
+  launch,
+  work
+}, testInfo) => {
+  await createTestBook(work, { title: 'کتاب' })
+  const first = await launch(`--book=${work}`)
+  const { page } = first
+  const refs = navigator(page).getByRole('tree', { name: 'References' })
+  await expect(refs.getByRole('treeitem')).toHaveText(['Characters', 'Locations', 'Notes'])
+
+  // "+" on Characters makes one and opens it with its name selected.
+  await refs.getByRole('treeitem', { name: 'Characters' }).hover()
+  await refs.getByRole('treeitem', { name: 'Characters' }).getByTitle('New character').click()
+  const name = page.getByLabel('Name', { exact: true })
+  await expect(name).toBeFocused()
+  await page.keyboard.type('آمنہ')
+  await page.getByLabel('Other names').fill('Amina، اماں')
+  await page.getByLabel('Notes about آمنہ').click()
+  await page.keyboard.type('گاؤں کی سب سے بڑی بیٹی۔')
+  await expect(refs.getByRole('treeitem')).toHaveText(['Characters', 'آمنہ', 'Locations', 'Notes'])
+  await expect
+    .poll(() => readFile(join(work, 'notes', 'references.json'), 'utf8').catch(() => ''))
+    .toContain('"Amina"')
+  const id = JSON.parse(await readFile(join(work, 'notes', 'references.json'), 'utf8'))
+    .references[0].id as string
+  await expect
+    .poll(() => readFile(join(work, 'notes', 'references', `${id}.md`), 'utf8').catch(() => ''))
+    .toContain('گاؤں کی سب سے بڑی بیٹی۔')
+  await shot(page, testInfo, '07-character-profile')
+
+  // A location, then the list filters by name and other names.
+  await refs.getByRole('treeitem', { name: 'Locations' }).hover()
+  await refs.getByRole('treeitem', { name: 'Locations' }).getByTitle('New location').click()
+  await page.keyboard.type('The river')
+  await refs.getByRole('treeitem', { name: 'Characters' }).click()
+  await page.getByLabel('Filter by name or alias').fill('amina')
+  await expect(page.getByRole('list', { name: 'Characters' }).getByRole('button')).toHaveCount(1)
+  await page.getByLabel('Filter by name or alias').fill('nobody')
+  await expect(page.getByText('Nothing matches.')).toBeVisible()
+
+  // F2 renames in the navigator; the file follows.
+  await refs.getByRole('treeitem', { name: 'آمنہ' }).focus()
+  await page.keyboard.press('F2')
+  await refs.getByLabel('Name').fill('آمنہ بی بی')
+  await page.keyboard.press('Enter')
+  await expect
+    .poll(() => readFile(join(work, 'notes', 'references.json'), 'utf8'))
+    .toContain('آمنہ بی بی')
+
+  // Delete asks first and takes the notes file too; the book is never touched.
+  page.once('dialog', (dialog) => void dialog.accept())
+  await refs.getByRole('treeitem', { name: 'The river' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(refs.getByRole('treeitem', { name: 'The river' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Locations' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(editor(page)).toBeVisible()
+  expect(JSON.parse(await readFile(join(work, 'book.json'), 'utf8')).formatVersion).toBe(1)
+  await first.app.close()
+
+  const second = await launch(`--book=${work}`)
+  const again = navigator(second.page).getByRole('tree', { name: 'References' })
+  // References load before the chapter opens.
+  await expect(editor(second.page)).toBeVisible()
+  await again.getByRole('treeitem', { name: 'Characters' }).press('ArrowRight')
+  await expect(again.getByRole('treeitem')).toHaveText([
+    'Characters',
+    'آمنہ بی بی',
+    'Locations',
+    'Notes'
+  ])
+})

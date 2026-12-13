@@ -1,13 +1,13 @@
 import type { JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { useEffect, useRef, useState } from 'react'
-import type { Book, Dir } from '../../../shared/types'
+import type { Book, Dir, NoteTarget } from '../../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from '../book/markdown'
 import type { Saver } from '../book/saver'
 import { bookExtensions } from '../editor/extensions'
 import { useStrings } from '../strings'
 
-type Target = 'book' | number
+type Target = NoteTarget
 
 interface Note {
   target: Target
@@ -80,7 +80,7 @@ function Notes({ book, chapterId, chapterName, saver, save }: Props): React.JSX.
 }
 
 // One note: read once the last note's change has landed, so reading never misses it.
-function NoteFile(props: {
+export function NoteFile(props: {
   target: Target
   book: Book
   saver: Saver

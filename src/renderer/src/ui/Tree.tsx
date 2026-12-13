@@ -16,6 +16,8 @@ export interface TreeItem {
   // Shown on hover, focus or selection; the mouse's shortcuts to items of the context menu, so
   // hidden from screen readers (they use the menu key).
   add?: string
+  // false: no "…" button (a row without a context menu).
+  more?: false
   // While set, the label is a text field; `done` gets the title, or null when cancelled.
   rename?: {
     label: string
@@ -205,17 +207,19 @@ function Tree(props: Props): React.JSX.Element {
                   </span>
                 )}
                 {/* Never opens the row: the click stops here. */}
-                <span
-                  className="icon-btn size-5"
-                  title={props.moreLabel}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    const { left, bottom } = e.currentTarget.getBoundingClientRect()
-                    props.onMenu(item.key, new DOMRect(left, bottom, 0, 0), false)
-                  }}
-                >
-                  <Icon name="more" className="size-3.5" />
-                </span>
+                {item.more !== false && (
+                  <span
+                    className="icon-btn size-5"
+                    title={props.moreLabel}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      const { left, bottom } = e.currentTarget.getBoundingClientRect()
+                      props.onMenu(item.key, new DOMRect(left, bottom, 0, 0), false)
+                    }}
+                  >
+                    <Icon name="more" className="size-3.5" />
+                  </span>
+                )}
               </span>
             )}
           </div>
