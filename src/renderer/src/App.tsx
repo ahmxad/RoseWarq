@@ -163,6 +163,10 @@ function App(): React.JSX.Element {
   // The open chapter's latest content, read only when it is saved.
   const latest = useRef<() => JSONContent>(() => ({}))
   const keys = useRef(0)
+  // The chapter order book.json has: a move that cannot be saved goes back to it.
+  const savedOrder = useRef<number[]>([])
+  // Read aloud once a move is saved.
+  const [announcement, setAnnouncement] = useState('')
   const book = library?.book
 
   const show = async (of: Book, id: number, autofocus = true): Promise<void> => {
@@ -260,6 +264,7 @@ function App(): React.JSX.Element {
       // The main process is on the new book now, so the old chapter must not stay editable.
       setChapter(null)
       setLibrary(opened)
+      savedOrder.current = opened.book.chapters
       setOpenCount((count) => count + 1)
       session.current.clear()
       setSessionWords(0)
@@ -482,6 +487,7 @@ function App(): React.JSX.Element {
     if (!(await saver.flush())) throw new Error(strings[uiLang()].importWaits)
     const ids = await window.api.book.importChapters(chapters.map(({ text }) => text))
     const next = { ...of, chapters: [...of.chapters, ...ids] }
+    savedOrder.current = [...savedOrder.current, ...ids]
     const added = Object.fromEntries(ids.map((id, i) => [id, chapters[i].title]))
     setLibrary((old) => old && { book: next, titles: { ...old.titles, ...added } })
     setImporting(null)
@@ -500,6 +506,7 @@ function App(): React.JSX.Element {
     swap(async () => {
       const id = await window.api.book.addChapter()
       const next = { ...of, chapters: [...of.chapters, id] }
+      savedOrder.current = [...savedOrder.current, id]
       setLibrary((old) => old && { book: next, titles: { ...old.titles, [id]: '' } })
       await show(next, id)
     })
@@ -514,13 +521,34 @@ function App(): React.JSX.Element {
     })
   }
 
+  // Shows the new order at once; if it cannot be saved, the order on disk comes back.
+  const reorder = (chapters: number[], moved: number): void => {
+    const setOrder = (order: number[]): void =>
+      setLibrary((old) => old && { ...old, book: { ...old.book, chapters: order } })
+    setOrder(chapters)
+    void saver.run(async () => {
+      try {
+        await window.api.book.setChapters(chapters, savedOrder.current)
+        savedOrder.current = chapters
+        setAnnouncement(strings[uiLang()].movedTo(chapters.indexOf(moved) + 1))
+      } catch (e) {
+        setOrder(savedOrder.current)
+        // Rethrown for the saver's "Not saved" message, but never as the open chapter's conflict.
+        const reason = errorText(e)
+        const t = strings[uiLang()]
+        throw new Error(reason.includes('changed on disk') ? t.orderChanged : t.orderBack(reason), {
+          cause: e
+        })
+      }
+    })
+  }
+
   const move = (of: Book, id: number, offset: number): void => {
     const chapters = [...of.chapters]
     const from = chapters.indexOf(id)
     chapters.splice(from, 1)
     chapters.splice(from + offset, 0, id)
-    setLibrary((old) => old && { ...old, book: { ...old.book, chapters } })
-    void saver.run(() => window.api.book.setChapters(chapters))
+    reorder(chapters, id)
   }
 
   const setFont = (font: string): void => {
@@ -1019,6 +1047,9 @@ function App(): React.JSX.Element {
             </div>
           </div>
         )}
+        <p role="status" className="sr-only">
+          {announcement}
+        </p>
         <Menus />
         <Palette
           mode={palette}
