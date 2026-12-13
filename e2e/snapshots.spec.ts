@@ -69,7 +69,10 @@ test('Given an Urdu chapter, the writer snapshots it, compares, restores and und
 
   // Snapshots never join the book: two chapters, and the English chapter has none.
   await expect(
-    page.getByRole('complementary', { name: 'Book Navigator' }).getByRole('treeitem')
+    page
+      .getByRole('complementary', { name: 'Book Navigator' })
+      .getByRole('tree', { name: 'Manuscript' })
+      .getByRole('treeitem')
   ).toHaveCount(2)
   await page.getByRole('complementary', { name: 'Book Navigator' }).getByText('باب 2').click()
   await expect(editor(page)).toContainText('village')
