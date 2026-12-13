@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { SearchResults } from '../../../shared/types'
+import type { SceneInfo, SearchResults } from '../../../shared/types'
 import type { Sample } from '../book/replaceBook'
 import { firstStrongDir } from '../editor/direction'
 import type { FindOptions } from '../editor/find'
@@ -16,9 +16,10 @@ export interface ReplacePreview {
 interface Props {
   chapters: number[]
   titles: Record<number, string>
+  scenes: Record<number, SceneInfo[]>
   search: (query: string) => Promise<SearchResults>
   rebuild: () => Promise<void>
-  onOpen: (id: number) => void
+  onOpen: (id: number, scene?: string) => void
   preview: (query: string, options: FindOptions, by: string) => Promise<ReplacePreview>
   // Applies the last preview; throws if a chapter changed since.
   apply: () => Promise<void>
@@ -32,7 +33,7 @@ const lang = (text: string): 'ur' | 'en' => (firstStrongDir(text) === 'rtl' ? 'u
 // Search the book as you type (ranked, Arabic and Urdu letter forms alike), and replace exact text
 // in every chapter after a preview.
 function Search(props: Props): React.JSX.Element {
-  const { chapters, titles, search, rebuild, onOpen } = props
+  const { chapters, titles, scenes, search, rebuild, onOpen } = props
   const t = useStrings()
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<SearchResults | null>(null)
@@ -273,14 +274,15 @@ function Search(props: Props): React.JSX.Element {
             {found.skipped > 0 && note(t.skipped(found.skipped), true)}
             {found.results.length === 0 && note(t.noMatches)}
             <ol aria-label={t.search}>
-              {found.results.map(({ id, snippet }) => {
+              {found.results.map(({ id, scene, snippet }) => {
                 const index = chapters.indexOf(id) + 1
+                const at = scenes[id]?.findIndex((s) => s.id === scene) ?? -1
                 return (
                   <li key={id}>
                     <button
                       type="button"
                       className="grid w-full gap-1 rounded-[6px] px-2 py-2 text-start hover:bg-hover"
-                      onClick={() => onOpen(id)}
+                      onClick={() => onOpen(id, at < 0 ? undefined : scene)}
                     >
                       <span className="flex items-baseline gap-2 text-[13px]">
                         <span className="text-[11px] text-ink-muted tabular-nums">
@@ -289,6 +291,11 @@ function Search(props: Props): React.JSX.Element {
                         <span dir="auto" className="truncate font-medium">
                           {titles[id] || t.chapter(index)}
                         </span>
+                        {at >= 0 && (
+                          <span dir="auto" className="min-w-0 shrink truncate text-ink-muted">
+                            › {scenes[id][at].title || t.scene(at + 1)}
+                          </span>
+                        )}
                       </span>
                       <span lang={lang(snippet)} dir="auto" className="snippet text-ink-muted">
                         {snippet}

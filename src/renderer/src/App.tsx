@@ -1297,6 +1297,7 @@ function App(): React.JSX.Element {
                       key={openCount}
                       chapters={book.chapters}
                       titles={library.titles}
+                      scenes={library.scenes}
                       search={search}
                       rebuild={rebuildIndex}
                       onOpen={(id) => swap(() => show(book, id))}
