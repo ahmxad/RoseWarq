@@ -3,8 +3,9 @@ import { randomUUID } from 'crypto'
 import { mkdir, open, readFile, realpath, rename, rm, rmdir, stat } from 'fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path'
 import { setTimeout as sleep } from 'timers/promises'
-import { frontMatter, readTitle, withTitle } from '../shared/frontMatter'
+import { frontMatter, readTitle, splitChapter, withTitle } from '../shared/frontMatter'
 import languages from '../shared/languages.json'
+import { splitScenes } from '../shared/scenes'
 import type { Book, ChapterFile, Dir, OpenedBook } from '../shared/types'
 
 // True when `rel`, a relative path, goes outside the folder it is relative to.
@@ -77,6 +78,9 @@ export const chapterPath = (id: number): string =>
 
 const isId = (id: unknown): id is number => Number.isSafeInteger(id) && (id as number) > 0
 
+// Version 2 books may have scenes (docs/adr/0003); version 1 books have none.
+const FORMAT = 2
+
 export async function readBook(root: string): Promise<Book> {
   const text = await readFile(await inside(root, 'book.json'), 'utf8')
   let book: Partial<Book> | null
@@ -88,7 +92,15 @@ export async function readBook(root: string): Promise<Book> {
   const bad = (field: string): never => {
     throw new Error(`book.json has a missing or wrong "${field}"`)
   }
-  if (book?.formatVersion !== 1) return bad('formatVersion')
+  const version = book?.formatVersion
+  if (typeof version === 'number' && Number.isSafeInteger(version) && version > FORMAT) {
+    throw new Error(
+      `This book was saved by a newer RoseWarq (format ${version}). Update RoseWarq to open it.`
+    )
+  }
+  if (!book || (book.formatVersion !== 1 && book.formatVersion !== FORMAT)) {
+    return bad('formatVersion')
+  }
   if (typeof book.title !== 'string') return bad('title')
   if (!languages.some((l) => l.code === book.lang)) return bad('lang')
   if (book.dir !== 'ltr' && book.dir !== 'rtl') return bad('dir')
@@ -105,6 +117,15 @@ export async function readBook(root: string): Promise<Book> {
 
 export async function writeBook(root: string, book: Book): Promise<void> {
   await writeAtomic(root, 'book.json', JSON.stringify(book, null, 2) + '\n')
+}
+
+// Before chapter texts with scenes are written: book.json moves to format 2 first, so that a
+// RoseWarq from before scenes refuses the book rather than mangling its markers. A crash between
+// the two writes leaves a format 2 book without scenes, which is harmless.
+export async function allowScenes(root: string, texts: string[]): Promise<void> {
+  if (!texts.some((text) => splitScenes(splitChapter(text).body).scenes.length)) return
+  const book = await readBook(root)
+  if (book.formatVersion === 1) await writeBook(root, { ...book, formatVersion: 2 })
 }
 
 const readFileOf = async (root: string, id: number): Promise<string> =>
@@ -240,6 +261,7 @@ export async function writeChapter(
     const original = await readFile(await inside(root, chapterPath(id)))
     await writeAtomic(root, `${chapterPath(id)}.orig`, original)
   }
+  await allowScenes(root, [text])
   await writeAtomic(root, chapterPath(id), text)
   return mtimeOf(root, id)
 }

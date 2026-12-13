@@ -4,7 +4,15 @@
 import { readFile, rm, stat } from 'fs/promises'
 import { basename, extname, join } from 'path'
 import type { ImportSource } from '../shared/types'
-import { chapterPath, exists, inside, readBook, writeAtomic, writeBook } from './bookFiles'
+import {
+  allowScenes,
+  chapterPath,
+  exists,
+  inside,
+  readBook,
+  writeAtomic,
+  writeBook
+} from './bookFiles'
 import { snapshotFolder } from './snapshots'
 
 const MiB = 1024 * 1024
@@ -77,6 +85,8 @@ export async function importChapters(root: string, texts: unknown): Promise<numb
   ) {
     throw new Error('Not a list of chapters to import')
   }
+  // Before book.json is read, as it is written again below.
+  await allowScenes(root, texts)
   const book = await readBook(root)
   const taken = async (id: number): Promise<boolean> =>
     book.chapters.includes(id) ||
