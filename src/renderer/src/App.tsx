@@ -468,7 +468,9 @@ function App(): React.JSX.Element {
             planSaver.discard()
             planFile.current.unsaved.clear()
           }
-          window.close()
+          // A task later: a save with nothing to write ends in this task, and a close sent before
+          // the reply that cancelled the first one is dropped, leaving the app open.
+          setTimeout(() => window.close())
         }
       )
     }

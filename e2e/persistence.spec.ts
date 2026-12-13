@@ -39,4 +39,24 @@ test.describe('Persistence @smoke', () => {
     const file = await readFile(join(folder, 'chapters', '0001.md'), 'utf8')
     expect(file).toContain('typed just before closing')
   })
+
+  test('Given a change undone a moment ago, when the app quits at once, then it quits', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    const folder = await createBook(launched, work)
+    const { app, page } = launched
+    await editor(page).click()
+    await page.keyboard.type('kept')
+    await savedChapter(folder, 1, 'kept')
+    await page.keyboard.type(' undone')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(editor(page)).toHaveText('kept')
+    // The save then has nothing to write and ends at once.
+    let exited = false
+    app.process().once('exit', () => (exited = true))
+    await app.evaluate(({ app }) => app.quit())
+    await expect.poll(() => exited).toBe(true)
+  })
 })
