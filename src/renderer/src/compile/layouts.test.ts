@@ -4,6 +4,7 @@ import {
   contentBox,
   fillFields,
   frameBox,
+  freshId,
   fromBox,
   fromUnit,
   physicalAlign,
@@ -116,5 +117,12 @@ describe('units', () => {
     expect(toUnit(12.34, 'mm')).toBe(12.34)
     expect(fromUnit(1, 'in')).toBe(25.4)
     expect(fromUnit(72, 'pt')).toBeCloseTo(25.4)
+  })
+})
+
+describe('fresh ids', () => {
+  it('gives the next number not taken', () => {
+    expect(freshId('frame', [])).toBe('frame-1')
+    expect(freshId('frame', [{ id: 'folio' }, { id: 'frame-2' }])).toBe('frame-3')
   })
 })

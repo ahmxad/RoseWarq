@@ -131,3 +131,10 @@ const PER_MM: Record<Unit, number> = { mm: 1, in: 1 / 25.4, pt: 72 / 25.4 }
 // For showing a length; rounded so a field never shows 24.999999.
 export const toUnit = (mm: number, unit: Unit): number => Math.round(mm * PER_MM[unit] * 100) / 100
 export const fromUnit = (value: number, unit: Unit): number => value / PER_MM[unit]
+
+// An id not taken yet: the prefix and the next free number.
+export function freshId(prefix: string, taken: { id: string }[]): string {
+  let n = taken.length + 1
+  while (taken.some((each) => each.id === `${prefix}-${n}`)) n++
+  return `${prefix}-${n}`
+}
