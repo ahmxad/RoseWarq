@@ -37,6 +37,7 @@ const checkboxes = new Set<CommandId>([
   'view.statistics',
   'view.search',
   'view.snapshots',
+  'view.references',
   'view.statusBar',
   'view.focus',
   'view.typewriter',
@@ -65,6 +66,7 @@ const words = {
   typography: { en: 'Typography', ur: 'ٹائپوگرافی' },
   urduFont: { en: 'Urdu: Noto Nastaliq Urdu', ur: 'اردو: Noto Nastaliq Urdu' },
   openChapter: { en: 'Open Chapter', ur: 'باب کھولیں' },
+  openScene: { en: 'Open Scene', ur: 'منظر کھولیں' },
   open: { en: 'Open', ur: 'کھولیں' },
   showInFolder: { en: 'Show in Folder', ur: 'فولڈر میں دکھائیں' },
   copyPath: { en: 'Copy Path', ur: 'پاتھ نقل کریں' },
@@ -243,6 +245,7 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
       item('view.editor'),
       item('view.corkboard'),
       item('view.compile'),
+      item('view.preview'),
       separator,
       item('view.binder'),
       item('view.inspector'),
@@ -253,6 +256,7 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
       item('view.statistics'),
       item('view.search'),
       item('view.snapshots'),
+      item('view.references'),
       separator,
       item('view.focus'),
       item('view.typewriter'),
@@ -291,6 +295,7 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
     ]),
     group('book', [
       item('book.newChapter'),
+      item('book.newScene'),
       item('book.rename'),
       item('book.editSynopsis'),
       item('book.moveUp'),
@@ -333,11 +338,12 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
   ]
 }
 
-// The menu for a right click in the text, or on chapter `id` in the binder or the corkboard.
+// The menu for a right click in the text, on chapter `id` in the navigator or the corkboard, on
+// scene `id` ("chapter:scene") or on reference `id` in the navigator.
 export function contextTemplate(
   state: MenuState,
-  kind: 'editor' | 'chapter',
-  id: number | undefined,
+  kind: 'editor' | 'chapter' | 'scene' | 'reference',
+  id: number | string | undefined,
   send: Send
 ): Item[] {
   const { item, word, editRoles, direction } = builder(state, send)
@@ -355,7 +361,8 @@ export function contextTemplate(
       direction
     ]
   }
-  // Each item names the chapter that was clicked, never whichever one is open by then.
+  // Each item names the chapter, scene or reference that was clicked, never whichever one is open
+  // by then.
   const chapters = (state.choices['navigate.goto']?.items ?? []).map((c) => c.value)
   const index = chapters.indexOf(id!)
   const on = (command: CommandId, also = true): Item =>
@@ -363,9 +370,26 @@ export function contextTemplate(
       enabled: state.enabled.includes('book.newChapter') && also,
       click: () => send({ id: command, arg: id })
     })
+  // shortcut: a scene's Move items are always on (main does not know the scene order); the page
+  // ignores a move past either end.
+  if (kind === 'scene') {
+    return [
+      { ...on('navigate.goto'), label: word('openScene') },
+      separator,
+      on('scene.rename'),
+      on('scene.moveUp'),
+      on('scene.moveDown'),
+      separator,
+      on('book.newScene'),
+      separator,
+      on('scene.delete')
+    ]
+  }
+  if (kind === 'reference') return [on('reference.rename'), separator, on('reference.delete')]
   return [
     { ...on('navigate.goto'), label: word('openChapter') },
     on('book.editSynopsis'),
+    on('book.newScene'),
     separator,
     on('book.rename'),
     on('book.moveUp', index > 0),
@@ -522,10 +546,14 @@ export function registerMenuHandlers(platform: NodeJS.Platform = process.platfor
       return
     }
     const chapters = state.choices['navigate.goto']?.items.map((c) => c.value) ?? []
-    if (kind !== 'editor' && !(kind === 'chapter' && chapters.includes(id as number))) {
-      throw new Error('Unknown context menu')
-    }
-    const template = contextTemplate(state, kind, id as number, send)
+    const scene = typeof id === 'string' ? /^(\d+):[a-z0-9]{1,16}$/.exec(id) : null
+    const known =
+      kind === 'editor' ||
+      (kind === 'chapter' && chapters.includes(id as number)) ||
+      (kind === 'scene' && scene !== null && chapters.includes(Number(scene[1]))) ||
+      (kind === 'reference' && typeof id === 'string' && /^[a-z0-9]{1,16}$/.test(id))
+    if (!known) throw new Error('Unknown context menu')
+    const template = contextTemplate(state, kind, id as number | string, send)
     if (!mac) {
       open = template
       return toNodes(template, platform)

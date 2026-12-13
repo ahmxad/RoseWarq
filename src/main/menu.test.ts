@@ -235,6 +235,7 @@ describe('contextTemplate', () => {
     expect(first.map((item) => item.id ?? item.type)).toEqual([
       'navigate.goto',
       'book.editSynopsis',
+      'book.newScene',
       'separator',
       'book.rename',
       'book.moveUp',
@@ -255,6 +256,53 @@ describe('contextTemplate', () => {
     // Without a book nothing can be done to a chapter.
     const none = contextTemplate(state({ choices: chapters }), 'chapter', 4, send)
     expect(find(none, 'book.rename').enabled).toBe(false)
+  })
+
+  it('offers New Scene on a chapter', () => {
+    const send = vi.fn<(message: CommandMessage) => void>()
+    const menu = contextTemplate(
+      state({ enabled: ['book.newChapter'], choices: chapters }),
+      'chapter',
+      2,
+      send
+    )
+    ;(find(menu, 'book.newScene').click as () => void)()
+    expect(send).toHaveBeenCalledWith({ id: 'book.newScene', arg: 2 })
+  })
+
+  it('acts on the clicked scene of its chapter', () => {
+    const send = vi.fn<(message: CommandMessage) => void>()
+    const on = state({ enabled: ['book.newChapter'], choices: chapters })
+    const menu = contextTemplate(on, 'scene', '2:k3f9a2b1', send)
+    expect(menu.map((item) => item.id ?? item.type)).toEqual([
+      'navigate.goto',
+      'separator',
+      'scene.rename',
+      'scene.moveUp',
+      'scene.moveDown',
+      'separator',
+      'book.newScene',
+      'separator',
+      'scene.delete'
+    ])
+    expect(menu[0].label).toBe('Open Scene')
+    ;(find(menu, 'scene.delete').click as () => void)()
+    expect(send).toHaveBeenCalledWith({ id: 'scene.delete', arg: '2:k3f9a2b1' })
+    // New Scene goes into the scene's chapter, after the scene.
+    ;(find(menu, 'book.newScene').click as () => void)()
+    expect(send).toHaveBeenCalledWith({ id: 'book.newScene', arg: '2:k3f9a2b1' })
+  })
+
+  it('acts on the clicked reference', () => {
+    const send = vi.fn<(message: CommandMessage) => void>()
+    const menu = contextTemplate(state({ enabled: ['book.newChapter'] }), 'reference', 'r1', send)
+    expect(menu.map((item) => item.id ?? item.type)).toEqual([
+      'reference.rename',
+      'separator',
+      'reference.delete'
+    ])
+    ;(find(menu, 'reference.rename').click as () => void)()
+    expect(send).toHaveBeenCalledWith({ id: 'reference.rename', arg: 'r1' })
   })
 })
 
@@ -363,9 +411,18 @@ describe('menu IPC', () => {
     )
     const chapter = await electron.invoke<MenuNode[]>('menu:popup', 'chapter', 4, 0, 0)
     expect(chapter[0].label).toBe('Open Chapter')
+    const scene = await electron.invoke<MenuNode[]>('menu:popup', 'scene', '4:abc', 0, 0)
+    expect(scene[0].label).toBe('Open Scene')
+    const reference = await electron.invoke<MenuNode[]>('menu:popup', 'reference', 'r1', 0, 0)
+    expect(reference[0].label).toBe('Rename Reference')
     for (const [kind, id] of [
       ['chapter', 9],
       ['chapter', '4'],
+      ['scene', '9:abc'],
+      ['scene', '4:ABC'],
+      ['scene', 4],
+      ['reference', '../x'],
+      ['reference', 4],
       ['window', 1],
       [null, undefined]
     ]) {
