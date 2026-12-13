@@ -79,6 +79,8 @@ interface Chapter {
 
 function App(): React.JSX.Element {
   const [library, setLibrary] = useState<OpenedBook | null>(null)
+  // The recent book whose deletion waits for the writer's answer.
+  const [deleting, setDeleting] = useState<string | null>(null)
   const [chapter, setChapter] = useState<Chapter | null>(null)
   const [busy, setBusy] = useState(false)
   // Counts opened books, so the search starts empty for each.
@@ -267,6 +269,11 @@ function App(): React.JSX.Element {
       await show(opened.book, opened.book.chapters[0])
     })
     // Main puts an opened book first and drops a recent book that failed to open.
+    await refreshRecent()
+  }
+
+  // Main keeps the recent books; the page reads them again after each change.
+  const refreshRecent = async (): Promise<void> => {
     const { recent } = await window.api.settings.get()
     setSettings((old) => ({ ...old, recent }))
   }
@@ -630,6 +637,20 @@ function App(): React.JSX.Element {
       run: (folder) =>
         typeof folder === 'string' && void openWith(() => window.api.book.openRecent(folder))
     },
+    // From a recent book's menu, on the welcome screen only.
+    'file.removeRecent': {
+      run: (folder) =>
+        typeof folder === 'string' &&
+        void window.api.book
+          .removeRecent(folder)
+          .then(refreshRecent)
+          .catch((e) => setError(errorText(e))),
+      enabled: !library
+    },
+    'file.deleteBook': {
+      run: (folder) => typeof folder === 'string' && setDeleting(folder),
+      enabled: !library
+    },
     'file.close': { run: () => void goLibrary(), enabled: studio },
     'file.save': { run: () => void saver.flush(), enabled: studio },
     'file.import': { run: () => book && void chooseImport(book), enabled: studio },
@@ -819,6 +840,13 @@ function App(): React.JSX.Element {
             }
             onOpen={() => openWith(window.api.book.open)}
             onOpenRecent={(folder) => openWith(() => window.api.book.openRecent(folder))}
+            deleting={deleting}
+            onDeleteClose={() => setDeleting(null)}
+            onTrash={async (folder) => {
+              await window.api.book.trash(folder)
+              setDeleting(null)
+              await refreshRecent()
+            }}
             onUiLang={(uiLang) => changeSettings({ ...settings, uiLang })}
             onSettings={() => setSettingsOpen(true)}
           />
@@ -840,7 +868,9 @@ function App(): React.JSX.Element {
                   onRename={(title) => chapter && rename(chapter.id, title)}
                   onMove={(offset) => chapter && move(book, chapter.id, offset)}
                   onAdd={() => addChapter(book)}
-                  onContextMenu={(id, x, y) => void contextMenu('chapter', id, x, y)}
+                  onContextMenu={(id, x, y) =>
+                    void contextMenu('chapter', id, new DOMRect(x, y, 0, 0))
+                  }
                   width={binderWidth}
                   onWidth={setBinderWidth}
                 />
@@ -891,7 +921,9 @@ function App(): React.JSX.Element {
                     focus={focus}
                     onEditor={onEditor}
                     onFormat={setFormat}
-                    onContextMenu={(x, y) => void contextMenu('editor', undefined, x, y)}
+                    onContextMenu={(x, y) =>
+                      void contextMenu('editor', undefined, new DOMRect(x, y, 0, 0))
+                    }
                     find={find}
                     onCloseFind={() => setFind(null)}
                   />

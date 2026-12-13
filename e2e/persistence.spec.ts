@@ -18,7 +18,7 @@ test.describe('Persistence @smoke', () => {
     await first.app.close()
 
     const second = await launch()
-    await second.page.getByRole('button', { name: /Kept/ }).click()
+    await second.page.getByRole('button', { name: /^Kept/ }).click()
     const paragraphs = editor(second.page).locator('p')
     await expect(paragraphs.nth(0)).toHaveText('محفوظ متن')
     await expect(paragraphs.nth(0)).toHaveAttribute('dir', 'rtl')
