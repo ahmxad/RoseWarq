@@ -148,12 +148,12 @@ test.describe('Title bar', () => {
     const view = page.getByRole('menu', { name: 'View' })
     const focused = (name: string): Promise<void> =>
       expect(page.locator('.menu-item:focus .menu-label')).toHaveText(name)
-    await focused('Chapter Binder')
+    await focused('Editor')
     // ↑ from the first item wraps to the last; Home and End.
     await page.keyboard.press('ArrowUp')
     await focused('Theme')
     await page.keyboard.press('Home')
-    await focused('Chapter Binder')
+    await focused('Editor')
     await page.keyboard.press('End')
     await focused('Theme')
     // → opens the submenu beside its item, ← closes it again.
