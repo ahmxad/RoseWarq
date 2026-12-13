@@ -76,7 +76,7 @@ export const commands = {
   'view.compile': { group: 'view', en: 'Compile Studio', ur: 'ترتیبِ کتاب', keys: 'Mod+3' },
   // The Compile Studio on its Preview tab.
   'view.preview': { group: 'view', en: 'Final Preview', ur: 'حتمی جائزہ' },
-  'view.binder': { group: 'view', en: 'Chapter Binder', ur: 'ابواب کا پینل', keys: 'Shift+F8' },
+  'view.binder': { group: 'view', en: 'Book Navigator', ur: 'کتاب کا نقشہ', keys: 'Shift+F8' },
   'view.inspector': {
     group: 'view',
     en: 'Inspector',
