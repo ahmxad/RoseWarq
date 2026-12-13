@@ -43,9 +43,17 @@ export function registerExportHandlers(): void {
     return target !== null
   })
 
-  // Prints the page as it is now: the renderer shows only the book while printing.
+  // Prints the page as it is now: the renderer shows only the compiled pages while printing, and
+  // sets the page size with an @page rule. Margins and backgrounds are the pages' own.
   ipc.handle('export:pdf', async (event) =>
-    writeChosen('pdf', await event.sender.printToPDF({ pageSize: 'A4', preferCSSPageSize: true }))
+    writeChosen(
+      'pdf',
+      await event.sender.printToPDF({
+        preferCSSPageSize: true,
+        printBackground: true,
+        margins: { top: 0, bottom: 0, left: 0, right: 0 }
+      })
+    )
   )
 
   // The renderer builds the document; only its bytes come here.

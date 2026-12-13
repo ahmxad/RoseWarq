@@ -12,6 +12,7 @@ import {
   type UiLang,
   validSettings
 } from '../../shared/settings'
+import { compileDefaults, type Format as BookFormat } from '../../shared/compile'
 import { type ChapterPlan, type ChapterStatus, noPlan } from '../../shared/plan'
 import type { Book, ExportKind, MenuState, OpenedBook, SearchResults } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
@@ -31,7 +32,7 @@ import type { Format } from './editor/format'
 import ExportDialog from './export/ExportDialog'
 import ImportDialog from './book/ImportDialog'
 import { prepareImport } from './book/importFile'
-import { chapterHtml } from './export/print'
+import { compose } from './compile/compose'
 import Inspector from './inspector/Inspector'
 import Notes from './inspector/Notes'
 import Outline from './inspector/Outline'
@@ -117,8 +118,9 @@ function App(): React.JSX.Element {
   const [format, setFormat] = useState<Format | null>(null)
   // The open chapter's word count, from the editor.
   const [words, setWords] = useState(0)
-  // HTML of every chapter, only while a PDF is being made.
-  const [printing, setPrinting] = useState<string[] | null>(null)
+  // Where a compile lays out its pages, and where pages go while they print.
+  const composeHost = useRef<HTMLDivElement>(null)
+  const printView = useRef<HTMLDivElement>(null)
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [saver] = useState(() => {
     const created: Saver = createSaver((e) => {
@@ -267,15 +269,31 @@ function App(): React.JSX.Element {
     return count
   }
 
+  // Prints compiled pages to the chosen PDF file: they move into the print view for the print,
+  // at their own page size, and leave it afterwards.
+  const printPages = async (pages: HTMLElement[], page: BookFormat['page']): Promise<void> => {
+    const size = document.createElement('style')
+    size.textContent = `@page { size: ${page.width}mm ${page.height}mm; margin: 0 }`
+    document.head.append(size)
+    printView.current!.append(...pages)
+    try {
+      await window.api.export.pdf()
+    } finally {
+      size.remove()
+      printView.current!.replaceChildren()
+    }
+  }
+
+  // Compiles with the book's saved settings, then prints.
   const exportPdf = (of: Book): Promise<void> =>
     exportBook(of, 'pdf', async (texts) => {
+      const file = (await window.api.book.readCompile()).file ?? compileDefaults
       try {
-        flushSync(() => setPrinting(texts.map((text) => chapterHtml(text, of))))
-        await document.fonts.ready
-        await window.api.export.pdf()
+        const result = await compose(file, of, texts, composeHost.current!, () => true)
+        await printPages(result!.pages, file.format.page)
       } finally {
-        // Frees the whole book's DOM again.
-        setPrinting(null)
+        // Frees the whole book's pages again.
+        composeHost.current!.replaceChildren()
       }
     })
 
@@ -1301,14 +1319,9 @@ function App(): React.JSX.Element {
             onClose={() => setImporting(null)}
           />
         )}
-        {/* Shown only when printing (see main.css); each chapter starts a new page. */}
-        {printing && (
-          <div className="print-view">
-            {printing.map((html, index) => (
-              <section key={index} className="editor" dangerouslySetInnerHTML={{ __html: html }} />
-            ))}
-          </div>
-        )}
+        {/* Shown only when printing (see main.css). */}
+        <div ref={printView} className="print-view" />
+        <div ref={composeHost} className="compose-host" aria-hidden="true" />
       </div>
     </StringsContext.Provider>
   )
