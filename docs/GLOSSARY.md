@@ -1,7 +1,26 @@
 # Glossary
 
-Words used for compiling a book, in the code (`src/shared/compile.ts`, `src/renderer/src/compile/`)
-and in the interface.
+Words used in the code and in the interface. Compiling a book is in the second table.
+
+## Book and navigator
+
+| Term | Meaning |
+|---|---|
+| Book Navigator | The panel beside the manuscript: Manuscript, References, and the Final Preview button. The only binder. _Avoid_: sidebar, binder (old name). |
+| Manuscript | The chapters in book order: what the reader gets. Never references or notes. |
+| Chapter | One file in `chapters/`, with a stable id, a title, a synopsis and a status. The unit that is numbered, compiled and snapshotted. |
+| Plain chapter | A chapter that has no scenes. Every chapter written before scenes existed is one. |
+| Scene | A part of a chapter's text with a stable id and a title, in an order inside its chapter. Never moves to another chapter. The reader does not see its title. |
+| Scene break | The mark between two scenes in the finished book (and the writer's own `---` in the text). |
+| Reference | A Character, Location or Note that supports the story: name, aliases and freeform notes. Never part of the manuscript, word counts, search or exports. _Avoid_: entity, tag, codex entry. |
+| Character | A reference for a person in the story. |
+| Location | A reference for a place in the story. |
+| Note | A reference for research or anything else. Not the same as **chapter notes** and **book notes** in the Inspector. |
+| Link | A writer-made association from a reference to a chapter or a scene, by their ids. Never inferred from the text. _Avoid_: tag, mention. |
+| Backlink | A link as the reference's page lists it: the chapter or scene it is linked to. |
+| Final Preview | The Compile Studio opened on its Preview tab, from the navigator. Not a second preview. |
+
+## Compiling
 
 | Term | Meaning |
 |---|---|
