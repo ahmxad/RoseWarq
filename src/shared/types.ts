@@ -26,10 +26,10 @@ export interface OpenedBook {
   scenes: Record<number, SceneInfo[]>
 }
 
-// A scene as the navigator lists it; '' title = "Scene N".
 // What a note is about: the book, a chapter by id, or a reference ('ref:<id>').
 export type NoteTarget = 'book' | number | `ref:${string}`
 
+// A scene as the navigator lists it; '' title = "Scene N".
 export interface SceneInfo {
   id: string
   title: string
