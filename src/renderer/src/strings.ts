@@ -248,7 +248,11 @@ const en = {
   importDuplicate: 'Another chapter has this title.',
   importAction: (n: number): string => `Import ${n} ${n === 1 ? 'chapter' : 'chapters'}`,
   importNothing: 'Nothing to import',
-  importWaits: 'Import waits for your choice: Reload from disk or Keep mine.'
+  importWaits: 'Import waits for your choice: Reload from disk or Keep mine.',
+  movedTo: (n: number): string => `Moved to position ${n}`,
+  orderBack: (reason: string): string => `${reason} The previous chapter order is back.`,
+  orderChanged:
+    'Another program changed the chapter order on disk. Close and reopen the book to see its order.'
 }
 
 export type Strings = typeof en
@@ -494,7 +498,11 @@ const ur: Strings = {
   importDuplicate: 'کسی اور باب کا بھی یہی عنوان ہے۔',
   importAction: (n) => `${n} ${n === 1 ? 'باب' : 'ابواب'} درآمد کریں`,
   importNothing: 'درآمد کے لیے کچھ نہیں',
-  importWaits: 'درآمد آپ کے فیصلے کی منتظر ہے: ڈسک سے دوبارہ لائیں یا میرا متن رکھیں۔'
+  importWaits: 'درآمد آپ کے فیصلے کی منتظر ہے: ڈسک سے دوبارہ لائیں یا میرا متن رکھیں۔',
+  movedTo: (n) => `مقام ${n} پر منتقل ہو گیا`,
+  orderBack: (reason) => `${reason} ابواب کی پچھلی ترتیب واپس آ گئی ہے۔`,
+  orderChanged:
+    'کسی اور پروگرام نے ڈسک پر ابواب کی ترتیب بدل دی ہے۔ اس کی ترتیب دیکھنے کے لیے کتاب بند کر کے دوبارہ کھولیں۔'
 }
 
 export const strings: Record<UiLang, Strings> = { en, ur }
