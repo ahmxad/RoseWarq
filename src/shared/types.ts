@@ -21,6 +21,14 @@ export interface OpenedBook {
   book: Book
   // Chapter titles by id; '' when a chapter has none.
   titles: Record<number, string>
+  // Each chapter's scenes in order; [] for a plain chapter.
+  scenes: Record<number, SceneInfo[]>
+}
+
+// A scene as the navigator lists it; '' title = "Scene N".
+export interface SceneInfo {
+  id: string
+  title: string
 }
 
 // A book from the recent list; `broken` when its book.json cannot be read.

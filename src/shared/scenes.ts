@@ -1,3 +1,6 @@
+import { splitChapter } from './frontMatter'
+import type { SceneInfo } from './types'
+
 // Scenes are marked sections of a chapter file's body (docs/adr/0003): each starts at a line
 // `<!-- rw scene id=k3f9a2b1 title="Arrival" -->`. A body with no marker is a plain chapter.
 
@@ -60,3 +63,7 @@ export const joinScenes = ({ head, scenes }: SplitBody): string =>
     ...(head || !scenes.length ? [head] : []),
     ...scenes.map(({ id, title, body }) => marker(id, title) + (body ? `\n\n${body}` : ''))
   ].join('\n\n')
+
+// The scenes of a chapter file, for lists; [] for a plain chapter.
+export const scenesIn = (text: string): SceneInfo[] =>
+  splitScenes(splitChapter(text).body).scenes.map(({ id, title }) => ({ id, title }))

@@ -4,6 +4,7 @@ import type { Editor as TipTap } from '@tiptap/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
+import { scenesIn } from '../../shared/scenes'
 import {
   defaults,
   type InspectorTab,
@@ -622,8 +623,16 @@ function App(): React.JSX.Element {
     const ids = await window.api.book.importChapters(chapters.map(({ text }) => text))
     const next = { ...of, chapters: [...of.chapters, ...ids] }
     savedOrder.current = [...savedOrder.current, ...ids]
-    const added = Object.fromEntries(ids.map((id, i) => [id, chapters[i].title]))
-    setLibrary((old) => old && { book: next, titles: { ...old.titles, ...added } })
+    const added = (of: (i: number) => unknown): object =>
+      Object.fromEntries(ids.map((id, i) => [id, of(i)]))
+    setLibrary(
+      (old) =>
+        old && {
+          book: next,
+          titles: { ...old.titles, ...added((i) => chapters[i].title) },
+          scenes: { ...old.scenes, ...added((i) => scenesIn(chapters[i].text)) }
+        }
+    )
     setImporting(null)
     await swap(() => show(next, ids[0]))
   }
@@ -644,7 +653,14 @@ function App(): React.JSX.Element {
       const id = await window.api.book.addChapter()
       const next = { ...of, chapters: [...of.chapters, id] }
       savedOrder.current = [...savedOrder.current, id]
-      setLibrary((old) => old && { book: next, titles: { ...old.titles, [id]: '' } })
+      setLibrary(
+        (old) =>
+          old && {
+            book: next,
+            titles: { ...old.titles, [id]: '' },
+            scenes: { ...old.scenes, [id]: [] }
+          }
+      )
       await show(next, id, write)
       if (!write) setSelected(id)
     })

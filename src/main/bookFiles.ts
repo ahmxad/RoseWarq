@@ -3,9 +3,9 @@ import { randomUUID } from 'crypto'
 import { mkdir, open, readFile, realpath, rename, rm, rmdir, stat } from 'fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path'
 import { setTimeout as sleep } from 'timers/promises'
-import { frontMatter, readTitle, splitChapter, withTitle } from '../shared/frontMatter'
+import { frontMatter, readTitle, withTitle } from '../shared/frontMatter'
 import languages from '../shared/languages.json'
-import { splitScenes } from '../shared/scenes'
+import { scenesIn } from '../shared/scenes'
 import type { Book, ChapterFile, Dir, OpenedBook } from '../shared/types'
 
 // True when `rel`, a relative path, goes outside the folder it is relative to.
@@ -123,7 +123,7 @@ export async function writeBook(root: string, book: Book): Promise<void> {
 // RoseWarq from before scenes refuses the book rather than mangling its markers. A crash between
 // the two writes leaves a format 2 book without scenes, which is harmless.
 export async function allowScenes(root: string, texts: string[]): Promise<void> {
-  if (!texts.some((text) => splitScenes(splitChapter(text).body).scenes.length)) return
+  if (!texts.some((text) => scenesIn(text).length)) return
   const book = await readBook(root)
   if (book.formatVersion === 1) await writeBook(root, { ...book, formatVersion: 2 })
 }
@@ -163,10 +163,14 @@ export async function readChapter(root: string, id: number): Promise<ChapterFile
 export async function openBook(root: string): Promise<OpenedBook> {
   const book = await readBook(root)
   // shortcut: reads every chapter for its title, read only the first lines if opening gets slow.
-  const titles = await Promise.all(
-    book.chapters.map(async (id) => [id, readTitle(await readFileOf(root, id))] as const)
-  )
-  return { book, titles: Object.fromEntries(titles) }
+  const texts = await Promise.all(book.chapters.map((id) => readFileOf(root, id)))
+  const entries = <T>(of: (text: string) => T): Record<number, T> =>
+    Object.fromEntries(book.chapters.map((id, i) => [id, of(texts[i])]))
+  return {
+    book,
+    titles: entries(readTitle),
+    scenes: entries(scenesIn)
+  }
 }
 
 export const exists = async (root: string, path: string): Promise<boolean> =>

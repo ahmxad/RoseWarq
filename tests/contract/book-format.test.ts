@@ -36,7 +36,8 @@ describe('book.json, version 1', () => {
         font: 'Lora Variable',
         chapters: [2, 1]
       },
-      titles: { 1: 'پہلا باب: "گاؤں"', 2: 'Chapter Two' }
+      titles: { 1: 'پہلا باب: "گاؤں"', 2: 'Chapter Two' },
+      scenes: { 1: [], 2: [] }
     })
   })
 
