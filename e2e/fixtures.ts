@@ -116,6 +116,19 @@ export async function answerSave(app: ElectronApplication, file: string | null):
   }, file)
 }
 
+// shell.trashItem moves the item into `trash`, a test folder standing in for the system Trash, or
+// fails as the Trash can (null). The real Trash would keep every test's books.
+export async function answerTrash(app: ElectronApplication, trash: string | null): Promise<void> {
+  await app.evaluate(({ shell }, trash) => {
+    const { rename } = process.getBuiltinModule('fs/promises')
+    const { basename, join } = process.getBuiltinModule('path')
+    shell.trashItem = async (path: string) => {
+      if (!trash) throw new Error('The Trash is not available.')
+      await rename(path, join(trash, basename(path)))
+    }
+  }, trash)
+}
+
 export const editor = (page: Page): Locator => page.getByLabel('Chapter text')
 
 // Creates a book in `folder` through the welcome screen and waits for its first chapter.

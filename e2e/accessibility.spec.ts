@@ -27,6 +27,35 @@ test.describe('Accessibility @a11y', () => {
     expect(await violations(page)).toEqual([])
   })
 
+  test('the welcome screen with recent books, a book menu and the delete dialog, in every theme', async ({
+    launch,
+    profile,
+    work
+  }) => {
+    const recent = [join(work, 'کتاب'), join(work, 'Rain'), join(work, 'Gone')]
+    await createTestBook(recent[0])
+    await createTestBook(recent[1], { lang: 'en', title: 'Rain' })
+    for (const theme of ['light', 'sepia', 'dark']) {
+      await writeFile(join(profile, 'settings.json'), JSON.stringify({ theme, recent }))
+      const { app, page } = await launch()
+      for (const lang of ['English', 'اردو']) {
+        await page.getByRole('radiogroup').getByText(lang, { exact: true }).click()
+        await page.locator('summary').click()
+        const at = `${theme}, ${lang}`
+        expect(await violations(page), at).toEqual([])
+        await page.getByRole('listitem').nth(1).getByRole('button').last().click()
+        await expect(page.getByRole('menu')).toBeVisible()
+        expect(await violations(page), `${at}, menu`).toEqual([])
+        await page.getByRole('menuitem').last().click()
+        await expect(page.getByRole('dialog')).toBeVisible()
+        expect(await violations(page), `${at}, delete dialog`).toEqual([])
+        await page.keyboard.press('Escape')
+        await page.locator('summary').click()
+      }
+      await app.close()
+    }
+  })
+
   test('the workspace, search, settings and export, in every theme', async ({ launch, work }) => {
     await createTestBook(work, { chapters: [{ body: mixed }, { title: 'دوسرا' }] })
     const { page } = await launch(`--book=${work}`)
