@@ -168,13 +168,15 @@ describe('compile settings', () => {
       background: '#eeeeee'
     })
     rich.format.layouts.find((l) => l.id === 'blank')!.frames.push({ ...frame, id: 'b' })
+    rich.format.sections.main.style = 'urdu'
     expect(unsupported(rich, 'ltr', 'pdf')).toEqual([])
     expect(unsupported(rich, 'rtl', 'docx')).toEqual([
       'overrides',
       'totalPages',
       'frameBoxes',
       'blankLayout',
-      'rtlBinding'
+      'rtlBinding',
+      'urduNumbers'
     ])
     expect(unsupported(rich, 'ltr', 'docx')).not.toContain('rtlBinding')
     expect(unsupported(rich, 'rtl', 'epub')).toEqual(['pageSetup', 'frames', 'overrides'])

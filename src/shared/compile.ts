@@ -540,7 +540,14 @@ export function layoutFrames(all: Layout[], id: string, seen = new Set<string>()
 }
 
 export type ExportFeature =
-  'pageSetup' | 'frames' | 'overrides' | 'totalPages' | 'frameBoxes' | 'blankLayout' | 'rtlBinding'
+  | 'pageSetup'
+  | 'frames'
+  | 'overrides'
+  | 'totalPages'
+  | 'frameBoxes'
+  | 'blankLayout'
+  | 'rtlBinding'
+  | 'urduNumbers'
 
 // What these settings use that the format cannot keep. PDF keeps everything.
 export function unsupported(
@@ -564,7 +571,8 @@ export function unsupported(
             ['totalPages', frames.some((each) => each.text.includes('{pages}'))],
             ['frameBoxes', frames.some((each) => each.background || each.border)],
             ['blankLayout', blank],
-            ['rtlBinding', dir === 'rtl' && page.facing]
+            ['rtlBinding', dir === 'rtl' && page.facing],
+            ['urduNumbers', Object.values(sections).some((part) => part.style === 'urdu')]
           ]
         : []
   return found.filter(([, used]) => used).map(([feature]) => feature)

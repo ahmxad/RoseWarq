@@ -318,7 +318,8 @@ const en = {
       totalPages: '“of N” counts the whole document, not the section',
       frameBoxes: 'Frame backgrounds and borders',
       blankLayout: 'Frames on inserted blank pages',
-      rtlBinding: 'Right-to-left binding (Word binds on the left)'
+      rtlBinding: 'Right-to-left binding (Word binds on the left)',
+      urduNumbers: 'Urdu page numbers (Word writes 1, 2, 3)'
     },
     leftOut: 'Left out:',
     // Page setup
@@ -836,7 +837,8 @@ const ur: Strings = {
       totalPages: '"از N" پوری دستاویز گنتا ہے، حصہ نہیں',
       frameBoxes: 'خانوں کا پس منظر اور کنارہ',
       blankLayout: 'خالی صفحوں پر خانے',
-      rtlBinding: 'دائیں سے بائیں جلد بندی (ورڈ بائیں طرف جلد باندھتا ہے)'
+      rtlBinding: 'دائیں سے بائیں جلد بندی (ورڈ بائیں طرف جلد باندھتا ہے)',
+      urduNumbers: 'اردو صفحہ نمبر (ورڈ 1، 2، 3 لکھتا ہے)'
     },
     leftOut: 'شامل نہیں:',
     size: 'صفحے کا سائز',
