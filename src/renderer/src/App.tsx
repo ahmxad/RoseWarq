@@ -1483,6 +1483,7 @@ function App(): React.JSX.Element {
                   <Corkboard
                     chapters={book.chapters}
                     titles={library.titles}
+                    scenes={library.scenes}
                     plans={plans}
                     planError={planError}
                     openId={chapter?.id}

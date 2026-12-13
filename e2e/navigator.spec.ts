@@ -166,6 +166,11 @@ test('Given a book with scenes, Final Preview shows the finished pages with scen
   )
   await page.getByRole('button', { name: 'Back to writing' }).click()
   await expect(editor(page)).toContainText('The second scene.')
+
+  // A chapter's card counts its scenes.
+  await page.getByRole('button', { name: 'Show corkboard' }).click()
+  await expect(page.locator('.card-footer')).toContainText('2 scenes')
+  await shot(page, testInfo, '12-corkboard-scenes')
 })
 
 test('Given a book, the writer keeps characters, locations and notes with other names and notes', async ({

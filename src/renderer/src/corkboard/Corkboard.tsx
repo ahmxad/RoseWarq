@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { type ChapterPlan, type ChapterStatus, noPlan } from '../../../shared/plan'
+import type { SceneInfo } from '../../../shared/types'
 import type { DocStats } from '../book/stats'
 import { useStrings } from '../strings'
 import Icon from '../ui/Icon'
@@ -17,6 +18,7 @@ const onMenu = (id: number, anchor: DOMRect, keyboard: boolean): void =>
 interface Props {
   chapters: number[]
   titles: Record<number, string>
+  scenes: Record<number, SceneInfo[]>
   // Synopsis and status by chapter id; a chapter with none is missing.
   plans: Record<number, ChapterPlan>
   // Why planning could not be read, if it could not.
@@ -294,6 +296,7 @@ function Corkboard(props: Props): React.JSX.Element {
               title={titles[id] ?? ''}
               plan={plans[id] ?? noPlan}
               words={wordsOf(id)}
+              scenes={props.scenes[id]?.length ?? 0}
               selected={id === selected}
               editing={props.editing?.id === id ? props.editing.field : null}
               readOnly={props.planError !== ''}
