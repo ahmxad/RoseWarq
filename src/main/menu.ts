@@ -3,10 +3,13 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   Menu,
   type MenuItemConstructorOptions,
+  shell,
   type WebContents
 } from 'electron'
+import { existsSync } from 'fs'
 import {
   accelerator,
   type CommandId,
@@ -18,7 +21,9 @@ import {
 } from '../shared/commands'
 import { themes, type UiLang, uiLangs } from '../shared/settings'
 import type { MenuChoice, MenuNode, MenuState } from '../shared/types'
+import { readBook } from './bookFiles'
 import * as ipc from './ipc'
+import { getSettings } from './settings'
 import { overlayColors } from './window'
 
 type Item = MenuItemConstructorOptions
@@ -57,6 +62,9 @@ const words = {
   typography: { en: 'Typography', ur: 'ٹائپوگرافی' },
   urduFont: { en: 'Urdu: Noto Nastaliq Urdu', ur: 'اردو: Noto Nastaliq Urdu' },
   openChapter: { en: 'Open Chapter', ur: 'باب کھولیں' },
+  open: { en: 'Open', ur: 'کھولیں' },
+  showInFolder: { en: 'Show in Folder', ur: 'فولڈر میں دکھائیں' },
+  copyPath: { en: 'Copy Path', ur: 'پاتھ نقل کریں' },
   undo: { en: 'Undo', ur: 'واپس کریں' },
   redo: { en: 'Redo', ur: 'دوبارہ کریں' },
   cut: { en: 'Cut', ur: 'کاٹیں' },
@@ -358,6 +366,31 @@ export function contextTemplate(
   ]
 }
 
+// The menu of a book in the welcome screen's recent list. `found`: its folder is there; `book`: its
+// book.json can be read. Showing and copying run here; the rest go to the renderer with the folder.
+export function recentTemplate(
+  state: MenuState,
+  folder: string,
+  { found, book }: { found: boolean; book: boolean },
+  send: Send
+): Item[] {
+  const { item, word } = builder(state, send)
+  const on = (command: CommandId, also = true): Item =>
+    item(command, {
+      enabled: state.enabled.includes(command) && also,
+      click: () => send({ id: command, arg: folder })
+    })
+  return [
+    { ...on('file.openRecent', book), label: word('open') },
+    { label: word('showInFolder'), enabled: found, click: () => shell.showItemInFolder(folder) },
+    { label: word('copyPath'), click: () => clipboard.writeText(folder) },
+    separator,
+    on('file.removeRecent'),
+    separator,
+    on('file.deleteBook', book)
+  ]
+}
+
 // The keys Electron gives these roles itself, shown beside them in the page's menus.
 const roleKeys: Partial<Record<string, string>> = {
   undo: 'Mod+Z',
@@ -384,6 +417,7 @@ export function toNodes(items: Item[], platform: NodeJS.Platform): MenuNode[] {
         ? { type: item.type, checked: item.checked === true }
         : {}),
       ...(keys ? { keys } : {}),
+      ...(isCommandId(item.id) && defs[item.id].danger ? { danger: true as const } : {}),
       ...(Array.isArray(item.submenu) ? { submenu: toNodes(item.submenu, platform) } : {})
     }
   })
@@ -436,7 +470,7 @@ export function registerMenuHandlers(platform: NodeJS.Platform = process.platfor
     // After each rebuild, which puts the bar back; hidden later, it would resize the page.
     if (!mac) window?.setMenuBarVisibility(false)
   })
-  ipc.handle('menu:popup', (event, kind: unknown, id: unknown, x: unknown, y: unknown) => {
+  ipc.handle('menu:popup', async (event, kind: unknown, id: unknown, x: unknown, y: unknown) => {
     const window = BrowserWindow.fromWebContents(event.sender) ?? undefined
     const send = commandSender(event.sender)
     if (kind === 'bar') {
@@ -455,6 +489,27 @@ export function registerMenuHandlers(platform: NodeJS.Platform = process.platfor
         return toNodes(submenu, platform)
       }
       Menu.buildFromTemplate(submenu).popup({ window, x: at(x), y: at(y) })
+      return
+    }
+    if (kind === 'recent') {
+      if (typeof id !== 'string' || !(await getSettings()).recent.includes(id)) {
+        throw new Error('Unknown context menu')
+      }
+      const book = await readBook(id).then(
+        () => true,
+        () => false
+      )
+      const template = recentTemplate(state, id, { found: existsSync(id), book }, send)
+      if (!mac) {
+        open = template
+        return toNodes(template, platform)
+      }
+      // Under the button that opened it.
+      const at = (value: unknown): number | undefined =>
+        typeof value === 'number' && Number.isFinite(value)
+          ? Math.max(0, Math.round(value))
+          : undefined
+      Menu.buildFromTemplate(template).popup({ window, x: at(x), y: at(y) })
       return
     }
     const chapters = state.choices['navigate.goto']?.items.map((c) => c.value) ?? []

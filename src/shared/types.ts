@@ -95,6 +95,8 @@ export interface MenuNode {
   enabled: boolean
   checked?: boolean
   keys?: string
+  // Destroys something (Delete Book).
+  danger?: true
   submenu?: MenuNode[]
 }
 
@@ -183,6 +185,8 @@ export interface Api {
         y: number
       ): Promise<MenuNode[] | undefined>
       (kind: 'bar', group: Group | 'all', x: number, y: number): Promise<MenuNode[] | undefined>
+      // The actions for a book of the recent list, under its button at x, y.
+      (kind: 'recent', folder: string, x: number, y: number): Promise<MenuNode[] | undefined>
     }
     // Runs the item at `path` (indices into the nodes and their submenus) of the last popup.
     click: (path: number[]) => Promise<void>
