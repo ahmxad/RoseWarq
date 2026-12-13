@@ -45,9 +45,12 @@ function Card(props: Props): React.JSX.Element {
   const t = useStrings()
   const name = title || t.chapter(index)
   const stop = selected ? 0 : -1
-  // Back to the card's title, which ends the edit (blur) and keeps the arrow keys working.
-  const backToTitle = (from: HTMLElement): void =>
-    from.closest('li')?.querySelector<HTMLElement>('.card-title')?.focus()
+  // Ends the edit (blur), then the card's title takes the focus, so the arrow keys work again.
+  const backToTitle = (from: HTMLElement): void => {
+    const card = from.closest('li')
+    from.blur()
+    requestAnimationFrame(() => card?.querySelector<HTMLElement>('.card-title')?.focus())
+  }
 
   return (
     <li
