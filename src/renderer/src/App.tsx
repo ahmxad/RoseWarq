@@ -23,6 +23,7 @@ import { replaceInChapter } from './book/replaceBook'
 import { createSaver, type Saver } from './book/saver'
 import { net, record, type Session } from './book/session'
 import Navigator from './book/Navigator'
+import Links from './inspector/Links'
 import References, { type RefPage } from './references/References'
 import ReferenceTree from './references/ReferenceTree'
 import { useReferences } from './references/useReferences'
@@ -1626,6 +1627,16 @@ function App(): React.JSX.Element {
                         restoreSnapshot(book, chapter.id, snapshot, mtime)
                       }
                       readOnly={conflict}
+                    />
+                  )}
+                  {settings.inspectorTab === 'references' && chapter && (
+                    <Links
+                      refs={refs}
+                      chapter={chapter.id}
+                      scene={caret?.id}
+                      chapterName={chapterName}
+                      sceneName={caret ? sceneName({ id: chapter.id, scene: caret.id }) : undefined}
+                      onShow={showReferences}
                     />
                   )}
                 </Inspector>

@@ -26,7 +26,8 @@ function Inspector(props: Props): React.JSX.Element {
     outline: t.outline,
     statistics: t.statistics,
     search: t.search,
-    snapshots: t.snapshots
+    snapshots: t.snapshots,
+    references: t.references
   }
 
   // Arrow keys move between tabs, as in any tab list; the focus follows.

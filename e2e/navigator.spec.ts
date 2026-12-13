@@ -1,6 +1,6 @@
 // The book navigator: chapters with their scenes, references, and Final Preview. Screenshots are
 // attached and saved in the test's output folder for people to look at, not compared.
-import { readFile } from 'fs/promises'
+import { mkdir, readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
 import type { Page, TestInfo } from '@playwright/test'
 import { createTestBook, english, mixed, urdu } from '../tests/support/factories'
@@ -239,4 +239,76 @@ test('Given a book, the writer keeps characters, locations and notes with other 
     'Locations',
     'Notes'
   ])
+})
+
+test('Given references, the writer links them to a scene and a chapter, and the backlinks open the text', async ({
+  launch,
+  work
+}, testInfo) => {
+  const body = [
+    '<!-- rw scene id=aaa title="Morning" -->',
+    'The village woke.',
+    '<!-- rw scene id=bbb title="River" -->',
+    'Amina walked to the river.'
+  ].join('\n\n')
+  await createTestBook(work, {
+    lang: 'en',
+    title: 'Links',
+    chapters: [{ title: 'Opening', body, lang: 'en', dir: 'ltr' }, { title: 'Later' }]
+  })
+  const references = {
+    formatVersion: 1,
+    references: [
+      { id: 'amina', kind: 'character', name: 'Amina', aliases: ['آمنہ'], links: [] },
+      { id: 'river', kind: 'location', name: 'The river', aliases: [], links: [] }
+    ]
+  }
+  await mkdir(join(work, 'notes'))
+  await writeFile(join(work, 'notes', 'references.json'), JSON.stringify(references))
+  const { page } = await launch(`--book=${work}`)
+  await editor(page).getByText('Amina walked').click()
+
+  await page.keyboard.press('ControlOrMeta+Alt+I')
+  const inspector = page.getByRole('complementary', { name: 'Inspector' })
+  await inspector.getByRole('tab', { name: 'References' }).click()
+  const scene = inspector.getByRole('region', { name: 'River' })
+  const chapter = inspector.getByRole('region', { name: 'Opening' })
+  await expect(scene).toContainText('No references linked.')
+
+  // Typed by another name, chosen with the keyboard.
+  await scene.getByRole('button', { name: 'Add reference' }).click()
+  await page.keyboard.type('آمن')
+  await expect(scene.getByRole('option')).toHaveText([/Amina/])
+  await page.keyboard.press('Enter')
+  await expect(scene.getByRole('listitem')).toHaveText([/Amina/])
+  // Already linked here, so not offered again.
+  await scene.getByRole('button', { name: 'Add reference' }).click()
+  await expect(scene.getByRole('option')).toHaveText([/The river/])
+  await scene.getByRole('option').click()
+  await chapter.getByRole('button', { name: 'Add reference' }).click()
+  await chapter.getByRole('option', { name: /The river/ }).click()
+  // The chapter shows its scenes' references too, each once.
+  await expect(chapter.getByRole('listitem')).toHaveText([/Amina/, /The river/])
+  await expect
+    .poll(async () => JSON.parse(await readFile(join(work, 'notes', 'references.json'), 'utf8')))
+    .toMatchObject({
+      references: [
+        { id: 'amina', links: [{ chapter: 1, scene: 'bbb' }] },
+        { id: 'river', links: [{ chapter: 1, scene: 'bbb' }, { chapter: 1 }] }
+      ]
+    })
+  await shot(page, testInfo, '09-inspector-references')
+
+  // The name opens the reference; its backlink opens the scene.
+  await scene.getByRole('button', { name: 'Character Amina' }).click()
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Amina')
+  await shot(page, testInfo, '08-backlinks')
+  await page.getByRole('button', { name: 'Opening › River' }).click()
+  await expect(editor(page)).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText('Opening › River')
+
+  // Unlinking keeps the reference.
+  await scene.getByRole('button', { name: 'Unlink The river' }).click()
+  await expect(scene.getByRole('listitem')).toHaveText([/Amina/])
+  await expect(chapter.getByRole('listitem')).toHaveText([/Amina/, /The river/])
 })

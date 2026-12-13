@@ -53,9 +53,19 @@ const en = {
   // References (characters, locations, notes about the book).
   references: 'References',
   refKinds: {
-    character: { many: 'Characters', add: 'New character', unnamed: 'Unnamed character' },
-    location: { many: 'Locations', add: 'New location', unnamed: 'Unnamed location' },
-    note: { many: 'Notes', add: 'New note', unnamed: 'Untitled note' }
+    character: {
+      many: 'Characters',
+      one: 'Character',
+      add: 'New character',
+      unnamed: 'Unnamed character'
+    },
+    location: {
+      many: 'Locations',
+      one: 'Location',
+      add: 'New location',
+      unnamed: 'Unnamed location'
+    },
+    note: { many: 'Notes', one: 'Note', add: 'New note', unnamed: 'Untitled note' }
   },
   refFilter: 'Filter by name or alias',
   refName: 'Name',
@@ -72,6 +82,10 @@ const en = {
     `Delete “${name}” and its notes? This cannot be undone.`,
   refsUnreadable: (text: string): string => `References cannot be changed: ${text}`,
   refsConflict: 'Another program changed the references on disk.',
+  addReference: 'Add reference',
+  unlink: (name: string): string => `Unlink ${name}`,
+  linksNone: 'No references linked.',
+  linksNothingToAdd: 'Every reference is linked. Make new ones under References in the navigator.',
   moreActions: 'More actions',
   finalPreview: 'Final Preview',
   finalPreviewHint: 'See the finished book in the Compile Studio',
@@ -620,9 +634,9 @@ const ur: Strings = {
   manuscript: 'مسودہ',
   references: 'حوالہ جات',
   refKinds: {
-    character: { many: 'کردار', add: 'نیا کردار', unnamed: 'بے نام کردار' },
-    location: { many: 'مقامات', add: 'نیا مقام', unnamed: 'بے نام مقام' },
-    note: { many: 'نوٹس', add: 'نیا نوٹ', unnamed: 'بے عنوان نوٹ' }
+    character: { many: 'کردار', one: 'کردار', add: 'نیا کردار', unnamed: 'بے نام کردار' },
+    location: { many: 'مقامات', one: 'مقام', add: 'نیا مقام', unnamed: 'بے نام مقام' },
+    note: { many: 'نوٹس', one: 'نوٹ', add: 'نیا نوٹ', unnamed: 'بے عنوان نوٹ' }
   },
   refFilter: 'نام یا دوسرے نام سے چھانٹیں',
   refName: 'نام',
@@ -638,6 +652,10 @@ const ur: Strings = {
   deleteReference: (name) => `«${name}» اور اس کے نوٹس حذف کریں؟ یہ واپس نہیں ہو سکتا۔`,
   refsUnreadable: (text) => `حوالہ جات بدلے نہیں جا سکتے: ${text}`,
   refsConflict: 'کسی اور پروگرام نے ڈسک پر حوالہ جات بدل دیے۔',
+  addReference: 'حوالہ جوڑیں',
+  unlink: (name) => `${name} کو الگ کریں`,
+  linksNone: 'کوئی حوالہ نہیں جڑا۔',
+  linksNothingToAdd: 'سب حوالے جڑ چکے۔ نئے حوالے نقشے کے حوالہ جات میں بنائیں۔',
   moreActions: 'مزید',
   finalPreview: 'حتمی جائزہ',
   finalPreviewHint: 'مکمل کتاب ترتیبِ کتاب میں دیکھیں',
