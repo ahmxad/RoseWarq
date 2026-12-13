@@ -41,6 +41,8 @@ const bookOps: [string, ...unknown[]][] = [
   ['book:importChapters', ['x']],
   ['book:readPlan'],
   ['book:writePlan', 1, { synopsis: '', status: null }],
+  ['book:readCompile'],
+  ['book:writeCompile', {}, null],
   ['import:choose']
 ]
 

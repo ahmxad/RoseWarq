@@ -3,7 +3,9 @@ import { mkdir, readdir, readFile, symlink, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
 import { inside, readBook, readChapter, writeChapter } from '../../src/main/bookFiles'
+import { readCompile, writeCompile } from '../../src/main/compile'
 import { readPlan, writePlan } from '../../src/main/plan'
+import { compileDefaults } from '../../src/shared/compile'
 import { createSnapshot, listSnapshots, removeSnapshot } from '../../src/main/snapshots'
 import { chapterFile, createTestBook } from '../support/factories'
 import { tempDir } from '../support/tempDir'
@@ -102,6 +104,22 @@ describe('paths inside the book folder', () => {
       await expect(readPlan(root)).rejects.toThrow('outside')
       await expect(writePlan(root, 1, plan)).rejects.toThrow('outside')
       expect(await readFile(secret, 'utf8')).toContain('secret')
+    }
+  )
+
+  it.skipIf(!posix)(
+    'never reads or writes compile settings through a link out of the book',
+    async () => {
+      const parent = await tempDir()
+      const root = join(parent, 'book')
+      const elsewhere = join(parent, 'elsewhere')
+      await mkdir(elsewhere)
+      await mkdir(root)
+      await createTestBook(root)
+      await symlink(elsewhere, join(root, '.rosewarq'))
+      await expect(writeCompile(root, compileDefaults, null)).rejects.toThrow('outside')
+      await expect(readCompile(root)).rejects.toThrow('outside')
+      expect(await readdir(elsewhere)).toEqual([])
     }
   )
 

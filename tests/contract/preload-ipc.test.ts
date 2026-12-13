@@ -51,8 +51,11 @@ describe('preload API', () => {
         'removeSnapshot',
         'importChapters',
         'readPlan',
-        'writePlan'
+        'writePlan',
+        'readCompile',
+        'writeCompile'
       ],
+      compile: ['presets', 'savePreset', 'removePreset', 'importPreset', 'exportPreset'],
       import: ['choose'],
       export: ['choose', 'pdf', 'docx', 'epub'],
       search: ['query', 'rebuild'],

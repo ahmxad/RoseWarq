@@ -4,6 +4,7 @@ import { isAbsolute, relative, resolve } from 'path'
 import type { OpenedBook, RecentBook } from '../shared/types'
 import * as files from './bookFiles'
 import { importChapters, readSources } from './importFiles'
+import * as compile from './compile'
 import * as plan from './plan'
 import * as snapshots from './snapshots'
 import * as ipc from './ipc'
@@ -202,4 +203,7 @@ export function registerBookHandlers(): void {
   // Planning is not the book's text, so the search index never follows it.
   handle('book:readPlan', plan.readPlan)
   handle('book:writePlan', plan.writePlan)
+  // Nor are compile settings: they shape the exports, not the text.
+  handle('book:readCompile', compile.readCompile)
+  handle('book:writeCompile', compile.writeCompile)
 }
