@@ -1,6 +1,6 @@
 // The book navigator: chapters with their scenes, references, and Final Preview. Screenshots are
 // attached and saved in the test's output folder for people to look at, not compared.
-import { mkdir, readFile, writeFile } from 'fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page, TestInfo } from '@playwright/test'
@@ -223,16 +223,26 @@ test('Given a book, the writer keeps characters, locations and notes with other 
     .poll(() => readFile(join(work, 'notes', 'references.json'), 'utf8'))
     .toContain('آمنہ بی بی')
 
-  // Delete asks first and takes the notes file too; the book is never touched.
+  // Delete asks first and takes the notes file too, even one typed a moment before; the book is
+  // never touched.
   page.once('dialog', (dialog) => void dialog.accept())
   await refs.getByRole('treeitem', { name: 'The river' }).click()
+  const riverId = JSON.parse(await readFile(join(work, 'notes', 'references.json'), 'utf8'))
+    .references[1].id as string
+  await page.getByLabel('Notes about The river').click()
+  await page.keyboard.type('Wide and slow.')
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(refs.getByRole('treeitem', { name: 'The river' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Locations' })).toBeVisible()
+  await expect
+    .poll(() => readFile(join(work, 'notes', 'references.json'), 'utf8'))
+    .not.toContain(riverId)
   await page.keyboard.press('Escape')
   await expect(editor(page)).toBeVisible()
   expect(JSON.parse(await readFile(join(work, 'book.json'), 'utf8')).formatVersion).toBe(1)
   await first.app.close()
+  // Every save has landed now: the deleted reference's note did not come back.
+  expect(await readdir(join(work, 'notes', 'references'))).toEqual([`${id}.md`])
 
   const second = await launch(`--book=${work}`)
   const again = navigator(second.page).getByRole('tree', { name: 'References' })
