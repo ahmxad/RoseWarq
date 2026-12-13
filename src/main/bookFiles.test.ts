@@ -82,6 +82,11 @@ describe('book folder', () => {
     expect(titles).toEqual({ 1: '', 3: 'دوم: "x"' })
     expect((await readChapter(root, 1)).text).toBe(before)
     await expect(setChapters(root, [1])).rejects.toThrow('same chapters')
+    // Another program reordered book.json: a move from the old order writes nothing.
+    await expect(setChapters(root, [3, 1], [1, 3])).rejects.toThrow('changed on disk')
+    expect((await openBook(root)).book.chapters).toEqual([3, 1])
+    await setChapters(root, [1, 3], [3, 1])
+    await setChapters(root, [3, 1], [1, 3])
     await setFont(root, 'Noto')
     expect((await openBook(root)).book).toEqual({ ...book, font: 'Noto' })
   })

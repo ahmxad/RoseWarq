@@ -267,9 +267,17 @@ export async function addChapter(root: string): Promise<number> {
   return id
 }
 
-// Reordering only: the same chapters, in a new order.
-export async function setChapters(root: string, chapters: number[]): Promise<void> {
+// Reordering only: the same chapters, in a new order. `expected` is the order the writer saw; if
+// another program changed book.json since, nothing is written.
+export async function setChapters(
+  root: string,
+  chapters: number[],
+  expected?: number[]
+): Promise<void> {
   const book = await readBook(root)
+  if (expected !== undefined && String(expected) !== String(book.chapters)) {
+    throw new Error('The chapter order was changed on disk by another program')
+  }
   const sorted = (ids: number[]): string => String([...ids].sort((a, b) => a - b))
   // Ids must be numbers: ["1"] sorts like [1] but would break book.json.
   if (

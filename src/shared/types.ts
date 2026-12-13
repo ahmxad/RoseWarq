@@ -129,7 +129,8 @@ export interface Api {
     renameChapter: (id: number, title: string, mtime?: number) => Promise<number>
     // Returns the new chapter's id.
     addChapter: () => Promise<number>
-    setChapters: (ids: number[]) => Promise<void>
+    // `expected`: the order the page showed; fails if book.json has another one now.
+    setChapters: (ids: number[], expected?: number[]) => Promise<void>
     setFont: (font: string) => Promise<void>
     // Book notes ('book') or a chapter's notes; null when none were written yet.
     readNote: (target: 'book' | number) => Promise<ChapterFile | null>
