@@ -172,7 +172,7 @@ function List(props: ListProps): React.JSX.Element {
               aria-haspopup={node.submenu ? 'menu' : undefined}
               aria-expanded={node.submenu ? expanded : undefined}
               aria-keyshortcuts={node.keys?.replace('Mod', 'Control')}
-              className="menu-item"
+              className={`menu-item ${node.danger ? 'menu-item-danger' : ''}`}
               // The focus and the text's selection stay put; the menu moves the focus itself.
               onMouseDown={(event) => event.preventDefault()}
               onPointerMove={(event) => {

@@ -10,6 +10,7 @@ export interface Open {
   anchor: DOMRect
   label?: string
   // The title bar group shown, if any: its button is marked open and ← → move to the next one.
+  // For a recent book's menu, its folder: its button is marked open.
   group?: string
   // Opened by keyboard: the first item gets the focus.
   keyboard: boolean
@@ -51,15 +52,23 @@ export function closeMenu(): void {
 
 export const useOpenMenu = (): Open | null => useSyncExternalStore(subscribe, () => open)
 
-// Shows main's context menu for the text or a chapter at the pointer.
+// Shows main's context menu for the text or a chapter at the pointer (a zero-size `anchor`), or for
+// a recent book under its button. `keyboard`: opened with a key, so the first item gets the focus.
 export async function contextMenu(
-  kind: 'editor' | 'chapter',
-  id: number | undefined,
-  x: number,
-  y: number
+  kind: 'editor' | 'chapter' | 'recent',
+  id: number | string | undefined,
+  anchor: DOMRect,
+  keyboard = false,
+  label?: string
 ): Promise<void> {
-  const nodes = await window.api.menu.popup(kind, id, x, y).catch(() => undefined)
-  if (nodes) openMenu({ nodes, anchor: new DOMRect(x, y, 0, 0), keyboard: false })
+  const { left, bottom } = anchor
+  const nodes = await (
+    kind === 'recent'
+      ? window.api.menu.popup(kind, String(id), left, bottom)
+      : window.api.menu.popup(kind, id as number | undefined, left, bottom)
+  ).catch(() => undefined)
+  if (nodes)
+    openMenu({ nodes, anchor, keyboard, label, group: kind === 'recent' ? String(id) : undefined })
 }
 
 // The focus is back where it was before main runs the item, so Copy and Paste act on the text.

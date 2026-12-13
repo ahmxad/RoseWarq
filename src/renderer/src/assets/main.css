@@ -353,6 +353,16 @@ body,
   height: 12px;
   color: var(--ink-muted);
 }
+/* Delete Book: the danger color, also when lit. */
+.menu-item-danger:not([aria-disabled]) {
+  color: var(--danger);
+}
+.menu-item-danger:not([aria-disabled]):focus {
+  background: color-mix(in srgb, var(--danger) 12%, var(--elevated));
+}
+.menu-item-danger:not([aria-disabled]):active {
+  background: color-mix(in srgb, var(--danger) 20%, var(--elevated));
+}
 .menu-separator {
   height: 1px;
   margin: 4px 8px;
@@ -535,6 +545,18 @@ body,
   }
   .btn-primary:hover:not(:disabled) {
     background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  }
+  .btn-danger {
+    border-color: transparent;
+    background: var(--danger);
+    color: var(--surface);
+    font-weight: 500;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger) 88%, var(--ink));
+  }
+  .btn:active:not(:disabled) {
+    translate: 0 0.5px;
   }
   .icon-btn {
     display: inline-grid;
