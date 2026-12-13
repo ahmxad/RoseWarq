@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { compileDefaults, type Frame } from '../../../shared/compile'
-import { contentBox, fillFields, frameBox, fromUnit, physicalAlign, snap, toUnit } from './layouts'
+import {
+  contentBox,
+  fillFields,
+  frameBox,
+  fromBox,
+  fromUnit,
+  physicalAlign,
+  snap,
+  toUnit
+} from './layouts'
 
 const base = compileDefaults.format.layouts[0].frames[0]
 const frame = (values: Partial<Frame>): Frame => ({ ...base, ...values })
@@ -31,6 +40,22 @@ describe('frameBox', () => {
     const single = { ...page, facing: false }
     expect(frameBox(f, single, false, 'rtl').left).toBe(110)
     expect(frameBox(frame({ anchorX: 'inside', x: 10, w: 30 }), single, true, 'rtl').left).toBe(10)
+  })
+})
+
+describe('fromBox', () => {
+  it('gives back the x and y that put a frame at a moved box, from any anchor and side', () => {
+    for (const anchorX of ['left', 'right', 'center', 'inside', 'outside'] as const) {
+      for (const anchorY of ['top', 'bottom'] as const) {
+        for (const odd of [true, false]) {
+          const f = frame({ anchorX, anchorY, x: 7, y: 9, w: 33, h: 12 })
+          const box = frameBox(f, page, odd, 'rtl')
+          const moved = { left: box.left + 4, top: box.top - 2, width: 40, height: 10 }
+          const placed = { ...f, ...fromBox(f, moved, page, odd, 'rtl') }
+          expect(frameBox(placed, page, odd, 'rtl'), `${anchorX} ${anchorY} ${odd}`).toEqual(moved)
+        }
+      }
+    }
   })
 })
 
