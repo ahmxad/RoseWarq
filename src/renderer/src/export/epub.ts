@@ -9,7 +9,7 @@ import type { Book, Dir } from '../../../shared/types'
 import nastaliqLicense from '../assets/fonts/OFL.txt?raw'
 import nastaliq from '../assets/fonts/NotoNastaliqUrdu.ttf?url'
 import { fromMarkdown } from '../book/markdown'
-import { fillFields } from '../compile/layouts'
+import { matterDoc, matterValues } from '../compile/matter'
 import { formatNumber } from '../compile/pages'
 import { bookWords, matterTitle } from '../compile/words'
 
@@ -152,20 +152,7 @@ export function bookEpub(
   const { lang, dir } = book
   const { matter, format } = compile
   const said = bookWords(lang)
-  const today = new Date()
-  const values = {
-    book: book.title,
-    author: matter.author,
-    date: today.toLocaleDateString(lang),
-    year: String(today.getFullYear())
-  }
-  // Fields are filled in the text, after parsing, so a value is never read as Markdown.
-  const fill = (nodes: JSONContent[] | undefined): void => {
-    for (const node of nodes ?? []) {
-      if (node.text) node.text = fillFields(node.text, values).text
-      fill(node.content)
-    }
-  }
+  const values = matterValues(book, matter.author)
   const chapters = texts.map((text, index) => {
     const { meta, doc } = fromMarkdown(text, book)
     const title = readTitle(text) || `Chapter ${index + 1}`
@@ -206,8 +193,7 @@ export function bookEpub(
         `<h1>${escape(title)}</h1>\n<ol>\n${links}\n</ol>`
       )
     }
-    const { meta, doc } = fromMarkdown(item.text, book)
-    fill(doc.content)
+    const { meta, doc } = matterDoc(item.text, book, values)
     const text = chapterXhtml(doc, meta.dir, meta.lang)
     const plain = ['title', 'copyright', 'dedication', 'epigraph'].includes(item.kind)
     const body = plain
