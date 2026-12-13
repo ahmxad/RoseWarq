@@ -27,7 +27,15 @@ const paths = {
   inspector: 'M4 5h16v14H4zM14.5 5v14M17 8.5h1M17 11h1',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   chevron: 'M10 6.5l5.5 5.5-5.5 5.5',
-  info: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5.5M12 7.5v.01'
+  info: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5.5M12 7.5v.01',
+  // Book navigator: chapter, scene, character, location, note, final preview.
+  book: 'M5 4.5h10.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2zM5 17.5a2 2 0 0 1 2-2h10.5',
+  scene: 'M7 4h7l4 4v12H7zM14 4v4h4M10 12h5M10 15.5h5',
+  user: 'M12 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM5.5 19.5c.8-3.3 3.3-5 6.5-5s5.7 1.7 6.5 5',
+  mapPin:
+    'M12 20s6-5.6 6-10.5a6 6 0 0 0-12 0C6 14.4 12 20 12 20zM12 7.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  notebook: 'M6 4h12v16H6zM9 8h6M9 11.5h6M9 15h3',
+  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'
 } as const
 
 export type IconName = keyof typeof paths
