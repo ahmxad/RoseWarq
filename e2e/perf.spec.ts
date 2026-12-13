@@ -32,7 +32,7 @@ test('timings on a 50,000-word book', async ({ launch, work }, testInfo) => {
     .getByRole('treeitem')
   await time('10 chapter switches', async () => {
     for (let i = 1; i <= 10; i++) {
-      await rows.nth(i).getByRole('button').first().click()
+      await rows.nth(i).click()
       await expect(page.getByRole('banner')).toContainText(`باب ${i + 1}`)
     }
   })
