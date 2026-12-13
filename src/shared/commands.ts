@@ -26,12 +26,27 @@ export interface CommandDef {
   editorKey?: true
   // Runs with a value (a folder, theme, font or chapter id), so it is a submenu, not one entry.
   arg?: true
+  // Destroys something: drawn in the danger color.
+  danger?: true
 }
 
 export const commands = {
   'file.newBook': { group: 'file', en: 'New Book', ur: 'نئی کتاب' },
   'file.open': { group: 'file', en: 'Open Book…', ur: 'کتاب کھولیں…', keys: 'Mod+O' },
   'file.openRecent': { group: 'file', en: 'Open Recent', ur: 'حالیہ کتابیں', arg: true },
+  'file.removeRecent': {
+    group: 'file',
+    en: 'Remove from Recent Books',
+    ur: 'حالیہ کتابوں سے ہٹائیں',
+    arg: true
+  },
+  'file.deleteBook': {
+    group: 'file',
+    en: 'Delete Book…',
+    ur: 'کتاب حذف کریں…',
+    arg: true,
+    danger: true
+  },
   'file.close': { group: 'file', en: 'Close Book', ur: 'کتاب بند کریں' },
   'file.save': { group: 'file', en: 'Save', ur: 'محفوظ کریں', keys: 'Mod+S' },
   'file.import': {

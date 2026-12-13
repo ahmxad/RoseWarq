@@ -8,8 +8,14 @@ const electron = await vi.hoisted(() =>
 )
 vi.mock('electron', () => electron.module)
 
-const { contextTemplate, menuTemplate, registerMenuHandlers, toNodes, validMenuState } =
-  await import('./menu')
+const {
+  contextTemplate,
+  menuTemplate,
+  recentTemplate,
+  registerMenuHandlers,
+  toNodes,
+  validMenuState
+} = await import('./menu')
 const { overlayColors } = await import('./window')
 
 const state = (change: Partial<MenuState> = {}): MenuState => ({
@@ -233,6 +239,60 @@ describe('contextTemplate', () => {
   })
 })
 
+describe('recentTemplate', () => {
+  const folder = '/books/کتاب'
+  const enabled: MenuState['enabled'] = ['file.openRecent', 'file.removeRecent', 'file.deleteBook']
+
+  it('offers open, show, copy, remove and a delete marked as dangerous, in that order', () => {
+    const send = vi.fn<(message: CommandMessage) => void>()
+    const menu = recentTemplate(state({ enabled }), folder, { found: true, book: true }, send)
+    expect(menu.map((item) => item.label ?? item.type)).toEqual([
+      'Open',
+      'Show in Folder',
+      'Copy Path',
+      'separator',
+      'Remove from Recent Books',
+      'separator',
+      'Delete Book…'
+    ])
+    const nodes = toNodes(menu, 'linux')
+    expect(nodes.filter((node) => node.danger).map((node) => node.label)).toEqual(['Delete Book…'])
+    expect(nodes.every((node) => node.type === 'separator' || node.enabled)).toBe(true)
+    for (const id of ['file.openRecent', 'file.removeRecent', 'file.deleteBook']) {
+      ;(find(menu, id).click as () => void)()
+      expect(send).toHaveBeenLastCalledWith({ id, arg: folder })
+    }
+    ;(byLabel(menu, 'Show in Folder').click as () => void)()
+    expect(electron.showItemInFolder).toHaveBeenCalledWith(folder)
+    ;(byLabel(menu, 'Copy Path').click as () => void)()
+    expect(electron.clipboardText).toBe(folder)
+  })
+
+  it('only removes a book whose folder or book.json is gone', () => {
+    const gone = recentTemplate(state({ enabled }), folder, { found: false, book: false }, vi.fn())
+    expect(gone.filter((item) => item.enabled === false).map((item) => item.label)).toEqual([
+      'Open',
+      'Show in Folder',
+      'Delete Book…'
+    ])
+    // Not offered while a book is open: the renderer does not enable them.
+    const busy = recentTemplate(state(), folder, { found: true, book: true }, vi.fn())
+    expect(find(busy, 'file.deleteBook').enabled).toBe(false)
+    expect(find(busy, 'file.removeRecent').enabled).toBe(false)
+  })
+
+  it('is in Urdu with an Urdu interface', () => {
+    const menu = recentTemplate(
+      state({ uiLang: 'ur' }),
+      folder,
+      { found: true, book: true },
+      vi.fn()
+    )
+    expect(menu[0].label).toBe('کھولیں')
+    expect(find(menu, 'file.deleteBook').label).toBe('کتاب حذف کریں…')
+  })
+})
+
 describe('menu IPC', () => {
   // The title bar's menus and window buttons are for Windows and Linux; macOS keeps its own.
   registerMenuHandlers('linux')
@@ -293,6 +353,27 @@ describe('menu IPC', () => {
       await expect(electron.invoke('menu:popup', kind, id)).rejects.toThrow('Unknown context menu')
     }
     // Windows and Linux draw them in the page, never natively.
+    expect(electron.popups).toHaveLength(0)
+  })
+
+  it('serves a recent book menu only for a folder of the recent list', async () => {
+    const { tempDir } = await import('../../tests/support/tempDir')
+    const { updateSettings } = await import('./settings')
+    const { createTestBook } = await import('../../tests/support/factories')
+    electron.userData = await tempDir()
+    const book = await tempDir()
+    await createTestBook(book)
+    await updateSettings((old) => ({ ...old, recent: [book, '/gone/book'] }))
+    await electron.invoke('menu:state', { enabled: ['file.openRecent', 'file.deleteBook'] })
+    const nodes = await electron.invoke<MenuNode[]>('menu:popup', 'recent', book, 10, 20)
+    expect(nodes.map((node) => node.enabled)).toEqual([true, true, true, false, false, false, true])
+    const gone = await electron.invoke<MenuNode[]>('menu:popup', 'recent', '/gone/book', 0, 0)
+    expect(gone.at(-1)).toMatchObject({ label: 'Delete Book…', enabled: false, danger: true })
+    for (const id of ['/other', `${book}/..`, 4, undefined]) {
+      await expect(electron.invoke('menu:popup', 'recent', id, 0, 0)).rejects.toThrow(
+        'Unknown context menu'
+      )
+    }
     expect(electron.popups).toHaveLength(0)
   })
 
