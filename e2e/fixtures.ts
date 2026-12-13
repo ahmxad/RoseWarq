@@ -53,7 +53,10 @@ export const test = base.extend<Fixtures>({
   errors: async ({}, provide) => {
     await provide([])
   },
-  launch: async ({ profile, errors }, provide, testInfo) => {
+  // `work` too, though unused here: then the test's folders are removed only after its apps
+  // closed, and a save still pending at the close finds its book.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  launch: async ({ profile, errors, work }, provide, testInfo) => {
     const running: Launched[] = []
     await provide(async (...args) => {
       const app = await _electron.launch({
