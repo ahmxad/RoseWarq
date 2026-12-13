@@ -33,6 +33,8 @@ describe('preload API', () => {
         'open',
         'openRecent',
         'recentInfo',
+        'removeRecent',
+        'trash',
         'readChapter',
         'writeChapter',
         'renameChapter',

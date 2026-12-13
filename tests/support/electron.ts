@@ -3,7 +3,8 @@
 //   const electron = await vi.hoisted(() => import('../support/electron').then((m) => m.fakeElectron()))
 //   vi.mock('electron', () => electron.module)
 import type { MenuItemConstructorOptions } from 'electron'
-import { join } from 'path'
+import { rename } from 'fs/promises'
+import { basename, join } from 'path'
 import { pathToFileURL } from 'url'
 import { type Mock, vi } from 'vitest'
 
@@ -46,6 +47,13 @@ export interface FakeElectron {
   handlers: Map<string, Handler>
   openDialog: Mock<(...args: unknown[]) => Promise<unknown>>
   saveDialog: Mock<(...args: unknown[]) => Promise<unknown>>
+  // shell.trashItem: by default it moves the folder into `trash`, like a system Trash.
+  trashItem: Mock<(path: string) => Promise<void>>
+  trash: string
+  showItemInFolder: Mock<(path: string) => void>
+  clipboardText: string
+  // app.getPath('home'); desktop and downloads are fixed paths no test uses.
+  home: string
   // What the preload gave the renderer, and the channels it invoked.
   exposed: Record<string, unknown>
   rendererInvoke: Mock<(channel: string, ...args: unknown[]) => Promise<unknown>>
@@ -79,6 +87,14 @@ export function fakeElectron(): FakeElectron {
     handlers,
     openDialog: vi.fn(async () => ({ canceled: true, filePaths: [] })),
     saveDialog: vi.fn(async () => ({ canceled: true })),
+    trash: '',
+    trashItem: vi.fn(async (path: string) => {
+      if (!fake.trash) throw new Error('No test trash')
+      await rename(path, join(fake.trash, basename(path)))
+    }),
+    showItemInFolder: vi.fn(),
+    clipboardText: '',
+    home: '/test-home',
     exposed: {},
     menu: null,
     popups: [],
@@ -113,6 +129,9 @@ export function fakeElectron(): FakeElectron {
       getPath: (name: string) => {
         // Documents only seeds the folder picker, which tests answer themselves.
         if (name === 'documents') return '/documents'
+        // Folders a book is never trashed with; none holds a test book.
+        if (name === 'home') return fake.home
+        if (name === 'desktop' || name === 'downloads') return `/test-${name}`
         if (name !== 'userData' || !fake.userData) throw new Error(`No test path for ${name}`)
         return fake.userData
       },
@@ -153,6 +172,11 @@ export function fakeElectron(): FakeElectron {
       setApplicationMenu: (menu: { template: MenuItemConstructorOptions[] }) =>
         (fake.menu = menu.template)
     },
+    shell: {
+      trashItem: (path: string) => fake.trashItem(path),
+      showItemInFolder: (path: string) => fake.showItemInFolder(path)
+    },
+    clipboard: { writeText: (text: string) => (fake.clipboardText = text) },
     contextBridge: {
       exposeInMainWorld: (name: string, value: unknown) => (fake.exposed[name] = value)
     },

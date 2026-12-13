@@ -7,7 +7,8 @@ import { frontMatter, readTitle, withTitle } from '../shared/frontMatter'
 import languages from '../shared/languages.json'
 import type { Book, ChapterFile, Dir, OpenedBook } from '../shared/types'
 
-const leaves = (rel: string): boolean =>
+// True when `rel`, a relative path, goes outside the folder it is relative to.
+export const leaves = (rel: string): boolean =>
   rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)
 
 // Returns the real path of `path` inside `root`, following symlinks; throws if it leaves the folder.

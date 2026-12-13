@@ -1,11 +1,12 @@
-import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
-import { resolve } from 'path'
+import { app, BrowserWindow, dialog, type IpcMainInvokeEvent, shell } from 'electron'
+import { lstat } from 'fs/promises'
+import { isAbsolute, relative, resolve } from 'path'
 import type { OpenedBook, RecentBook } from '../shared/types'
 import * as files from './bookFiles'
 import { importChapters, readSources } from './importFiles'
 import * as snapshots from './snapshots'
 import * as ipc from './ipc'
-import { openIndex, updateIndex } from './search'
+import { openIndex, removeIndex, updateIndex } from './search'
 import { getSettings, updateSettings } from './settings'
 
 // The renderer never sends a path of its own: the folder comes from the dialog, the command line
@@ -62,6 +63,54 @@ function handleChange<A extends unknown[]>(
   })
 }
 
+const dropRecent = (folder: string): Promise<unknown> =>
+  updateSettings((old) => ({ ...old, recent: old.recent.filter((f) => f !== folder) }))
+
+async function recentFolder(folder: unknown): Promise<string> {
+  if (typeof folder !== 'string' || !(await getSettings()).recent.includes(folder)) {
+    throw new Error('Not a recent book')
+  }
+  return folder
+}
+
+// Folders that hold far more than a book: never trashed, nor any folder that contains one.
+const keep = ['home', 'documents', 'desktop', 'downloads', 'userData'] as const
+
+// Moves a recent book's whole folder to the system Trash, after checking it is a real book folder
+// and nothing more. The recent entry and the search index go only once the move worked.
+async function trashBook(value: unknown): Promise<void> {
+  const folder = await recentFolder(value)
+  if (!isAbsolute(folder) || resolve(folder) !== folder) throw new Error('Not a book folder path')
+  const info = await lstat(folder).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error
+    throw new Error(
+      `The book folder is no longer at ${folder}. Remove it from recent books instead.`,
+      { cause: error }
+    )
+  })
+  // Trashing a link would leave the book where it is.
+  if (info.isSymbolicLink() || !info.isDirectory())
+    throw new Error(`${folder} is not a book folder`)
+  for (const name of keep) {
+    if (!files.leaves(relative(folder, resolve(app.getPath(name))))) {
+      throw new Error(`${folder} holds more than a book, so RoseWarq will not delete it`)
+    }
+  }
+  const { title } = await files.readBook(folder)
+  // A book shown on the welcome screen may still be the one main reads; nothing may touch it now.
+  if (root === folder) root = null
+  try {
+    await shell.trashItem(folder)
+  } catch (error) {
+    throw new Error(
+      `Could not move "${title}" to the Trash: ${(error as Error).message} Nothing was deleted.`,
+      { cause: error }
+    )
+  }
+  await dropRecent(folder)
+  await removeIndex(folder).catch(() => {})
+}
+
 export function registerBookHandlers(): void {
   // `--book=<folder>` opens that book on start.
   ipc.handle('book:startup', () => {
@@ -82,12 +131,12 @@ export function registerBookHandlers(): void {
     const folder = await pick(event, { title: 'Open book folder' })
     return folder ? load(folder, files.openBook) : null
   })
-  ipc.handle('book:openRecent', async (_, folder: string) => {
-    if (!(await getSettings()).recent.includes(folder)) throw new Error('Not a recent book')
+  ipc.handle('book:openRecent', async (_, value: unknown) => {
+    const folder = await recentFolder(value)
     try {
       return await load(folder, files.openBook)
     } catch (error) {
-      await updateSettings((old) => ({ ...old, recent: old.recent.filter((f) => f !== folder) }))
+      await dropRecent(folder)
       // The reason stays: it often says how to fix the book.
       throw new Error(
         `Could not open ${folder}: ${(error as Error).message} It was removed from recent books.`,
@@ -109,6 +158,11 @@ export function registerBookHandlers(): void {
       })
     )
   )
+  // Only the list entry; the book folder stays as it is.
+  ipc.handle('book:removeRecent', async (_, value: unknown) => {
+    await dropRecent(await recentFolder(value))
+  })
+  ipc.handle('book:trash', (_, folder: unknown) => trashBook(folder))
   handle('book:readChapter', files.readChapter)
   handleChange('book:writeChapter', files.writeChapter)
   handleChange('book:renameChapter', files.renameChapter)
