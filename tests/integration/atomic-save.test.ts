@@ -5,6 +5,7 @@ import { readdir, readFile } from 'fs/promises'
 import { join } from 'path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openBook, setChapters, writeChapter } from '../../src/main/bookFiles'
+import { readPlan, writePlan } from '../../src/main/plan'
 import { chapterFile, createTestBook } from '../support/factories'
 import { tempDir } from '../support/tempDir'
 
@@ -73,6 +74,20 @@ describe('atomic saves', () => {
     await failOnce('rename', () => setChapters(root, [2, 1]))
     expect(await readFile(join(root, 'book.json'), 'utf8')).toBe(before)
     expect((await openBook(root)).book.chapters).toEqual([1, 2])
+  })
+
+  it('keeps the saved chapter planning when writing it fails', async () => {
+    const root = await tempDir()
+    await createTestBook(root)
+    const mtime = await writePlan(root, 1, { synopsis: 'the good synopsis', status: 'done' })
+    for (const step of ['write', 'sync', 'rename'] as const) {
+      await failOnce(step, () => writePlan(root, 1, { synopsis: 'never lands', status: null }))
+    }
+    expect(await readPlan(root)).toEqual({
+      plans: { 1: { synopsis: 'the good synopsis', status: 'done' } },
+      mtime
+    })
+    expect(await readdir(join(root, '.rosewarq'))).toEqual(['planning.json'])
   })
 
   it('saves once a file held by another program is let go', async () => {
