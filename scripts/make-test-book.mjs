@@ -1,5 +1,6 @@
-// Usage: node scripts/make-test-book.mjs <new folder> [words] [chapters]
-// Writes a book of mixed Urdu/English words, by default about 50,000 in 20 chapters, for measuring.
+// Usage: node scripts/make-test-book.mjs <new folder> [words] [chapters] [scenes per chapter]
+// Writes a book of mixed Urdu/English words, by default about 50,000 in 20 chapters without
+// scenes, for measuring.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -17,6 +18,7 @@ The village was small, and everyone knew the way to the river. In the **evening*
 `
 const WORDS = Number(process.argv[3] ?? 50_000)
 const CHAPTERS = Number(process.argv[4] ?? 20)
+const SCENES = Number(process.argv[5] ?? 0)
 
 const folder = process.argv[2]
 if (!folder) throw new Error('Give a folder for the new book')
@@ -31,10 +33,23 @@ mkdirSync(join(folder, 'chapters'), { recursive: true })
 const chapters = Array.from({ length: CHAPTERS }, (_, i) => i + 1)
 for (const id of chapters) {
   const front = `---\ntitle: "باب ${id}"\nlang: ur\ndir: rtl\n---\n\n`
-  const text = front + Array(repeats).fill(sample).join('\n')
+  const body = Array(repeats).fill(sample).join('\n')
+  // Each scene gets an even share of the chapter's text (docs/adr/0003 marker lines).
+  const per = Math.max(1, Math.floor(repeats / SCENES))
+  const scened = Array.from({ length: SCENES }, (_, s) => {
+    const marker = `<!-- rw scene id=c${id}s${s + 1} title="منظر ${s + 1}" -->`
+    return `${marker}\n\n${Array(per).fill(sample).join('\n')}`
+  }).join('\n\n')
+  const text = front + (SCENES ? scened : body)
   writeFileSync(join(folder, 'chapters', `${String(id).padStart(4, '0')}.md`), text, { flag: 'wx' })
 }
-const book = { formatVersion: 1, title: 'Test book', lang: 'ur', dir: 'rtl', font: 'Lora Variable' }
+const book = {
+  formatVersion: SCENES ? 2 : 1,
+  title: 'Test book',
+  lang: 'ur',
+  dir: 'rtl',
+  font: 'Lora Variable'
+}
 writeFileSync(join(folder, 'book.json'), JSON.stringify({ ...book, chapters }, null, 2) + '\n', {
   flag: 'wx'
 })
