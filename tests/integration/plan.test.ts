@@ -5,6 +5,8 @@ import { join } from 'path'
 import { describe, expect, it } from 'vitest'
 import { openBook, setChapters } from '../../src/main/bookFiles'
 import { forget, readPlan, writePlan } from '../../src/main/plan'
+import { createSnapshot, restoreSnapshot } from '../../src/main/snapshots'
+import { chapterWords } from '../../src/renderer/src/book/wordCount'
 import { chapterFile, createTestBook } from '../support/factories'
 import { tempDir } from '../support/tempDir'
 
@@ -48,6 +50,21 @@ describe('Given a book', () => {
     expect(await openBook(root)).toEqual(before)
     expect(await readFile(join(root, 'book.json'), 'utf8')).toBe(json)
     expect(await readFile(join(root, chapterFile(1)), 'utf8')).toBe(chapter)
+  })
+
+  it('is left alone by snapshots and restores, and adds no words to the chapter', async () => {
+    const root = await tempDir()
+    await createTestBook(root)
+    const words = chapterWords(await readFile(join(root, chapterFile(1)), 'utf8'))
+    await writePlan(root, 1, { synopsis: 'one two three four five', status: 'writing' })
+    const plan = await readFile(planFile(root), 'utf8')
+    const snap = await createSnapshot(root, 1, '')
+    const { mtimeOf, writeChapter } = await import('../../src/main/bookFiles')
+    await writeChapter(root, 1, 'changed')
+    await restoreSnapshot(root, 1, snap.id, await mtimeOf(root, 1))
+    expect(await readFile(planFile(root), 'utf8')).toBe(plan)
+    expect(chapterWords(await readFile(join(root, chapterFile(1)), 'utf8'))).toBe(words)
+    expect((await readPlan(root)).plans[1].status).toBe('writing')
   })
 
   it('refuses to overwrite planning another program changed or created', async () => {

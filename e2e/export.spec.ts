@@ -44,6 +44,14 @@ test.describe('Export', () => {
     const snapshots = join(work, '.rosewarq', 'snapshots', '0001')
     await mkdir(snapshots, { recursive: true })
     await writeFile(join(snapshots, '20261212T101530123Z-0123abcd.md'), 'SNAPSHOT-TEXT\n')
+    // And synopses: corkboard planning, not text.
+    await writeFile(
+      join(work, '.rosewarq', 'planning.json'),
+      JSON.stringify({
+        formatVersion: 1,
+        chapters: { 1: { synopsis: 'PLAN-TEXT', status: 'done' } }
+      })
+    )
   })
 
   test('Given a two-chapter book, when the writer exports a PDF, then the file is a whole PDF with a page per chapter', async ({
@@ -74,6 +82,7 @@ test.describe('Export', () => {
     expect(paragraphs.find((p) => p.text === english)!.bidi).toBe(false)
     expect(texts.join('\n')).not.toContain('NOTE-TEXT')
     expect(texts.join('\n')).not.toContain('SNAPSHOT-TEXT')
+    expect(texts.join('\n')).not.toContain('PLAN-TEXT')
   })
 
   test('Given a two-chapter book, when the writer exports EPUB, then it is a valid package with the font', async ({
@@ -91,6 +100,7 @@ test.describe('Export', () => {
     expect(files['EPUB/chapter-2.xhtml']).toMatch(/<html [^>]*lang="en" dir="ltr"/)
     expect(Object.values(files).join('\n')).not.toContain('NOTE-TEXT')
     expect(Object.values(files).join('\n')).not.toContain('SNAPSHOT-TEXT')
+    expect(Object.values(files).join('\n')).not.toContain('PLAN-TEXT')
     expect(files['EPUB/fonts/NotoNastaliqUrdu.ttf']).toMatch(/^<\d+ bytes>$/)
     expect(files['EPUB/fonts/Lora-normal.woff2']).toMatch(/^<\d+ bytes>$/)
   })
