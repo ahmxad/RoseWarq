@@ -13,7 +13,7 @@ import {
   unsupported
 } from '../../../shared/compile'
 import type { Book } from '../../../shared/types'
-import { useStrings } from '../strings'
+import { shownName, useStrings } from '../strings'
 import { matterTitle } from './words'
 import { freshId, fromUnit, toUnit, type Unit } from './layouts'
 import {
@@ -417,7 +417,10 @@ export function SectionsPanel(props: PanelProps): React.JSX.Element {
   const t = useStrings()
   const s = t.studio
   const { sections, layouts } = props.file.format
-  const layoutOptions = layouts.map((layout): [string, string] => [layout.id, layout.name])
+  const layoutOptions = layouts.map((layout): [string, string] => [
+    layout.id,
+    shownName(layout.name, t)
+  ])
   const names = { front: s.frontMatter, main: s.chaptersSection, back: s.backMatter }
   const items = (place: 'front' | 'back'): React.JSX.Element => {
     const list = props.file.matter[place]

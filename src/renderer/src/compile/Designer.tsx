@@ -8,7 +8,7 @@ import {
   layoutFrames
 } from '../../../shared/compile'
 import type { Book } from '../../../shared/types'
-import { useStrings } from '../strings'
+import { shownName, useStrings } from '../strings'
 import { frameStyle } from './compose'
 import { bookWords } from './words'
 import {
@@ -253,7 +253,10 @@ function Designer({ file, set, book, titles, unit }: Props): React.JSX.Element {
           <Pick
             label={s.layout}
             value={layout.id}
-            options={format.layouts.map((each): [string, string] => [each.id, each.name])}
+            options={format.layouts.map((each): [string, string] => [
+              each.id,
+              shownName(each.name, t)
+            ])}
             onChange={(id) => {
               setLayoutId(id)
               setFrameId(null)
@@ -298,7 +301,7 @@ function Designer({ file, set, book, titles, unit }: Props): React.JSX.Element {
           </div>
           <Text
             label={s.layoutName}
-            value={layout.name}
+            value={shownName(layout.name, t)}
             onChange={(name) => setLayout((draft) => void (draft.name = name))}
           />
           <Pick
@@ -308,7 +311,7 @@ function Designer({ file, set, book, titles, unit }: Props): React.JSX.Element {
               ['', s.noBase],
               ...format.layouts
                 .filter((each) => each.id !== layout.id)
-                .map((each): [string, string] => [each.id, each.name])
+                .map((each): [string, string] => [each.id, shownName(each.name, t)])
             ]}
             onChange={(id) => setLayout((draft) => void (draft.basedOn = id))}
           />
@@ -320,7 +323,7 @@ function Designer({ file, set, book, titles, unit }: Props): React.JSX.Element {
           {inherited.map((each) => (
             <Check
               key={each.id}
-              label={s.hideInherited(each.name)}
+              label={s.hideInherited(shownName(each.name, t))}
               checked={!layout.hidden.includes(each.id)}
               onChange={(on) =>
                 setLayout((draft) => {
@@ -343,7 +346,7 @@ function Designer({ file, set, book, titles, unit }: Props): React.JSX.Element {
                 onClick={() => setFrameId(each.id)}
               >
                 <span dir="auto" className="truncate">
-                  {each.name}
+                  {shownName(each.name, t)}
                 </span>
               </button>
             </li>
@@ -397,7 +400,10 @@ function Designer({ file, set, book, titles, unit }: Props): React.JSX.Element {
               <Pick
                 label={s.layout}
                 value={override.layout}
-                options={format.layouts.map((each): [string, string] => [each.id, each.name])}
+                options={format.layouts.map((each): [string, string] => [
+                  each.id,
+                  shownName(each.name, t)
+                ])}
                 onChange={(id) => set((draft) => void (draft.format.overrides[index].layout = id))}
               />
               <button
@@ -481,7 +487,11 @@ function Designer({ file, set, book, titles, unit }: Props): React.JSX.Element {
                     data-locked={each.locked || undefined}
                     role={own ? 'button' : undefined}
                     tabIndex={own ? 0 : undefined}
-                    aria-label={own ? s.frameLabel(each.name) : undefined}
+                    aria-label={
+                      own
+                        ? s.frameLabel(shownName(each.name, t), text.replace(/\n/g, ' '))
+                        : undefined
+                    }
                     aria-pressed={own ? each.id === frameId : undefined}
                     onPointerDown={own ? (e) => onPointerDown(e, each, 'move') : undefined}
                     onKeyDown={own ? (e) => onKeyDown(e, each) : undefined}
@@ -548,7 +558,7 @@ function FrameFields(props: {
   }
   return (
     <div className="mt-3 grid gap-2 rounded-[8px] border border-border p-2">
-      <Text label={s.frameName} value={frame.name} onChange={set('name')} />
+      <Text label={s.frameName} value={shownName(frame.name, t)} onChange={set('name')} />
       <label className="grid gap-1 text-[13px]">
         {s.frameText}
         <textarea
