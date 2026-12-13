@@ -53,7 +53,8 @@ describe('preload API', () => {
         'readPlan',
         'writePlan',
         'readCompile',
-        'writeCompile'
+        'writeCompile',
+        'resetCompile'
       ],
       compile: ['presets', 'savePreset', 'removePreset', 'importPreset', 'exportPreset'],
       import: ['choose'],

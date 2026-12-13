@@ -35,7 +35,8 @@ const api: Api = {
     readPlan: call('readPlan'),
     writePlan: call('writePlan'),
     readCompile: call('readCompile'),
-    writeCompile: call('writeCompile')
+    writeCompile: call('writeCompile'),
+    resetCompile: call('resetCompile')
   },
   compile: {
     presets: call('compile:presets'),

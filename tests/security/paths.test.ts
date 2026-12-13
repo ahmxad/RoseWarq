@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, symlink, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
 import { inside, readBook, readChapter, writeChapter } from '../../src/main/bookFiles'
-import { readCompile, writeCompile } from '../../src/main/compile'
+import { readCompile, resetCompile, writeCompile } from '../../src/main/compile'
 import { readPlan, writePlan } from '../../src/main/plan'
 import { compileDefaults } from '../../src/shared/compile'
 import { createSnapshot, listSnapshots, removeSnapshot } from '../../src/main/snapshots'
@@ -119,6 +119,7 @@ describe('paths inside the book folder', () => {
       await symlink(elsewhere, join(root, '.rosewarq'))
       await expect(writeCompile(root, compileDefaults, null)).rejects.toThrow('outside')
       await expect(readCompile(root)).rejects.toThrow('outside')
+      await expect(resetCompile(root)).rejects.toThrow('outside')
       expect(await readdir(elsewhere)).toEqual([])
     }
   )

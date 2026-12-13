@@ -164,6 +164,8 @@ export interface Api {
     // `mtime` from the last read or write (null: no file yet) makes it fail if another program
     // changed the file. Returns the new mtime.
     writeCompile: (file: CompileFile, mtime: number | null) => Promise<number>
+    // Writes the default settings over any file, a damaged one too. Returns the new mtime.
+    resetCompile: () => Promise<number>
   }
   // The writer's presets, for every book. Each change returns the whole list.
   compile: {

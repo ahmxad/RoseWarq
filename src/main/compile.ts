@@ -51,6 +51,15 @@ export async function writeCompile(
   return (await mtimeOf(path))!
 }
 
+// Replaces the settings, even a damaged or newer file, with the defaults: only on the writer's
+// confirmed request. Returns the new mtime.
+export async function resetCompile(root: string): Promise<number> {
+  const path = await inside(root, FILE)
+  await mkdir(await inside(root, '.rosewarq'), { recursive: true })
+  await writeAtomic(root, FILE, JSON.stringify(compileDefaults, null, 2) + '\n')
+  return (await mtimeOf(path))!
+}
+
 const PRESETS = 'compile-presets.json'
 
 export const validPreset = (value: unknown): value is Preset => {

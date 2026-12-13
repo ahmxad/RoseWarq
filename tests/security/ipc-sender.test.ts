@@ -36,7 +36,7 @@ const senders: [string, FakeEvent][] = [
 describe('IPC senders', () => {
   it('refuses every channel from an unexpected sender, before doing anything', async () => {
     electron.userData = await tempDir()
-    expect(electron.handlers.size).toBe(40)
+    expect(electron.handlers.size).toBe(41)
     for (const [name, event] of senders) {
       for (const channel of electron.handlers.keys()) {
         await expect(
