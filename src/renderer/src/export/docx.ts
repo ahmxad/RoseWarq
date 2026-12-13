@@ -32,7 +32,8 @@ import languages from '../../../shared/languages.json'
 import type { Book, Dir } from '../../../shared/types'
 import { fromMarkdown } from '../book/markdown'
 import { bookWords, matterTitle } from '../compile/words'
-import { fillFields, frameBox, physicalAlign } from '../compile/layouts'
+import { frameBox, physicalAlign } from '../compile/layouts'
+import { matterDoc, matterValues } from '../compile/matter'
 import { formatNumber } from '../compile/pages'
 
 // Arabic-script text, with the spaces, joiners and punctuation between its words.
@@ -141,13 +142,7 @@ export async function bookDocx(
   const englishFont = (type.font || book.font).replace(' Variable', '')
   const size = Math.round(type.size * 2)
   const said = bookWords(book.lang)
-  const today = new Date()
-  const values = {
-    book: book.title,
-    author: matter.author,
-    date: today.toLocaleDateString(book.lang),
-    year: String(today.getFullYear())
-  }
+  const values = matterValues(book, matter.author)
   // Each list gets its own instance, so every numbered list starts at 1.
   let lists = 0
 
@@ -242,13 +237,6 @@ export async function bookDocx(
           return blocks(node.content, dir, at)
       }
     })
-
-  const fill = (nodes: JSONContent[] | undefined): void => {
-    for (const node of nodes ?? []) {
-      if (node.text) node.text = fillFields(node.text, values).text
-      fill(node.content)
-    }
-  }
 
   // A chapter's or matter item's title, like the PDF's chapter opening. The contents' own title is
   // no heading, so the contents do not list it.
@@ -364,10 +352,10 @@ export async function bookDocx(
 
   const started = new Set<string>()
   const wordSections = parts.map((part, index): ISectionOptions => {
-    const { meta, doc } = fromMarkdown(part.text, book)
+    const { meta, doc } = part.kind
+      ? matterDoc(part.text, book, values)
+      : fromMarkdown(part.text, book)
     const dir = meta.dir
-    // Fields are filled in the text, after parsing, so a value is never read as Markdown.
-    if (part.kind) fill(doc.content)
     const plain = ['title', 'copyright', 'dedication', 'epigraph'].includes(part.kind ?? '')
     const label =
       part.number && chapters.label

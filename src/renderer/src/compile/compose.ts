@@ -13,6 +13,7 @@ import { fromMarkdown } from '../book/markdown'
 import { bookExtensions } from '../editor/extensions'
 import { flow } from './flow'
 import { contentBox, fillFields, frameBox, physicalAlign } from './layouts'
+import { matterDoc, matterValues } from './matter'
 import { bookWords, matterTitle } from './words'
 import { formatNumber, type Part, type PlannedPage, planPages, type PlanWarning } from './pages'
 
@@ -43,25 +44,18 @@ type Html = { html: string; lang: string; dir: Dir; title: string }
 let htmlCache = new Map<string, Html>()
 let htmlUsed = new Map<string, Html>()
 
-// Markdown as the editor would show it, with its language and direction.
-function markdownHtml(text: string, lang: string, dir: Dir): Html {
-  const key = `${lang}\n${dir}\n${text}`
+// Markdown as the editor would show it, with its language and direction. A matter item's gets its
+// fields filled and a direction per paragraph.
+function markdownHtml(text: string, book: Book, values?: Record<string, string>): Html {
+  const key = `${book.lang}\n${book.dir}\n${JSON.stringify(values ?? null)}\n${text}`
   let result = htmlCache.get(key)
   if (!result) {
-    const { meta, doc } = fromMarkdown(text, { lang, dir })
+    const { meta, doc } = values ? matterDoc(text, book, values) : fromMarkdown(text, book)
     const direction = extensions.TextDirection.configure({ direction: meta.dir })
     result = { html: generateHTML(doc, [...bookExtensions(meta.lang), direction]), ...meta }
   }
   htmlUsed.set(key, result)
   return result
-}
-
-// Fills fields in the text of an element, never in its markup.
-function fillText(root: Element, values: Record<string, string>): void {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  for (let text = walker.nextNode() as Text | null; text; text = walker.nextNode() as Text | null) {
-    if (text.data.includes('{')) text.data = fillFields(text.data, values).text
-  }
 }
 
 interface PartSource extends Part {
@@ -120,6 +114,7 @@ function textArea(
 function partSources(file: CompileFile, book: Book, texts: string[]): PartSource[] {
   const { matter, format } = file
   const said = bookWords(book.lang)
+  const values = matterValues(book, matter.author)
   const opening = (title: string, label = ''): string =>
     `<header class="opening">${label ? `<p class="chapter-label">${escape(label)}</p>` : ''}${
       title ? `<h1 class="chapter-title">${escape(title)}</h1>` : ''
@@ -138,7 +133,7 @@ function partSources(file: CompileFile, book: Book, texts: string[]): PartSource
         dir: book.dir
       }
     }
-    const { html, lang, dir } = markdownHtml(item.text, book.lang, book.dir)
+    const { html, lang, dir } = markdownHtml(item.text, book, values)
     const plain = ['title', 'copyright', 'dedication', 'epigraph'].includes(item.kind)
     return {
       ...base,
@@ -148,7 +143,7 @@ function partSources(file: CompileFile, book: Book, texts: string[]): PartSource
     }
   }
   const chapters = texts.map((text, index): PartSource => {
-    const { html, lang, dir, title } = markdownHtml(text, book.lang, book.dir)
+    const { html, lang, dir, title } = markdownHtml(text, book)
     const { label, labelStyle, title: showTitle } = format.chapters
     const number = label ? said.chapter(formatNumber(index + 1, labelStyle)) : ''
     return {
@@ -251,7 +246,7 @@ export async function compose(
   warnings.push(...plan.warnings)
   if (plan.blanks) warnings.push({ code: 'blank', count: plan.blanks })
   const tocLabels = new Map(plan.pages.filter((p) => p.chunk === 0).map((p) => [p.part, p.label]))
-  const today = new Date()
+  const fixed = matterValues(book, matter.author)
   const said = bookWords(book.lang)
 
   const pages = plan.pages.map((planned) => {
@@ -263,12 +258,6 @@ export async function compose(
       area.append(
         ...[...flowed[planned.part][planned.chunk].childNodes].map((n) => n.cloneNode(true))
       )
-      fillText(area, {
-        book: book.title,
-        author: matter.author,
-        date: today.toLocaleDateString(book.lang),
-        year: String(today.getFullYear())
-      })
       for (const cell of area.querySelectorAll<HTMLElement>('.toc-page')) {
         cell.textContent = tocLabels.get(Number(cell.dataset.part)) ?? ''
       }
@@ -280,14 +269,11 @@ export async function compose(
       warnings.push({ code: 'tall', page: planned.index })
     }
     const values: Record<string, string> = {
+      ...fixed,
       page: planned.label,
       pages: planned.last,
-      book: book.title,
-      author: matter.author,
       chapter: planned.title,
-      section: said.sections[planned.section],
-      date: today.toLocaleDateString(book.lang),
-      year: String(today.getFullYear())
+      section: said.sections[planned.section]
     }
     for (const frame of layoutFrames(format.layouts, planned.layout)) {
       if (frame.side !== 'all' && (frame.side === 'odd') !== planned.odd) continue

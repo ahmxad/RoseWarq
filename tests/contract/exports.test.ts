@@ -127,6 +127,8 @@ describe('DOCX with compile settings', () => {
     const paragraph = (text: string): string =>
       [...xml.matchAll(/<w:p>(?:(?!<\/w:p>).)*<\/w:p>/g)].find(([p]) => p.includes(text))![0]
     expect(paragraph('>A. Writer<')).not.toContain('<w:numPr>')
+    // An English line in the Urdu book's matter is left to right.
+    expect(paragraph('>© ')).toContain('<w:bidi w:val="false"/>')
     // The contents' title is no heading, so the contents do not list themselves.
     expect(xml).not.toMatch(/<w:pStyle w:val="Heading1"\/>(?:(?!<\/w:p>).)*فہرست/)
     expect(xml).toContain(`© ${new Date().getFullYear()} A. Writer`)
@@ -214,7 +216,8 @@ describe('EPUB with compile settings', () => {
     for (const item of file.matter.front) {
       item.on = ['title', 'dedication', 'toc'].includes(item.kind)
     }
-    file.matter.front.find((item) => item.kind === 'dedication')!.text = 'For {author}'
+    file.matter.front.find((item) => item.kind === 'dedication')!.text =
+      'For {author}\n\nاپنے گاؤں کے نام'
     file.matter.back.find((item) => item.kind === 'about')!.on = true
     const files = epubFiles(bookEpub(texts, book, [], file))
     const opf = files['EPUB/content.opf']
@@ -233,8 +236,14 @@ describe('EPUB with compile settings', () => {
     }
     // The title page: the author stays text, never a list.
     expect(files['EPUB/front-1.xhtml']).toContain('<section class="matter-title">')
-    expect(files['EPUB/front-1.xhtml']).toContain('<p>A. Writer</p>')
-    expect(files['EPUB/front-2.xhtml']).toContain('For A. Writer')
+    expect(files['EPUB/front-1.xhtml']).toContain(
+      '<p dir="ltr" xml:lang="en" lang="en">A. Writer</p>'
+    )
+    // Matter paragraphs take the direction of their first letter.
+    expect(files['EPUB/front-2.xhtml']).toContain(
+      '<p dir="ltr" xml:lang="en" lang="en">For A. Writer</p>'
+    )
+    expect(files['EPUB/front-2.xhtml']).toContain('<p>اپنے گاؤں کے نام</p>')
     // The contents page links what follows it.
     expect(files['EPUB/front-3.xhtml']).toContain(
       '<a href="chapter-1.xhtml" dir="auto">Chapter Two</a>'
