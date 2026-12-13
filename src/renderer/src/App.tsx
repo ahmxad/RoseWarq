@@ -313,11 +313,12 @@ function App(): React.JSX.Element {
       await window.api.export.docx(await bookDocx(texts, of, await settingsFor(settings)))
     })
 
-  const exportEpub = (of: Book): Promise<void> =>
+  const exportEpub = (of: Book, settings?: CompileFile): Promise<void> =>
     exportBook(of, 'epub', async (texts) => {
       // Loaded on first use, like the DOCX code.
       const { bookEpub, bookFonts } = await import('./export/epub')
-      await window.api.export.epub(bookEpub(texts, of, await bookFonts(of)))
+      const file = await settingsFor(settings)
+      await window.api.export.epub(bookEpub(texts, of, await bookFonts(of), file))
     })
 
   // Writes every plan not saved yet, one chapter at a time.

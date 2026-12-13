@@ -1,5 +1,6 @@
 import { mkdir, readFile, stat, writeFile } from 'fs/promises'
 import { join } from 'path'
+import { compileDefaults } from '../src/shared/compile'
 import { createTestBook, english, mixed } from '../tests/support/factories'
 import { docxParagraphs, epubFiles, pdfFacts, zipFirstName } from '../tests/support/exports'
 import { answerSave, editor, expect, test, type Launched } from './fixtures'
@@ -105,5 +106,36 @@ test.describe('Export', () => {
     expect(Object.values(files).join('\n')).not.toContain('PLAN-TEXT')
     expect(files['EPUB/fonts/NotoNastaliqUrdu.ttf']).toMatch(/^<\d+ bytes>$/)
     expect(files['EPUB/fonts/Lora-normal.woff2']).toMatch(/^<\d+ bytes>$/)
+  })
+
+  test('Given compile settings with front and back matter, when the writer exports EPUB, then the matter is in reading order with the author', async ({
+    launch,
+    work
+  }, testInfo) => {
+    const file = structuredClone(compileDefaults)
+    file.matter.author = 'مصنف'
+    for (const item of [...file.matter.front, ...file.matter.back]) {
+      item.on = ['title', 'copyright', 'dedication', 'toc', 'preface', 'about'].includes(item.kind)
+      if (item.kind === 'preface') item.text = 'پیش لفظ کا متن'
+    }
+    await writeFile(join(work, '.rosewarq', 'compile.json'), JSON.stringify(file))
+    const launched = await launch(`--book=${work}`)
+    await expect(editor(launched.page)).toBeVisible()
+    // Kept in test-results for EPUBCheck in the nightly run.
+    const files = epubFiles(await exportAs(launched, 'EPUB', testInfo.outputPath('matter.epub')))
+    const opf = files['EPUB/content.opf']
+    expect(opf).toContain('<dc:creator>مصنف</dc:creator>')
+    expect([...opf.matchAll(/<itemref idref="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      'front-1',
+      'front-2',
+      'front-3',
+      'front-4',
+      'front-5',
+      'chapter-1',
+      'chapter-2',
+      'back-1',
+      'licenses'
+    ])
+    expect(files['EPUB/front-5.xhtml']).toContain('پیش لفظ کا متن')
   })
 })

@@ -203,6 +203,53 @@ describe('EPUB', () => {
   })
 })
 
+describe('EPUB with compile settings', () => {
+  it('has the author, matter items in reading order, chapter labels and the book’s typography', async () => {
+    const { book, texts } = await goldenBook()
+    const file = structuredClone(compileDefaults)
+    file.matter.author = 'A. Writer'
+    file.format.chapters.label = true
+    file.format.type.lineLatin = 1.8
+    file.format.type.justify = true
+    for (const item of file.matter.front) {
+      item.on = ['title', 'dedication', 'toc'].includes(item.kind)
+    }
+    file.matter.front.find((item) => item.kind === 'dedication')!.text = 'For {author}'
+    file.matter.back.find((item) => item.kind === 'about')!.on = true
+    const files = epubFiles(bookEpub(texts, book, [], file))
+    const opf = files['EPUB/content.opf']
+    expect(opf).toContain('<dc:creator>A. Writer</dc:creator>')
+    expect([...opf.matchAll(/<itemref idref="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      'front-1',
+      'front-2',
+      'front-3',
+      'chapter-1',
+      'chapter-2',
+      'back-1',
+      'licenses'
+    ])
+    for (const [, href] of opf.matchAll(/<item [^>]*href="([^"]+)"/g)) {
+      expect(files[`EPUB/${href}`], href).toBeDefined()
+    }
+    // The title page: the author stays text, never a list.
+    expect(files['EPUB/front-1.xhtml']).toContain('<section class="matter-title">')
+    expect(files['EPUB/front-1.xhtml']).toContain('<p>A. Writer</p>')
+    expect(files['EPUB/front-2.xhtml']).toContain('For A. Writer')
+    // The contents page links what follows it.
+    expect(files['EPUB/front-3.xhtml']).toContain(
+      '<a href="chapter-1.xhtml" dir="auto">Chapter Two</a>'
+    )
+    expect(files['EPUB/front-3.xhtml']).toContain('href="back-1.xhtml"')
+    expect(files['EPUB/chapter-1.xhtml']).toContain('<p class="chapter-label">باب 1</p>')
+    expect(files['EPUB/back-1.xhtml']).toContain('<h1>مصنف کے بارے میں</h1>')
+    expect(files['EPUB/nav.xhtml']).toContain('<nav epub:type="landmarks"')
+    expect(files['EPUB/nav.xhtml']).toContain('epub:type="bodymatter" href="chapter-1.xhtml"')
+    expect(files['EPUB/nav.xhtml']).toContain('epub:type="toc" href="front-3.xhtml"')
+    expect(files['EPUB/style.css']).toContain('line-height: 1.8;')
+    expect(files['EPUB/style.css']).toContain('text-align: justify;')
+  })
+})
+
 describe('scene breaks', () => {
   it('stay between their paragraphs in DOCX and EPUB', async () => {
     const { book } = await goldenBook()
