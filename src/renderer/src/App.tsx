@@ -289,10 +289,14 @@ function App(): React.JSX.Element {
     }
   }
 
+  // The Studio's settings, else the book's saved ones. Damaged settings stop the export.
+  const settingsFor = async (settings?: CompileFile): Promise<CompileFile> =>
+    settings ?? (await window.api.book.readCompile()).file ?? compileDefaults
+
   // Compiles with the Compile Studio's settings, else the book's saved ones, then prints.
   const exportPdf = (of: Book, settings?: CompileFile): Promise<void> =>
     exportBook(of, 'pdf', async (texts) => {
-      const file = settings ?? (await window.api.book.readCompile()).file ?? compileDefaults
+      const file = await settingsFor(settings)
       try {
         const result = await compose(file, of, texts, composeHost.current!, () => true)
         await printPages(result!.pages, file.format.page)
@@ -302,11 +306,11 @@ function App(): React.JSX.Element {
       }
     })
 
-  const exportDocx = (of: Book): Promise<void> =>
+  const exportDocx = (of: Book, settings?: CompileFile): Promise<void> =>
     exportBook(of, 'docx', async (texts) => {
       // Loaded on first use: the DOCX library is not needed at startup.
       const { bookDocx } = await import('./export/docx')
-      await window.api.export.docx(await bookDocx(texts, of))
+      await window.api.export.docx(await bookDocx(texts, of, await settingsFor(settings)))
     })
 
   const exportEpub = (of: Book): Promise<void> =>
