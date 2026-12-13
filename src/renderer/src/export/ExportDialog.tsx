@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { type CompileFile, compileDefaults, unsupported } from '../../../shared/compile'
 import type { Book, ExportKind } from '../../../shared/types'
 import { useStrings } from '../strings'
 import Dialog from '../ui/Dialog'
@@ -9,12 +10,16 @@ interface Props {
   // Saves, then counts the book's words on disk.
   countWords: () => Promise<number>
   onExport: (kind: ExportKind) => void
+  onCompile: () => void
   onClose: () => void
 }
 
-function ExportDialog({ open, book, countWords, onExport, onClose }: Props): React.JSX.Element {
+function ExportDialog(props: Props): React.JSX.Element {
+  const { open, book, countWords, onExport, onClose } = props
   const t = useStrings()
   const [words, setWords] = useState<number | null>(null)
+  // The saved compile settings, for what each format leaves out; none while unreadable.
+  const [settings, setSettings] = useState<CompileFile | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -23,9 +28,14 @@ function ExportDialog({ open, book, countWords, onExport, onClose }: Props): Rea
       (count) => current && setWords(count),
       () => {}
     )
+    window.api.book.readCompile().then(
+      (read) => current && setSettings(read.file ?? compileDefaults),
+      () => {}
+    )
     return () => {
       current = false
       setWords(null)
+      setSettings(null)
     }
     // Counted once each time the dialog opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,10 +78,31 @@ function ExportDialog({ open, book, countWords, onExport, onClose }: Props): Rea
             }}
           >
             <span className="w-24 shrink-0 text-[14px] font-semibold">{name}</span>
-            <span className="text-[13px] text-ink-muted">{hint}</span>
+            <span className="text-[13px] text-ink-muted">
+              {hint}
+              {settings && unsupported(settings, book.dir, kind).length > 0 && (
+                <span className="block">
+                  {t.studio.leftOut}{' '}
+                  {unsupported(settings, book.dir, kind)
+                    .map((feature) => t.studio.features[feature])
+                    .join('; ')}
+                </span>
+              )}
+            </span>
           </button>
         ))}
       </div>
+      <button
+        type="button"
+        className="btn mt-4"
+        onClick={() => {
+          onClose()
+          props.onCompile()
+        }}
+      >
+        {t.studio.open}…
+      </button>
+      <p className="mt-1 text-[12px] text-ink-muted">{t.studio.openHint}</p>
     </Dialog>
   )
 }
