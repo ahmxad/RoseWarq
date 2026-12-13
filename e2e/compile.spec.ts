@@ -179,3 +179,207 @@ test.describe('Compiled PDF', () => {
     expect(await readFile(join(work, 'book.json'), 'utf8')).toContain('"formatVersion": 1')
   })
 })
+
+const riverBook = (work: string, first = 20): Promise<unknown> =>
+  createTestBook(work, {
+    lang: 'en',
+    title: 'River Book',
+    chapters: [
+      { title: 'Chapter One', body: paragraphs(1, first), lang: 'en', dir: 'ltr' },
+      { title: 'Chapter Two', body: paragraphs(2, 6), lang: 'en', dir: 'ltr' }
+    ]
+  })
+
+const savedCompile = (work: string): Promise<string> =>
+  readFile(join(work, '.rosewarq', 'compile.json'), 'utf8').catch(() => '')
+
+async function openStudio(launched: Launched): Promise<void> {
+  const { page } = launched
+  await expect(editor(page)).toBeVisible()
+  await page.keyboard.press('Control+3')
+  await expect(page.getByRole('tablist', { name: 'Compile Studio' })).toBeVisible()
+  await expect(pageCount(launched)).toHaveText(/^1 of \d+$/, { timeout: 20_000 })
+}
+
+const pageCount = ({ page }: Launched): ReturnType<Launched['page']['getByText']> =>
+  page.getByText(/^(\d+ of \d+|Laying out pages…)$/)
+
+const tab = ({ page }: Launched, name: string): Promise<void> =>
+  page.getByRole('tab', { name, exact: true }).click()
+
+// The widths of the pages the preview shows.
+const pageWidths = ({ page }: Launched): Promise<string[]> =>
+  page
+    .locator('.preview-page > .book-page')
+    .evaluateAll((pages) => pages.map((each) => (each as HTMLElement).style.width))
+
+test.describe('Compile Studio', () => {
+  test('Given a book, when the Compile Studio opens, then it shows the real pages and every tab', async ({
+    launch,
+    work,
+    errors
+  }, testInfo) => {
+    await riverBook(work)
+    const launched = await launch(`--book=${work}`)
+    await openStudio(launched)
+    for (const name of [
+      'Document',
+      'Page setup',
+      'Sections',
+      'Typography',
+      'Headers & numbers',
+      'Page layouts',
+      'Preview'
+    ]) {
+      await tab(launched, name)
+      await launched.page.screenshot({
+        path: testInfo.outputPath(`studio-${name.replace(/\W+/g, '-')}.png`)
+      })
+    }
+    expect(errors).toEqual([])
+  })
+
+  test('Given the Studio, when the page size changes, then the preview follows and the setting survives leaving the Studio and a restart', async ({
+    launch,
+    work
+  }) => {
+    await riverBook(work)
+    let launched = await launch(`--book=${work}`)
+    await openStudio(launched)
+    const before = await launched.page.locator('.preview-page').count()
+    await tab(launched, 'Page setup')
+    await launched.page.getByLabel('Page size').selectOption('A5')
+    await expect.poll(() => pageWidths(launched)).toContain('148mm')
+    expect(new Set(await pageWidths(launched))).toEqual(new Set(['148mm']))
+    expect(await launched.page.locator('.preview-page').count()).toBeGreaterThan(before)
+    await expect
+      .poll(async () => JSON.parse((await savedCompile(work)) || '{}').format?.page?.width)
+      .toBe(148)
+
+    await launched.page.getByRole('button', { name: 'Back to writing' }).click()
+    await expect(editor(launched.page)).toBeVisible()
+    await openStudio(launched)
+    await tab(launched, 'Page setup')
+    await expect(launched.page.getByLabel('Page size')).toHaveValue('A5')
+
+    await launched.app.close()
+    launched = await launch(`--book=${work}`)
+    await openStudio(launched)
+    expect(new Set(await pageWidths(launched))).toEqual(new Set(['148mm']))
+  })
+
+  test('Given two quick changes, when the pages are laid out, then only the last settings are shown', async ({
+    launch,
+    work
+  }) => {
+    await riverBook(work)
+    const launched = await launch(`--book=${work}`)
+    await openStudio(launched)
+    await tab(launched, 'Page setup')
+    const size = launched.page.getByLabel('Page size')
+    await size.selectOption('A5')
+    await size.selectOption('Letter')
+    await expect(pageCount(launched)).toHaveText(/^\d+ of \d+$/)
+    await expect.poll(() => pageWidths(launched)).toContain('215.9mm')
+    expect(new Set(await pageWidths(launched))).toEqual(new Set(['215.9mm']))
+    const total = Number(/of (\d+)/.exec((await pageCount(launched).textContent())!)![1])
+    expect(await launched.page.locator('.preview-page').count()).toBe(total)
+  })
+
+  test('Given a damaged compile file, when the Studio opens and settings change, then the file is kept until the writer resets it', async ({
+    launch,
+    work
+  }) => {
+    await riverBook(work)
+    await mkdir(join(work, '.rosewarq'), { recursive: true })
+    await writeFile(join(work, '.rosewarq', 'compile.json'), '{"formatVersion": 1, "format": ')
+    const launched = await launch(`--book=${work}`)
+    const { page } = launched
+    await openStudio(launched)
+    await expect(page.getByRole('alert')).toContainText('cannot be read')
+    await tab(launched, 'Page setup')
+    await page.getByLabel('Top').fill('40')
+    await page.waitForTimeout(1500)
+    expect(await savedCompile(work)).toBe('{"formatVersion": 1, "format": ')
+    await page.getByRole('button', { name: 'Reset compile settings' }).click()
+    await page.getByRole('button', { name: 'Replace the file with the default settings' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect
+      .poll(async () => JSON.parse((await savedCompile(work)) || '{}'))
+      .toEqual(compileDefaults)
+  })
+
+  test('Given the page layouts, when the page number frame is nudged and dragged, then its position is saved and every page follows', async ({
+    launch,
+    work
+  }) => {
+    await riverBook(work)
+    const launched = await launch(`--book=${work}`)
+    const { page } = launched
+    await openStudio(launched)
+    await tab(launched, 'Page layouts')
+    const frame = page.getByRole('button', { name: /^Text frame Page number/ })
+    await frame.focus()
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Shift+ArrowRight')
+    const folio = async (): Promise<{ x: number; y: number }> => {
+      const file = JSON.parse((await savedCompile(work)) || 'null') as CompileFile | null
+      return (
+        file?.format.layouts.find((l) => l.id === 'body')!.frames.find((f) => f.id === 'folio') ?? {
+          x: 0,
+          y: 0
+        }
+      )
+    }
+    await expect.poll(async () => (await folio()).x).toBe(13)
+    const box = (await frame.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 60, { steps: 5 })
+    await page.mouse.up()
+    await expect.poll(async () => (await folio()).y).toBeGreaterThan(20)
+    await tab(launched, 'Preview')
+    await expect(pageCount(launched)).toHaveText(/^\d+ of \d+$/)
+    const tops = await page
+      .locator('.preview-page .page-frame[data-id="folio"]')
+      .evaluateAll((all) => all.map((each) => (each as HTMLElement).style.top))
+    expect(tops.length).toBeGreaterThan(1)
+    expect(new Set(tops).size).toBe(1)
+  })
+
+  test('Given running heads chosen in the Studio, when the PDF is exported from it, then it has the preview’s pages and heads', async ({
+    launch,
+    work
+  }, testInfo) => {
+    test.skip(!poppler, 'needs poppler-utils (pdfinfo, pdftotext)')
+    await riverBook(work, 45)
+    const launched = await launch(`--book=${work}`)
+    const { page } = launched
+    await openStudio(launched)
+    await tab(launched, 'Headers & numbers')
+    await page.getByLabel('Running head', { exact: true }).selectOption('book-chapter')
+    await expect(page.locator('.preview-page .page-frame[data-id="head-even"]').first()).toHaveText(
+      'River Book'
+    )
+    await expect(pageCount(launched)).toHaveText(/^\d+ of \d+$/)
+    const total = Number(/of (\d+)/.exec((await pageCount(launched).textContent())!)![1])
+    const out = testInfo.outputPath('studio.pdf')
+    await answerSave(launched.app, out)
+    await page.getByRole('button', { name: 'Export PDF' }).click()
+    await expect
+      .poll(
+        () =>
+          stat(out).then(
+            (s) => s.size,
+            () => 0
+          ),
+        { timeout: 60_000 }
+      )
+      .toBeGreaterThan(0)
+    const pdf = readPdf(out)
+    expect(pdf.pages).toHaveLength(total)
+    expect(lines(pdf.pages[0])).not.toContain('River Book')
+    expect(lines(pdf.pages[1])[0]).toBe('River Book')
+    expect(lines(pdf.pages[2])[0]).toBe('Chapter One')
+  })
+})
