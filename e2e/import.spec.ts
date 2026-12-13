@@ -80,9 +80,15 @@ test('Given Markdown and text files, the writer previews, retitles, reorders and
 
   // The first imported chapter opens; the binder lists both after the book's own.
   const binder = page.getByRole('complementary', { name: 'Book Navigator' })
-  await expect(binder.getByRole('treeitem')).toHaveCount(3)
-  await expect(binder.getByRole('treeitem').nth(1)).toContainText('بارش')
-  await expect(binder.getByRole('treeitem').nth(2)).toContainText('Monsoon')
+  await expect(binder.getByRole('tree', { name: 'Manuscript' }).getByRole('treeitem')).toHaveCount(
+    3
+  )
+  await expect(
+    binder.getByRole('tree', { name: 'Manuscript' }).getByRole('treeitem').nth(1)
+  ).toContainText('بارش')
+  await expect(
+    binder.getByRole('tree', { name: 'Manuscript' }).getByRole('treeitem').nth(2)
+  ).toContainText('Monsoon')
   await expect(editor(page).locator('p').first()).toHaveAttribute('dir', 'rtl')
   await expect(editor(page)).toContainText('دوسری سطر')
   await expect(editor(page).locator('p[dir="ltr"]')).toContainText('village')
@@ -94,7 +100,7 @@ test('Given Markdown and text files, the writer previews, retitles, reorders and
   // After a restart, and the source files are untouched.
   const second = await launch(`--book=${book}`)
   const again = second.page.getByRole('complementary', { name: 'Book Navigator' })
-  await expect(again.getByRole('treeitem')).toHaveCount(3)
+  await expect(again.getByRole('tree', { name: 'Manuscript' }).getByRole('treeitem')).toHaveCount(3)
   expect(JSON.parse(await readFile(join(book, 'book.json'), 'utf8')).chapters).toEqual([1, 2, 3])
   for (const [name, text] of Object.entries(files)) {
     const bytes = await readFile(join(sources, name))

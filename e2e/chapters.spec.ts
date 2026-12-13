@@ -10,7 +10,7 @@ test('Given a book, when chapters are added, renamed, moved and opened, then the
   const folder = await createBook(first, work, { title: 'Chapters' })
   const { page } = first
   const binder = page.getByRole('complementary', { name: 'Book Navigator' })
-  const rows = binder.getByRole('treeitem')
+  const rows = binder.getByRole('tree', { name: 'Manuscript' }).getByRole('treeitem')
 
   await editor(page).click()
   await page.keyboard.type('Text of one')
@@ -44,6 +44,7 @@ test('Given a book, when chapters are added, renamed, moved and opened, then the
   const second = await launch(`--book=${folder}`)
   const reopened = second.page
     .getByRole('complementary', { name: 'Book Navigator' })
+    .getByRole('tree', { name: 'Manuscript' })
     .getByRole('treeitem')
   await expect(reopened).toHaveText([/Three/, /One/, /Two/])
   await expect(editor(second.page)).toHaveText('Text of three')

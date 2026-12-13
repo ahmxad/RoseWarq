@@ -10,7 +10,9 @@ const mac = process.platform === 'darwin'
 
 const board = (page: Page): Locator => page.getByRole('region', { name: /Corkboard|کارک بورڈ/ })
 const cards = (page: Page): Locator => board(page).locator('li[data-card]')
-const binderRows = (page: Page): Locator => page.locator('.binder [role="treeitem"]')
+// The manuscript's rows: the navigator's first tree, in either language.
+const binderRows = (page: Page): Locator =>
+  page.locator('.binder [role="tree"]').first().getByRole('treeitem')
 
 async function book(work: string, titles = ['One', 'Two', 'Three']): Promise<void> {
   await createTestBook(work, {
