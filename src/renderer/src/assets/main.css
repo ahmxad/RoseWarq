@@ -976,28 +976,165 @@ body,
   }
 }
 
-/* PDF export: while printing, only the print view (all chapters) is shown. */
+/* Compiled pages: the same elements in the preview, while measuring, and in the PDF. Sizes and
+   type come from the compile settings as CSS variables (compile/compose.ts). Always black on
+   white, like paper. */
+.book-page {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  background: #ffffff;
+  color: #000000;
+  color-scheme: light;
+  font-family: var(--font-en), 'Noto Nastaliq Urdu';
+}
+.page-text {
+  position: absolute;
+  font-size: var(--text-size);
+  line-height: var(--line-latin);
+
+  &:lang(en),
+  :lang(en) {
+    font-family: var(--font-en), 'Noto Nastaliq Urdu';
+    line-height: var(--line-latin);
+  }
+  &:lang(ur),
+  :lang(ur) {
+    font-family: 'Noto Nastaliq Urdu';
+    line-height: var(--line-urdu);
+  }
+  :is(p, ul, ol, blockquote, pre) {
+    margin: 0 0 var(--spacing);
+  }
+  p {
+    text-indent: var(--indent);
+  }
+  /* The rest of a paragraph from the page before, and the first after a title, start flush. */
+  p[data-cont],
+  :is(header, h1, h2, h3, h4, h5, h6, hr) + p,
+  li p,
+  .toc-entry {
+    text-indent: 0;
+  }
+  li > p {
+    margin: 0;
+  }
+  li[data-cont] {
+    list-style: none;
+  }
+  :is(h1, h2, h3) {
+    margin: 0.6em 0 0.3em;
+    font-weight: 700;
+  }
+  h1 {
+    font-size: 1.6em;
+  }
+  h2 {
+    font-size: 1.35em;
+  }
+  h3 {
+    font-size: 1.15em;
+  }
+  ul {
+    list-style: disc;
+    padding-inline-start: 1.5em;
+  }
+  ol {
+    list-style: decimal;
+    padding-inline-start: 1.5em;
+  }
+  blockquote {
+    border-inline-start: 3px solid #999999;
+    padding-inline-start: 1em;
+  }
+  hr {
+    width: 4em;
+    margin: 0.8em auto;
+    border: 0;
+    border-top: 1px solid #777777;
+  }
+  /* Space above the first block of a page is the page's margin's job. */
+  > :first-child {
+    margin-top: 0;
+  }
+
+  header.opening {
+    padding-top: var(--sink, 0);
+    margin-bottom: 1.2em;
+    text-align: var(--title-align);
+  }
+  .chapter-label {
+    margin: 0 0 0.4em;
+    font-size: 0.95em;
+    text-indent: 0;
+  }
+  .chapter-title {
+    margin: 0;
+    font-size: var(--title-size);
+  }
+  .matter-title,
+  .matter-dedication,
+  .matter-epigraph {
+    padding-top: 25%;
+    text-align: center;
+  }
+  .matter-copyright {
+    font-size: 0.85em;
+  }
+  :is(.matter-title, .matter-dedication, .matter-epigraph, .matter-copyright) p {
+    text-indent: 0;
+  }
+  .toc-entry {
+    display: flex;
+    gap: 1em;
+  }
+  .toc-name {
+    flex: 1;
+  }
+  .toc-page {
+    min-width: 3em;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.justify .page-text p {
+  text-align: justify;
+}
+/* A justified paragraph cut at the page end: its last line here is not its last line. */
+.justify .page-text p[data-split] {
+  text-align-last: justify;
+}
+.page-frame {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  white-space: pre-wrap;
+
+  > div {
+    unicode-bidi: plaintext;
+  }
+}
+/* Where a compile measures its text: laid out, never seen. */
+.compose-host {
+  position: fixed;
+  top: 0;
+  left: -100000px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* PDF export: while printing, only the print view (the compiled pages) is shown. Its page size
+   comes from an @page rule added for the print. */
 .print-view {
   display: none;
 }
 
-@page {
-  size: A4;
-  margin: 2cm 2.2cm;
-}
-
 @media print {
-  /* PDFs always print in the light theme. */
-  :root:is(*, [data-theme]) {
-    color-scheme: light;
-    --canvas: #ffffff;
-    --surface: #ffffff;
-    --ink: #000000;
-    --border: #c8c8c8;
-  }
   :is(html, body, #root, .app) {
     height: auto;
     overflow: visible;
+    background: #ffffff;
   }
   .app > :not(.print-view) {
     display: none;
@@ -1005,18 +1142,8 @@ body,
   .print-view {
     display: block;
 
-    .editor {
-      min-height: 0;
-      /* A4 book typography, whatever the editor's settings. Nastaliq needs a tall line. */
-      font-size: 14pt;
-      line-height: 2.2;
-    }
-    section + section {
-      break-before: page;
-    }
-    :is(p, li) {
-      orphans: 2;
-      widows: 2;
+    .book-page {
+      break-after: page;
     }
   }
 }

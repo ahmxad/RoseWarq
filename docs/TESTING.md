@@ -143,7 +143,7 @@ Thresholds are the measured floor (93 / 87 / 92 functions / 94 lines), with stri
 file that cannot be removed after a failed import is not reached by a test), `searchText.ts`, `markdown.ts`/`saver.ts`/`wordCount.ts` and
 `src/shared/*.ts` (100). Raise them when coverage grows; never lower them to pass. Known gaps:
 `direction.ts` (24 %: its TipTap plugin needs a DOM; the E2E writing tests exercise it),
-`print.ts`, the `typewriter.ts` and `find.ts` plugin views (E2E `writing.spec.ts`, `find.spec.ts`), and the `useCommands` hook body and `zoom.ts` (React and the page; the
+the `typewriter.ts` and `find.ts` plugin views (E2E `writing.spec.ts`, `find.spec.ts`), and the `useCommands` hook body and `zoom.ts` (React and the page; the
 pure parts, `menuState`, `runCommand`, `commandForKey` and `formatOf`, are unit tested and E2E
 `menu.spec.ts` runs the rest). Excluded files are listed in `vitest.config.mts`.
 
