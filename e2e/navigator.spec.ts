@@ -122,6 +122,16 @@ test('Given an existing book, the writer splits a chapter into scenes, names, mo
   await page.keyboard.press('ControlOrMeta+z')
   await expect(editor(page)).toContainText('The train came in late.')
   await savedChapter(work, 1, 'The train came in late.')
+  // Typing over the selection, and cutting it, keep the dividers too.
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('New start')
+  await expect(editor(page).locator('.scene-divider')).toHaveCount(2)
+  await expect(editor(page)).toContainText('New start')
+  await expect(editor(page)).not.toContainText('The train')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('ControlOrMeta+x')
+  await expect(editor(page)).not.toContainText('New start')
+  await expect(editor(page).locator('.scene-divider')).toHaveCount(2)
 })
 
 test('Given a book with scenes, Final Preview shows the finished pages with scene breaks and no scene titles', async ({
