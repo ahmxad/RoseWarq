@@ -73,6 +73,8 @@ export const matterTitle = (item: MatterItem, lang: string): string =>
   item.title || bookWords(lang).matter[item.kind]
 
 const URDU_FONT = 'Noto Nastaliq Urdu'
+// An empty line keeps its height.
+const NBSP = String.fromCharCode(0xa0)
 const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/
 
 const escape = (text: string): string =>
@@ -359,6 +361,43 @@ function firstOfEach(warnings: CompileWarning[]): CompileWarning[] {
   })
 }
 
+// A frame's place and look as CSS, for the pages and for the layout designer alike.
+export function frameStyle(
+  frame: Frame,
+  text: string,
+  file: CompileFile,
+  book: Book,
+  odd: boolean
+): { style: Record<string, string>; outside: boolean } {
+  const { page } = file.format
+  const box = frameBox(frame, page, odd, book.dir)
+  const english = frame.font === URDU_FONT ? URDU_FONT : frame.font || englishFont(file, book)
+  return {
+    outside:
+      box.left < 0 ||
+      box.top < 0 ||
+      box.left + box.width > page.width ||
+      box.top + box.height > page.height,
+    style: {
+      left: `${box.left}mm`,
+      top: `${box.top}mm`,
+      width: `${box.width}mm`,
+      height: `${box.height}mm`,
+      padding: `${frame.inset}mm`,
+      fontFamily: english === URDU_FONT ? `'${URDU_FONT}'` : `'${english}', '${URDU_FONT}'`,
+      fontSize: `${frame.size}pt`,
+      fontWeight: String(frame.weight),
+      fontStyle: frame.italic ? 'italic' : 'normal',
+      color: frame.color,
+      background: frame.background || 'transparent',
+      border: frame.border ? `${frame.border}pt solid ${frame.color}` : 'none',
+      lineHeight: String(frame.line || (ARABIC.test(text) ? 2 : 1.3)),
+      textAlign: physicalAlign(frame.align, page, odd, book.dir),
+      justifyContent: { top: 'flex-start', middle: 'center', bottom: 'flex-end' }[frame.valign]
+    }
+  }
+}
+
 export function frameElement(
   frame: Frame,
   text: string,
@@ -366,43 +405,18 @@ export function frameElement(
   book: Book,
   odd: boolean
 ): HTMLElement {
-  const { page } = file.format
-  const box = frameBox(frame, page, odd, book.dir)
   const element = document.createElement('div')
   element.className = 'page-frame'
   element.dataset.name = frame.name
   element.dataset.id = frame.id
-  if (
-    box.left < 0 ||
-    box.top < 0 ||
-    box.left + box.width > page.width ||
-    box.top + box.height > page.height
-  ) {
-    element.dataset.outside = ''
-  }
-  const english = frame.font === URDU_FONT ? URDU_FONT : frame.font || englishFont(file, book)
-  Object.assign(element.style, {
-    left: `${box.left}mm`,
-    top: `${box.top}mm`,
-    width: `${box.width}mm`,
-    height: `${box.height}mm`,
-    padding: `${frame.inset}mm`,
-    fontFamily: english === URDU_FONT ? `'${URDU_FONT}'` : `'${english}', '${URDU_FONT}'`,
-    fontSize: `${frame.size}pt`,
-    fontWeight: String(frame.weight),
-    fontStyle: frame.italic ? 'italic' : 'normal',
-    color: frame.color,
-    background: frame.background || 'transparent',
-    border: frame.border ? `${frame.border}pt solid ${frame.color}` : 'none',
-    lineHeight: String(frame.line || (ARABIC.test(text) ? 2 : 1.3)),
-    textAlign: physicalAlign(frame.align, page, odd, book.dir),
-    justifyContent: { top: 'flex-start', middle: 'center', bottom: 'flex-end' }[frame.valign]
-  })
+  const { style, outside } = frameStyle(frame, text, file, book, odd)
+  if (outside) element.dataset.outside = ''
+  Object.assign(element.style, style)
   // Each line finds its own direction, so a frame can hold Urdu and English lines.
   for (const line of text.split('\n')) {
     const div = document.createElement('div')
     div.dir = 'auto'
-    div.textContent = line || '\u00a0'
+    div.textContent = line || NBSP
     element.append(div)
   }
   return element
