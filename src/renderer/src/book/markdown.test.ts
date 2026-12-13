@@ -37,7 +37,8 @@ const roundTrip = (...content: JSONContent[]): void => {
   // Compare through JSON, and ignore list attributes the editor fills with defaults.
   const plain = JSON.parse(
     JSON.stringify(loaded.doc.content, (key, value) =>
-      (key === 'attrs' && value && !('lang' in value)) || (key === 'content' && !value?.length)
+      (key === 'attrs' && value && !('lang' in value) && !('id' in value)) ||
+      (key === 'content' && !value?.length)
         ? undefined
         : value
     )
@@ -176,6 +177,50 @@ describe('round-trip guard', () => {
       expect(() => schema.nodeFromJSON(doc).check(), body).not.toThrow()
     }
     expect(isLossless('---\nauthor: me\n---\ntext', chapter)).toBe(false)
+  })
+})
+
+describe('scenes', () => {
+  const scene = (id: string, title = ''): JSONContent => ({ type: 'scene', attrs: { id, title } })
+
+  it('keeps each scene with its id, title and text', () => {
+    roundTrip(
+      scene('k3f9a2b1'),
+      p(ur, text('پہلا منظر')),
+      wrap('bulletList', li(p(en, text('a list')))),
+      scene('0abcd123', 'دوسرا "منظر" -->'),
+      p(en, text('Second')),
+      scene('zzzzzzzz', 'Empty')
+    )
+  })
+
+  it('writes a marker line per scene, around the text', () => {
+    const doc = {
+      type: 'doc',
+      content: [scene('aaaaaaaa'), p(ur, text('ا')), scene('bbbbbbbb', 'B')]
+    }
+    expect(toMarkdown(doc, chapter).split('\n---\n\n')[1]).toBe(
+      '<!-- rw scene id=aaaaaaaa title="" -->\n\nا\n\n<!-- rw scene id=bbbbbbbb title="B" -->\n'
+    )
+  })
+
+  it('reads a chapter without markers exactly as before', () => {
+    const file = '---\ntitle: "x"\nlang: ur\ndir: rtl\n---\n\nایک\n\n---\n\nدو\n'
+    const { doc } = fromMarkdown(file, chapter)
+    expect(doc.content?.map((node) => node.type)).toEqual([
+      'paragraph',
+      'horizontalRule',
+      'paragraph'
+    ])
+    expect(toMarkdown(doc, chapter).endsWith('\n\nایک\n\n---\n\nدو\n')).toBe(true)
+  })
+
+  it('never reads typed marker text as a scene', () => {
+    const typed = p(en, text('<!-- rw scene id=aaaaaaaa title="" -->'))
+    const markdown = toMarkdown({ type: 'doc', content: [typed] }, chapter)
+    expect(fromMarkdown(markdown, chapter).doc.content?.map((node) => node.type)).toEqual([
+      'paragraph'
+    ])
   })
 })
 

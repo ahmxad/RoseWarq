@@ -3,12 +3,14 @@ import type { Schema } from '@tiptap/pm/model'
 import StarterKit from '@tiptap/starter-kit'
 import type { Dir } from '../../../shared/types'
 import { ParagraphDirection } from './direction'
+import { Scene } from './scenes'
 
 // The book's schema, shared by the editor and the PDF so that they cannot differ.
 export const bookExtensions = (lang: string): Extensions => [
   // Not needed for books.
   StarterKit.configure({ code: false, codeBlock: false, link: false }),
-  ParagraphDirection.configure({ bookLang: lang })
+  ParagraphDirection.configure({ bookLang: lang }),
+  Scene
 ]
 
 const schemas = new Map<string, Schema>()
