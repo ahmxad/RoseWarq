@@ -159,3 +159,61 @@ test('timings of the corkboard on a 300-chapter book', async ({ launch, work }, 
     contentType: 'application/json'
   })
 })
+
+test('timings of the navigator on a 200-chapter book with 8 scenes each', async ({
+  launch,
+  work
+}, testInfo) => {
+  const book = join(work, 'book')
+  execFileSync(process.execPath, ['scripts/make-test-book.mjs', book, '160000', '200', '8'])
+  const timings: Record<string, number> = {}
+  const time = async (name: string, run: () => Promise<unknown>): Promise<void> => {
+    const start = performance.now()
+    await run()
+    timings[name] = Math.round(performance.now() - start)
+  }
+  let launched!: Awaited<ReturnType<typeof launch>>
+  await time('start with the book to its first chapter', async () => {
+    launched = await launch(`--book=${book}`)
+    await expect(editor(launched.page)).toBeVisible()
+  })
+  const { page } = launched
+  const tree = page
+    .getByRole('complementary', { name: 'Book Navigator' })
+    .getByRole('tree', { name: 'Manuscript' })
+  const rows = tree.getByRole('treeitem')
+  // The open chapter shows its 8 scenes.
+  await expect(rows).toHaveCount(208)
+  await time('50 chapters opened in the tree by keyboard', async () => {
+    for (let i = 2; i <= 51; i++) {
+      await tree.getByRole('treeitem', { name: `باب ${i}`, exact: true }).press('ArrowRight')
+    }
+    await expect(rows).toHaveCount(608)
+  })
+  await time('100 rows down by keyboard', async () => {
+    await rows.first().focus()
+    for (let i = 0; i < 100; i++) await page.keyboard.press('ArrowDown')
+    await expect(rows.nth(100)).toBeFocused()
+  })
+  await time('a scene of chapter 40 opened', async () => {
+    await tree.getByRole('treeitem', { name: 'منظر 6' }).nth(39).click()
+    await expect(page.getByRole('banner')).toContainText('باب 40 › منظر 6')
+  })
+  await time('type 200 characters in a chapter with scenes', () =>
+    editor(page).pressSequentially('ا'.repeat(200))
+  )
+  await time('new scene added and named', async () => {
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ControlOrMeta+Shift+P')
+    await page.keyboard.type('New Scene')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('آخری')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('banner')).toContainText('باب 40 › آخری')
+  })
+  console.table(timings)
+  await testInfo.attach('navigator-timings.json', {
+    body: JSON.stringify(timings, null, 2),
+    contentType: 'application/json'
+  })
+})
