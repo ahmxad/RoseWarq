@@ -256,7 +256,8 @@ const en = {
   corkboard: 'Corkboard',
   showCorkboard: 'Show corkboard',
   hideCorkboard: 'Back to the manuscript',
-  corkboardHint: 'Double-click a card to open its chapter.',
+  corkboardHint:
+    'Double-click a card to open its chapter. Drag it, or press Alt+arrow keys, to move it.',
   addSynopsis: 'Add a synopsis…',
   cardActions: (name: string): string => `Actions for ${name}`,
   statuses: {
@@ -525,7 +526,8 @@ const ur: Strings = {
   corkboard: 'کارک بورڈ',
   showCorkboard: 'کارک بورڈ دکھائیں',
   hideCorkboard: 'مسودے پر واپس',
-  corkboardHint: 'باب کھولنے کے لیے کارڈ پر دو بار کلک کریں۔',
+  corkboardHint:
+    'باب کھولنے کے لیے کارڈ پر دو بار کلک کریں۔ جگہ بدلنے کے لیے اسے گھسیٹیں یا Alt کے ساتھ تیر والی کلید دبائیں۔',
   addSynopsis: 'خلاصہ لکھیں…',
   cardActions: (name) => `${name} کے اختیارات`,
   statuses: {

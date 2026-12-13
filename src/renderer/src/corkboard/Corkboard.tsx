@@ -5,6 +5,11 @@ import { useStrings } from '../strings'
 import Icon from '../ui/Icon'
 import { contextMenu } from '../ui/menus'
 import Card, { type CardField } from './Card'
+import { type Box, dropIndex, moved } from './drop'
+
+// Where a card dropped at x, y in the window goes; `boxes` are the cards in the board's content.
+const dropAt = (boxes: Box[], board: HTMLElement, x: number, y: number): number =>
+  dropIndex(boxes, x, y + board.scrollTop, getComputedStyle(board).direction === 'rtl')
 
 const onMenu = (id: number, anchor: DOMRect, keyboard: boolean): void =>
   void contextMenu('chapter', id, anchor, keyboard)
@@ -36,6 +41,9 @@ interface Props {
   conflict: boolean
   onReload: () => void
   onKeepMine: () => void
+  // A new order, after a drag; or one chapter one place earlier (-1) or later (1).
+  onMove: (order: number[], id: number) => void
+  onMoveBy: (id: number, offset: -1 | 1) => void
 }
 
 // The book's chapters as index cards, in the order of book.json: the same order as the binder,
@@ -44,6 +52,18 @@ function Corkboard(props: Props): React.JSX.Element {
   const { chapters, titles, plans, openId, openWords, selected } = props
   const t = useStrings()
   const list = useRef<HTMLOListElement>(null)
+  const board = useRef<HTMLDivElement>(null)
+  // The card pressed, where, and once it moved far enough to be a drag, the cards' boxes.
+  const press = useRef<{ id: number; x: number; y: number; pointer: number; boxes?: Box[] } | null>(
+    null
+  )
+  // The card being dragged, where it would go in book order, and the pointer.
+  const [drag, setDrag] = useState<{ id: number; to: number; x: number; y: number } | null>(null)
+  const dragging = drag !== null
+  // The click a drag ends with is not a click on a card.
+  const dragged = useRef(false)
+  // The pointer during a drag, for scrolling near the board's edges.
+  const pointer = useRef({ x: 0, y: 0 })
   // Saved counts of the chapters other than the open one.
   const [counts, setCounts] = useState<Map<number, number> | null>(null)
 
@@ -89,11 +109,20 @@ function Corkboard(props: Props): React.JSX.Element {
   }, [])
 
   // Arrow keys move through the cards as they are drawn: ← and → swap in a right-to-left layout,
-  // ↑ and ↓ go a row up or down.
+  // ↑ and ↓ go a row up or down. With Alt they move the chapter, as in the binder.
   const onKey = (event: React.KeyboardEvent): void => {
-    if (event.altKey || event.ctrlKey || event.metaKey || !list.current) return
+    if (event.ctrlKey || event.metaKey || event.shiftKey || !list.current) return
     if (!(event.target as Element).classList.contains('card-title')) return
     const rtl = getComputedStyle(list.current).direction === 'rtl'
+    if (event.altKey) {
+      const later = { ArrowRight: !rtl, ArrowLeft: rtl, ArrowDown: true, ArrowUp: false }[event.key]
+      if (later === undefined) return
+      event.preventDefault()
+      props.onMoveBy(selected, later ? 1 : -1)
+      // Moving the card in the page can take the focus from it.
+      requestAnimationFrame(() => focusCard(selected))
+      return
+    }
     const cards = [...list.current.children] as HTMLElement[]
     const columns = cards.filter((card) => card.offsetTop === cards[0].offsetTop).length
     const step: Record<string, number> = {
@@ -108,6 +137,95 @@ function Corkboard(props: Props): React.JSX.Element {
     event.preventDefault()
     const at = chapters.indexOf(selected) + step[event.key]
     focusCard(chapters[Math.max(0, Math.min(chapters.length - 1, at))])
+  }
+
+  // A press on a card becomes a drag once the pointer moves a few pixels, so a click or a double
+  // click never moves anything. Never from a field, the status or the menu button.
+  const onPointerDown = (event: React.PointerEvent): void => {
+    dragged.current = false
+    const card = (event.target as Element).closest<HTMLElement>('[data-card]')
+    if (event.button !== 0 || !card) return
+    if ((event.target as Element).closest('textarea, input, select, .card-more')) return
+    const { clientX: x, clientY: y, pointerId: pointer } = event
+    press.current = { id: Number(card.dataset.card), x, y, pointer }
+  }
+
+  const onPointerMove = (event: React.PointerEvent): void => {
+    const pressed = press.current
+    if (!pressed || event.pointerId !== pressed.pointer || !board.current || !list.current) return
+    const { clientX: x, clientY: y } = event
+    if (!pressed.boxes) {
+      if (Math.hypot(x - pressed.x, y - pressed.y) < 6) return
+      const top = board.current.scrollTop
+      pressed.boxes = [...list.current.children].map((card) => {
+        const { left, top: y, width, height } = card.getBoundingClientRect()
+        return { left, top: y + top, width, height }
+      })
+      list.current.setPointerCapture(pressed.pointer)
+    }
+    event.preventDefault()
+    pointer.current = { x, y }
+    setDrag({ id: pressed.id, to: dropAt(pressed.boxes, board.current, x, y), x, y })
+  }
+
+  const onPointerUp = (event: React.PointerEvent): void => {
+    const pressed = press.current
+    press.current = null
+    if (!pressed?.boxes || !board.current) return
+    dragged.current = true
+    setDrag(null)
+    const to = dropAt(pressed.boxes, board.current, event.clientX, event.clientY)
+    const order = moved(chapters, chapters.indexOf(pressed.id), to)
+    if (String(order) === String(chapters)) return
+    props.onMove(order, pressed.id)
+    requestAnimationFrame(() => focusCard(pressed.id))
+  }
+
+  const cancelDrag = (): void => {
+    press.current = null
+    setDrag(null)
+  }
+
+  // While dragging: Escape puts the card back, and the board scrolls near its top and bottom edge.
+  useEffect(() => {
+    if (!dragging) return
+    const onEscape = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      press.current = null
+      setDrag(null)
+    }
+    let frame = 0
+    const scroll = (): void => {
+      const el = board.current
+      const boxes = press.current?.boxes
+      const { x, y } = pointer.current
+      if (el && boxes) {
+        const { top, bottom } = el.getBoundingClientRect()
+        const speed = y < top + 48 ? -12 : y > bottom - 48 ? 12 : 0
+        if (speed) {
+          el.scrollTop += speed
+          setDrag((old) => old && { ...old, to: dropAt(boxes, el, x, y) })
+        }
+      }
+      frame = requestAnimationFrame(scroll)
+    }
+    frame = requestAnimationFrame(scroll)
+    window.addEventListener('keydown', onEscape, true)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('keydown', onEscape, true)
+    }
+  }, [dragging])
+
+  // The insertion mark: before the card at the drop place, or after the last one. None where the
+  // card would not move.
+  const from = drag ? chapters.indexOf(drag.id) : -1
+  const dropOf = (index: number): 'before' | 'after' | null => {
+    if (!drag || drag.to === from || drag.to === from + 1) return null
+    if (index === drag.to) return 'before'
+    return drag.to === chapters.length && index === chapters.length - 1 ? 'after' : null
   }
 
   return (
@@ -145,8 +263,23 @@ function Corkboard(props: Props): React.JSX.Element {
           </button>
         </p>
       )}
-      <div className="corkboard">
-        <ol ref={list} aria-label={t.chapters} className="cards" onKeyDown={onKey}>
+      <div ref={board} className={`corkboard ${drag ? 'corkboard-dragging' : ''}`}>
+        <ol
+          ref={list}
+          aria-label={t.chapters}
+          className="cards"
+          onKeyDown={onKey}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={cancelDrag}
+          onLostPointerCapture={() => press.current?.boxes && cancelDrag()}
+          onClickCapture={(event) => {
+            if (!dragged.current) return
+            dragged.current = false
+            event.stopPropagation()
+          }}
+        >
           {chapters.map((id, index) => (
             <Card
               key={id}
@@ -158,6 +291,8 @@ function Corkboard(props: Props): React.JSX.Element {
               selected={id === selected}
               editing={props.editing?.id === id ? props.editing.field : null}
               readOnly={props.planError !== ''}
+              drop={dropOf(index)}
+              dragging={drag?.id === id}
               onSelect={props.onSelect}
               onMenu={onMenu}
               {...calls}
@@ -165,6 +300,15 @@ function Corkboard(props: Props): React.JSX.Element {
           ))}
         </ol>
       </div>
+      {drag && (
+        // Follows the pointer: the card's number and title.
+        <div aria-hidden="true" className="card-ghost" style={{ left: drag.x, top: drag.y }}>
+          <span className="card-number">{String(from + 1).padStart(2, '0')}</span>
+          <span dir="auto" className="truncate">
+            {titles[drag.id] || t.chapter(from + 1)}
+          </span>
+        </div>
+      )}
     </section>
   )
 }

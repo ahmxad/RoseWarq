@@ -1141,6 +1141,8 @@ function App(): React.JSX.Element {
                     conflict={planConflict}
                     onReload={() => void loadPlan()}
                     onKeepMine={keepMyPlans}
+                    onMove={reorder}
+                    onMoveBy={moveChapter}
                   />
                 )}
                 {chapter && (
