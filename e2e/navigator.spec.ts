@@ -317,6 +317,15 @@ test('Given references, the writer links them to a scene and a chapter, and the 
   await scene.getByRole('button', { name: 'Unlink The river' }).click()
   await expect(scene.getByRole('listitem')).toHaveText([/Amina/])
   await expect(chapter.getByRole('listitem')).toHaveText([/Amina/, /The river/])
+
+  // From another chapter, a scene's row opens its chapter with the caret in that scene.
+  const rows = navigator(page).getByRole('tree', { name: 'Manuscript' }).getByRole('treeitem')
+  await rows.filter({ hasText: 'Later' }).click()
+  await expect(page.getByRole('banner')).toContainText('Later')
+  await rows.filter({ hasText: 'River' }).click()
+  await expect(page.getByRole('banner')).toContainText('Opening › River')
+  await page.keyboard.type('Then ')
+  await expect(editor(page)).toContainText('Then Amina walked')
 })
 
 // A book with scenes and references, for the screenshots and the automated accessibility checks.
