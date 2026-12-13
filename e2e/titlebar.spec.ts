@@ -114,7 +114,7 @@ test.describe('Title bar', () => {
       'aria-checked',
       'true'
     )
-    await expect(page.getByRole('menuitemcheckbox', { name: 'Chapter Binder' })).toHaveAttribute(
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Book Navigator' })).toHaveAttribute(
       'aria-checked',
       'true'
     )
