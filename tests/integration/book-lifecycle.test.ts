@@ -150,6 +150,22 @@ describe('Given an open book', () => {
     expect(await readFile(join(folder, chapterFile(1)), 'utf8')).toBe('second save')
   })
 
+  it('when a chapter removed by another program leaves planning, then a new chapter with its id starts with none', async () => {
+    const { folder } = await create()
+    expect(await invoke('book:addChapter')).toBe(2)
+    await invoke('book:writePlan', 2, { synopsis: 'old', status: 'done' })
+    await invoke('book:writePlan', 1, { synopsis: 'kept', status: null })
+    // Another program drops chapter 2 from book.json and deletes its file.
+    const book = JSON.parse(await readFile(join(folder, 'book.json'), 'utf8'))
+    await writeFile(join(folder, 'book.json'), JSON.stringify({ ...book, chapters: [1] }))
+    await rm(join(folder, chapterFile(2)))
+    expect(await invoke('book:addChapter')).toBe(2)
+    expect(await invoke('book:importChapters', ['x'])).toEqual([3])
+    expect((await invoke<{ plans: unknown }>('book:readPlan')).plans).toEqual({
+      1: { synopsis: 'kept', status: null }
+    })
+  })
+
   it('when a broken book is opened, then the open fails, the file is untouched and the old book stays', async () => {
     const { folder } = await create()
     const broken = await tempDir()

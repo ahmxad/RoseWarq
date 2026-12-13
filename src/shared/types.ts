@@ -1,4 +1,5 @@
 import type { CommandId, CommandMessage, Group } from './commands'
+import type { ChapterPlan, PlanFile } from './plan'
 import type { Settings, UiLang } from './settings'
 
 export type Dir = 'ltr' | 'rtl'
@@ -151,6 +152,11 @@ export interface Api {
     removeSnapshot: (chapter: number, id: string) => Promise<void>
     // Adds chapter files after the book's chapters; returns their new ids. All or none.
     importChapters: (texts: string[]) => Promise<number[]>
+    // Synopsis and status of the chapters that have them (.rosewarq/planning.json).
+    readPlan: () => Promise<PlanFile>
+    // Sets one chapter's plan. `mtime` from the last read or write (null: no file yet) makes it fail
+    // if another program changed the file. Returns the new mtime.
+    writePlan: (id: number, plan: ChapterPlan, mtime?: number | null) => Promise<number>
   }
   import: {
     // Asks for Markdown and text files and reads them; [] when cancelled.

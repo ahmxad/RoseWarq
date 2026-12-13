@@ -3,17 +3,17 @@
 // exports never see it. Entries are kept by chapter id, so reordering never touches this file.
 import { mkdir, readFile, stat } from 'fs/promises'
 import { join } from 'path'
-import { type ChapterPlan, isPlan, planEntries, planEntry, planOf } from '../shared/plan'
+import {
+  type ChapterPlan,
+  isPlan,
+  type PlanFile,
+  planEntries,
+  planEntry,
+  planOf
+} from '../shared/plan'
 import { bookWith, inside, readBook, writeAtomic } from './bookFiles'
 
 const FILE = join('.rosewarq', 'planning.json')
-
-export interface PlanFile {
-  // Plans of the book's chapters that have one.
-  plans: Record<number, ChapterPlan>
-  // null: no file yet.
-  mtime: number | null
-}
 
 async function readEntries(
   root: string

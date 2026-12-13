@@ -10,6 +10,13 @@ export interface ChapterPlan {
   status: ChapterStatus | null
 }
 
+// What the corkboard reads: the plans of the book's chapters that have one, and the file's time
+// (null: no file yet).
+export interface PlanFile {
+  plans: Record<number, ChapterPlan>
+  mtime: number | null
+}
+
 // Room for a long summary; only a limit on what the page may send.
 export const SYNOPSIS_MAX = 20_000
 

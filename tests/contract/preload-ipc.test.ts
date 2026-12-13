@@ -49,7 +49,9 @@ describe('preload API', () => {
         'createSnapshot',
         'restoreSnapshot',
         'removeSnapshot',
-        'importChapters'
+        'importChapters',
+        'readPlan',
+        'writePlan'
       ],
       import: ['choose'],
       export: ['choose', 'pdf', 'docx', 'epub'],

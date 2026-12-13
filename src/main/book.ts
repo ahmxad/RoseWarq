@@ -4,6 +4,7 @@ import { isAbsolute, relative, resolve } from 'path'
 import type { OpenedBook, RecentBook } from '../shared/types'
 import * as files from './bookFiles'
 import { importChapters, readSources } from './importFiles'
+import * as plan from './plan'
 import * as snapshots from './snapshots'
 import * as ipc from './ipc'
 import { openIndex, removeIndex, updateIndex } from './search'
@@ -166,7 +167,12 @@ export function registerBookHandlers(): void {
   handle('book:readChapter', files.readChapter)
   handleChange('book:writeChapter', files.writeChapter)
   handleChange('book:renameChapter', files.renameChapter)
-  handleChange('book:addChapter', files.addChapter)
+  handleChange('book:addChapter', async (folder) => {
+    const id = await files.addChapter(folder)
+    // The chapter is made; a damaged planning file only keeps an old entry, so it is not an error.
+    await plan.forget(folder, [id]).catch(() => {})
+    return id
+  })
   handleChange('book:setChapters', files.setChapters)
   handle('book:setFont', files.setFont)
   handle('book:readNote', files.readNote)
@@ -188,5 +194,12 @@ export function registerBookHandlers(): void {
     })
     return canceled ? [] : readSources(filePaths)
   })
-  handleChange('book:importChapters', importChapters)
+  handleChange('book:importChapters', async (folder, texts: unknown) => {
+    const ids = await importChapters(folder, texts)
+    await plan.forget(folder, ids).catch(() => {})
+    return ids
+  })
+  // Planning is not the book's text, so the search index never follows it.
+  handle('book:readPlan', plan.readPlan)
+  handle('book:writePlan', plan.writePlan)
 }
