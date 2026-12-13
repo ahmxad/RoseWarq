@@ -44,6 +44,8 @@ interface Props {
   // A new order, after a drag; or one chapter one place earlier (-1) or later (1).
   onMove: (order: number[], id: number) => void
   onMoveBy: (id: number, offset: -1 | 1) => void
+  // A new number: the selected card takes the focus (after New Chapter).
+  focus: number
 }
 
 // The book's chapters as index cards, in the order of book.json: the same order as the binder,
@@ -107,6 +109,10 @@ function Corkboard(props: Props): React.JSX.Element {
     // Only when the board appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    if (props.focus) focusCard(latest.current.selected)
+  }, [props.focus])
 
   // Arrow keys move through the cards as they are drawn: ← and → swap in a right-to-left layout,
   // ↑ and ↓ go a row up or down. With Alt they move the chapter, as in the binder.

@@ -199,6 +199,8 @@ function App(): React.JSX.Element {
     })
     return created
   })
+  // Counts requests for the selected card to take the focus.
+  const [cardFocus, setCardFocus] = useState(0)
   // The card field being edited on the corkboard.
   const [cardEdit, setCardEdit] = useState<{ id: number; field: CardField } | null>(null)
   const book = library?.book
@@ -621,11 +623,7 @@ function App(): React.JSX.Element {
 
   // A new chapter from the corkboard: its card gets the focus once the page can take it again.
   const addCard = (of: Book): Promise<void> =>
-    addChapter(of, false).then(() => {
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>('.card-selected .card-title')?.focus()
-      )
-    })
+    addChapter(of, false).then(() => setCardFocus((n) => n + 1))
 
   // The open chapter keeps its front matter and file time; another one (a card) is renamed on disk.
   const rename = (id: number, title: string): void => {
@@ -1143,6 +1141,7 @@ function App(): React.JSX.Element {
                     onKeepMine={keepMyPlans}
                     onMove={reorder}
                     onMoveBy={moveChapter}
+                    focus={cardFocus}
                   />
                 )}
                 {chapter && (
