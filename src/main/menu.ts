@@ -47,6 +47,8 @@ const checkboxes = new Set<CommandId>([
   'format.numbers'
 ])
 const radios = new Set<CommandId>([
+  'view.editor',
+  'view.corkboard',
   'format.paragraph',
   'format.heading1',
   'format.heading2',
@@ -237,6 +239,9 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
     ]),
     group('edit', [...editRoles(), separator, item('edit.find'), item('edit.findInBook')]),
     group('view', [
+      item('view.editor'),
+      item('view.corkboard'),
+      separator,
       item('view.binder'),
       item('view.inspector'),
       item('view.statusBar'),
@@ -285,6 +290,7 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
     group('book', [
       item('book.newChapter'),
       item('book.rename'),
+      item('book.editSynopsis'),
       item('book.moveUp'),
       item('book.moveDown'),
       separator,
@@ -325,7 +331,7 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
   ]
 }
 
-// The menu for a right click in the text, or on chapter `id` in the binder.
+// The menu for a right click in the text, or on chapter `id` in the binder or the corkboard.
 export function contextTemplate(
   state: MenuState,
   kind: 'editor' | 'chapter',
@@ -357,6 +363,7 @@ export function contextTemplate(
     })
   return [
     { ...on('navigate.goto'), label: word('openChapter') },
+    on('book.editSynopsis'),
     separator,
     on('book.rename'),
     on('book.moveUp', index > 0),

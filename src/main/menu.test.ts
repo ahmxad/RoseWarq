@@ -151,6 +151,11 @@ describe('menuTemplate', () => {
       vi.fn()
     )
     expect(find(menu, 'view.binder')).toMatchObject({ type: 'checkbox', checked: true })
+    expect(find(menu, 'view.editor')).toMatchObject({ type: 'radio', accelerator: 'CmdOrCtrl+1' })
+    expect(find(menu, 'view.corkboard')).toMatchObject({
+      type: 'radio',
+      accelerator: 'CmdOrCtrl+2'
+    })
     expect(find(menu, 'view.focus')).toMatchObject({ type: 'checkbox', checked: false })
     expect(find(menu, 'format.rtl')).toMatchObject({ type: 'radio', checked: true })
     const goto = find(menu, 'navigate.goto').submenu as Item[]
@@ -226,7 +231,20 @@ describe('contextTemplate', () => {
     const send = vi.fn<(message: CommandMessage) => void>()
     const on = state({ enabled: ['book.newChapter'], choices: chapters })
     const first = contextTemplate(on, 'chapter', 1, send)
+    expect(first.map((item) => item.id ?? item.type)).toEqual([
+      'navigate.goto',
+      'book.editSynopsis',
+      'separator',
+      'book.rename',
+      'book.moveUp',
+      'book.moveDown',
+      'separator',
+      'book.newChapter'
+    ])
     expect(first[0].label).toBe('Open Chapter')
+    expect(find(first, 'book.moveUp').label).toBe('Move Chapter Earlier')
+    ;(find(first, 'book.editSynopsis').click as () => void)()
+    expect(send).toHaveBeenCalledWith({ id: 'book.editSynopsis', arg: 1 })
     expect(find(first, 'book.moveUp').enabled).toBe(false)
     expect(find(first, 'book.moveDown').enabled).toBe(true)
     ;(find(first, 'book.rename').click as () => void)()

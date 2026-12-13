@@ -368,12 +368,13 @@ test.describe('Context menus', () => {
       .poll(() => popupItems(launched))
       .toEqual([
         ['Open Chapter', true],
+        ['Edit Synopsis', true],
         ['Rename Chapter', true],
-        ['Move Chapter Up', false],
-        ['Move Chapter Down', true],
+        ['Move Chapter Earlier', false],
+        ['Move Chapter Later', true],
         ['New Chapter', true]
       ])
-    await clickPopup(launched, 'Move Chapter Down')
+    await clickPopup(launched, 'Move Chapter Later')
     await expect.poll(chapters).toEqual([2, 1, 3])
     // The open chapter stays the third one.
     await expect(binder.getByRole('button', { name: /^03/ })).toHaveAttribute(
