@@ -1597,7 +1597,7 @@ function App(): React.JSX.Element {
                       session={sessionWords}
                       goal={settings.sessionGoal}
                       onGoal={(sessionGoal) => changeSettings({ ...settings, sessionGoal })}
-                      onOpen={goTo}
+                      onOpen={(id, scene) => (scene ? openPlace({ id, scene }) : goTo(id))}
                     />
                   )}
                   {/* Stays mounted, so a search and its results survive a look at another tab. */}
@@ -1612,7 +1612,9 @@ function App(): React.JSX.Element {
                       scenes={library.scenes}
                       search={search}
                       rebuild={rebuildIndex}
-                      onOpen={(id) => swap(() => show(book, id))}
+                      onOpen={(id, scene) =>
+                        scene ? openPlace({ id, scene }) : swap(() => show(book, id))
+                      }
                       preview={(query, options, by) => previewReplace(book, query, options, by)}
                       apply={() => applyReplace(book)}
                       readOnly={conflict}
