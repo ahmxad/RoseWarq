@@ -252,7 +252,22 @@ const en = {
   movedTo: (n: number): string => `Moved to position ${n}`,
   orderBack: (reason: string): string => `${reason} The previous chapter order is back.`,
   orderChanged:
-    'Another program changed the chapter order on disk. Close and reopen the book to see its order.'
+    'Another program changed the chapter order on disk. Close and reopen the book to see its order.',
+  corkboard: 'Corkboard',
+  showCorkboard: 'Show corkboard',
+  hideCorkboard: 'Back to the manuscript',
+  corkboardHint: 'Double-click a card to open its chapter.',
+  addSynopsis: 'Add a synopsis…',
+  cardActions: (name: string): string => `Actions for ${name}`,
+  statuses: {
+    none: 'No status',
+    planned: 'Planned',
+    writing: 'Writing',
+    revising: 'Revising',
+    done: 'Done'
+  },
+  planUnreadable: (reason: string): string =>
+    `Synopses and statuses cannot be shown or changed: ${reason}`
 }
 
 export type Strings = typeof en
@@ -502,7 +517,22 @@ const ur: Strings = {
   movedTo: (n) => `مقام ${n} پر منتقل ہو گیا`,
   orderBack: (reason) => `${reason} ابواب کی پچھلی ترتیب واپس آ گئی ہے۔`,
   orderChanged:
-    'کسی اور پروگرام نے ڈسک پر ابواب کی ترتیب بدل دی ہے۔ اس کی ترتیب دیکھنے کے لیے کتاب بند کر کے دوبارہ کھولیں۔'
+    'کسی اور پروگرام نے ڈسک پر ابواب کی ترتیب بدل دی ہے۔ اس کی ترتیب دیکھنے کے لیے کتاب بند کر کے دوبارہ کھولیں۔',
+  corkboard: 'کارک بورڈ',
+  showCorkboard: 'کارک بورڈ دکھائیں',
+  hideCorkboard: 'مسودے پر واپس',
+  corkboardHint: 'باب کھولنے کے لیے کارڈ پر دو بار کلک کریں۔',
+  addSynopsis: 'خلاصہ لکھیں…',
+  cardActions: (name) => `${name} کے اختیارات`,
+  statuses: {
+    none: 'کوئی حالت نہیں',
+    planned: 'منصوبہ بند',
+    writing: 'زیرِ تحریر',
+    revising: 'نظرِ ثانی',
+    done: 'مکمل'
+  },
+  planUnreadable: (reason) =>
+    `خلاصے اور حالتیں نہ دکھائی جا سکتی ہیں نہ بدلی جا سکتی ہیں: ${reason}`
 }
 
 export const strings: Record<UiLang, Strings> = { en, ur }

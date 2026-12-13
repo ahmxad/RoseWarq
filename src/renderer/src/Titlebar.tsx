@@ -11,9 +11,12 @@ export interface Studio {
   title: string
   chapterTitle: string
   binderOpen: boolean
+  corkboard: boolean
   inspectorOpen: boolean
   onLibrary: () => void
   onBinder: () => void
+  // Shows the corkboard, or the manuscript again.
+  onCorkboard: () => void
   onInspector: () => void
   onExport: () => void
   onFocus: () => void
@@ -153,6 +156,12 @@ function Titlebar({ uiLang, studio, focus, onExitFocus }: Props): React.JSX.Elem
                 `${studio.binderOpen ? t.hideBinder : t.showBinder} (Shift+F8)`,
                 studio.onBinder,
                 studio.binderOpen
+              )}
+              {action(
+                'cards',
+                `${studio.corkboard ? t.hideCorkboard : t.showCorkboard} (${mod}${studio.corkboard ? 1 : 2})`,
+                studio.onCorkboard,
+                studio.corkboard
               )}
               <span aria-hidden="true" className="titlebar-divider" />
             </>
