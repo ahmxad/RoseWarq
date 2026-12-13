@@ -74,10 +74,12 @@ export function Pick<T extends string>(props: {
   value: T
   options: readonly (readonly [T, string])[]
   onChange: (value: T) => void
+  // Long option names: the label above a full-width list.
+  wide?: boolean
 }): React.JSX.Element {
   const id = useId()
   return (
-    <div className={row}>
+    <div className={props.wide ? 'grid gap-1.5 text-[13px]' : row}>
       <label htmlFor={id}>{props.label}</label>
       <select
         id={id}
@@ -382,8 +384,8 @@ export function PagePanel(props: PanelProps & { onUnit: (unit: Unit) => void }):
         />
       </div>
       <h3 className={heading}>{s.margins}</h3>
-      <div className="flex items-start gap-4">
-        <div className="grid flex-1 gap-2">
+      <div className="grid gap-3">
+        <div className="grid gap-2">
           {margin('top', s.top)}
           {margin('bottom', s.bottom)}
           {margin('inside', side(true))}
@@ -776,6 +778,7 @@ export function HeadsPanel(props: PanelProps): React.JSX.Element {
       )}
       <h3 className={heading}>{s.runningHead}</h3>
       <Pick
+        wide
         label={s.runningHead}
         value={heads}
         options={[...headChoices, ...(heads === 'custom' ? ['custom' as const] : [])].map(
