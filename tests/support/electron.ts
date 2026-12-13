@@ -15,6 +15,8 @@ export interface FakeEvent {
     printToPDF: () => Promise<Uint8Array>
     send: Mock<(channel: string, ...args: unknown[]) => void>
     isDestroyed: () => boolean
+    // The edit commands a menu item can run in the page.
+    copy?: Mock<() => void>
     window?: false
   }
   senderFrame: { url: string; parent: object | null } | null
@@ -26,7 +28,8 @@ export const appEvent = (): FakeEvent => ({
   sender: {
     printToPDF: async () => new TextEncoder().encode('%PDF-'),
     send: vi.fn(),
-    isDestroyed: () => false
+    isDestroyed: () => false,
+    copy: vi.fn()
   },
   senderFrame: {
     url: `${pathToFileURL(join(__dirname, '../../src/renderer/index.html')).href}?theme=light`,
@@ -55,6 +58,9 @@ export interface FakeElectron {
   // Where each of `popups` was shown (x and y are only given for title bar menus).
   popupAt: { x?: number; y?: number }[]
   menuBarVisible: boolean | null
+  // Window and app actions run by menu items.
+  fullScreen: boolean
+  quit: Mock<() => void>
   // The window buttons' colors last set with setTitleBarOverlay, and how many times.
   overlay: { color?: string; symbolColor?: string } | null
   overlaySets: number
@@ -78,6 +84,8 @@ export function fakeElectron(): FakeElectron {
     popups: [],
     popupAt: [],
     menuBarVisible: null,
+    fullScreen: false,
+    quit: vi.fn(),
     overlay: null,
     overlaySets: 0,
     listeners: new Map(),
@@ -101,6 +109,7 @@ export function fakeElectron(): FakeElectron {
   fake.module = {
     app: {
       isPackaged: false,
+      quit: () => fake.quit(),
       getPath: (name: string) => {
         // Documents only seeds the folder picker, which tests answer themselves.
         if (name === 'documents') return '/documents'
@@ -125,6 +134,8 @@ export function fakeElectron(): FakeElectron {
           ? null
           : {
               setMenuBarVisibility: (visible: boolean) => (fake.menuBarVisible = visible),
+              isFullScreen: () => fake.fullScreen,
+              setFullScreen: (full: boolean) => (fake.fullScreen = full),
               setTitleBarOverlay: (colors: FakeElectron['overlay']) => {
                 fake.overlay = colors
                 fake.overlaySets++

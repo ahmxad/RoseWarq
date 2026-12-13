@@ -14,7 +14,8 @@ interface Props {
   onMove: (offset: -1 | 1) => void
   onAdd: () => void
   // A right click or the context menu key on chapter `id`.
-  onContextMenu: (id: number) => void
+  // At x, y in the page.
+  onContextMenu: (id: number, x: number, y: number) => void
   width: number
   onWidth: (width: number) => void
 }
@@ -102,7 +103,7 @@ function Sidebar(props: Props): React.JSX.Element {
                     onKeyDown={(e) => active && onRowKey(e, index)}
                     onContextMenu={(e) => {
                       e.preventDefault()
-                      props.onContextMenu(id)
+                      props.onContextMenu(id, e.clientX, e.clientY)
                     }}
                   >
                     <span

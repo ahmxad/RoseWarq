@@ -87,6 +87,17 @@ export interface MenuState {
   >
 }
 
+// One item of a menu the page draws (Windows and Linux): main's menu as plain data. `label` keeps
+// its `&` before an access key; `keys` is written as in the command list ("Mod+S").
+export interface MenuNode {
+  label: string
+  type?: 'separator' | 'checkbox' | 'radio'
+  enabled: boolean
+  checked?: boolean
+  keys?: string
+  submenu?: MenuNode[]
+}
+
 export type ExportKind = 'pdf' | 'docx' | 'epub'
 
 export interface Api {
@@ -157,12 +168,20 @@ export interface Api {
   menu: {
     // Rebuilds the menu bar when anything in it changed.
     setState: (state: MenuState) => Promise<void>
-    // Shows a context menu for the text, or for the chapter `id` in the binder; or, for a title
-    // bar button, a group of the menu bar ('all' for every group) at x, y in the page.
+    // A context menu for the text, or for the chapter `id` in the binder; or, for a title bar
+    // button, a group of the menu bar ('all' for every group); at x, y in the page. macOS shows
+    // it natively (undefined); elsewhere the page draws the nodes and sends a pick to `click`.
     popup: {
-      (kind: 'editor' | 'chapter', id?: number): Promise<void>
-      (kind: 'bar', group: Group | 'all', x: number, y: number): Promise<void>
+      (
+        kind: 'editor' | 'chapter',
+        id: number | undefined,
+        x: number,
+        y: number
+      ): Promise<MenuNode[] | undefined>
+      (kind: 'bar', group: Group | 'all', x: number, y: number): Promise<MenuNode[] | undefined>
     }
+    // Runs the item at `path` (indices into the nodes and their submenus) of the last popup.
+    click: (path: number[]) => Promise<void>
     // Calls `run` for each menu command; returns the function that stops it.
     onCommand: (run: (message: CommandMessage) => void) => () => void
   }

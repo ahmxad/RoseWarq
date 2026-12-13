@@ -1,14 +1,14 @@
 import type { MenuItemConstructorOptions as Item } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import type { CommandMessage } from '../shared/commands'
-import type { MenuState } from '../shared/types'
+import type { MenuNode, MenuState } from '../shared/types'
 
 const electron = await vi.hoisted(() =>
   import('../../tests/support/electron').then((m) => m.fakeElectron())
 )
 vi.mock('electron', () => electron.module)
 
-const { contextTemplate, menuTemplate, registerMenuHandlers, validMenuState } =
+const { contextTemplate, menuTemplate, registerMenuHandlers, toNodes, validMenuState } =
   await import('./menu')
 const { overlayColors } = await import('./window')
 
@@ -273,11 +273,17 @@ describe('menu IPC', () => {
     expect(event.sender.send).toHaveBeenCalledWith('command', { id: 'file.save' })
   })
 
-  it('shows context menus only for the text and for chapters of the book', async () => {
-    await electron.invoke('menu:state', { choices: chapters })
-    await electron.invoke('menu:popup', 'editor')
-    await electron.invoke('menu:popup', 'chapter', 4)
-    expect(electron.popups).toHaveLength(2)
+  it('serves context menus only for the text and for chapters of the book, to the page', async () => {
+    await electron.invoke('menu:state', { choices: chapters, enabled: ['format.bold'] })
+    const text = await electron.invoke<MenuNode[]>('menu:popup', 'editor', undefined, 5, 6)
+    expect(text).toEqual(
+      toNodes(
+        contextTemplate(state({ enabled: ['format.bold'] }), 'editor', undefined, vi.fn()),
+        'linux'
+      )
+    )
+    const chapter = await electron.invoke<MenuNode[]>('menu:popup', 'chapter', 4, 0, 0)
+    expect(chapter[0].label).toBe('Open Chapter')
     for (const [kind, id] of [
       ['chapter', 9],
       ['chapter', '4'],
@@ -286,20 +292,22 @@ describe('menu IPC', () => {
     ]) {
       await expect(electron.invoke('menu:popup', kind, id)).rejects.toThrow('Unknown context menu')
     }
-    expect(electron.popups).toHaveLength(2)
+    // Windows and Linux draw them in the page, never natively.
+    expect(electron.popups).toHaveLength(0)
   })
 
-  it('shows a group of the menu bar under a title bar button, and nothing else', async () => {
-    electron.popups.length = 0
-    electron.popupAt.length = 0
+  it('serves a group of the menu bar for a title bar button, and nothing else', async () => {
     await electron.invoke('menu:state', { enabled: ['file.open'] })
-    await electron.invoke('menu:popup', 'bar', 'file', 10.4, 36)
-    expect(find(electron.popups[0], 'file.open').enabled).toBe(true)
-    expect(electron.popupAt[0]).toEqual({ x: 10, y: 36 })
-    await electron.invoke('menu:popup', 'bar', 'help', 0, 0)
-    expect(all(electron.popups[1]).some((item) => item.role === 'about')).toBe(true)
-    await electron.invoke('menu:popup', 'bar', 'all', 0, 36)
-    expect(electron.popups[2].map((item) => item.label)).toEqual(
+    const file = await electron.invoke<MenuNode[]>('menu:popup', 'bar', 'file', 10.4, 36)
+    expect(file.find((node) => node.label === 'Open Book…')).toEqual({
+      label: 'Open Book…',
+      enabled: true,
+      keys: 'Mod+O'
+    })
+    const help = await electron.invoke<MenuNode[]>('menu:popup', 'bar', 'help', 0, 0)
+    expect(help.map((node) => node.label)).toEqual(['Keyboard Shortcuts', 'About RoseWarq'])
+    const every = await electron.invoke<MenuNode[]>('menu:popup', 'bar', 'all', 0, 36)
+    expect(every.map((node) => node.label)).toEqual(
       menuTemplate(state(), false, () => {}).map((item) => item.label)
     )
     for (const args of [
@@ -314,6 +322,101 @@ describe('menu IPC', () => {
     ]) {
       await expect(electron.invoke('menu:popup', 'bar', ...args)).rejects.toThrow('Unknown menu')
     }
-    expect(electron.popups).toHaveLength(3)
+    expect(electron.popups).toHaveLength(0)
+  })
+
+  it('runs the picked item of the menu shown last, once, and refuses anything else', async () => {
+    const event = (await import('../../tests/support/electron')).appEvent()
+    await electron.invokeFrom(event, 'menu:state', { enabled: ['file.open', 'tools.palette'] })
+    // File › Open Book…, then nothing more from that menu.
+    await electron.invokeFrom(event, 'menu:popup', 'bar', 'file', 0, 0)
+    await electron.invokeFrom(event, 'menu:click', [1])
+    expect(event.sender.send).toHaveBeenCalledWith('command', { id: 'file.open' })
+    await expect(electron.invokeFrom(event, 'menu:click', [1])).rejects.toThrow('Unknown menu item')
+
+    // Disabled items, separators, submenus and paths that are not there.
+    for (const path of [
+      [0],
+      [3],
+      [8],
+      [8, 9],
+      [-1],
+      [1.5],
+      ['1'],
+      [],
+      [1, 0, 0, 0, 0],
+      null,
+      'x'
+    ]) {
+      await electron.invokeFrom(event, 'menu:popup', 'bar', 'file', 0, 0)
+      await expect(electron.invokeFrom(event, 'menu:click', path), String(path)).rejects.toThrow(
+        'Unknown menu item'
+      )
+    }
+    expect(event.sender.send).toHaveBeenCalledTimes(1)
+
+    // A choice in a submenu sends its value; roles run in the page or the window.
+    await electron.invokeFrom(event, 'menu:state', {
+      enabled: ['view.theme'],
+      choices: { 'view.theme': { items: [{ value: 'dark', label: 'Midnight' }] } }
+    })
+    const all = await electron.invokeFrom<MenuNode[]>(event, 'menu:popup', 'bar', 'all', 0, 0)
+    const view = all.findIndex((node) => node.label === '&View')
+    const theme = all[view].submenu!.findIndex((node) => node.label === 'Theme')
+    await electron.invokeFrom(event, 'menu:click', [view, theme, 0])
+    expect(event.sender.send).toHaveBeenLastCalledWith('command', { id: 'view.theme', arg: 'dark' })
+    const full = all[view].submenu!.findIndex((node) => node.label === 'Full Screen')
+    expect(all[view].submenu![full].keys).toBe('F11')
+    await electron.invokeFrom(event, 'menu:popup', 'bar', 'all', 0, 0)
+    await electron.invokeFrom(event, 'menu:click', [view, full])
+    expect(electron.fullScreen).toBe(true)
+    const text = await electron.invokeFrom<MenuNode[]>(
+      event,
+      'menu:popup',
+      'editor',
+      undefined,
+      0,
+      0
+    )
+    const copy = text.findIndex((node) => node.label === 'Copy')
+    expect(text[copy].keys).toBe('Mod+C')
+    await electron.invokeFrom(event, 'menu:click', [copy])
+    expect(event.sender.copy).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('toNodes', () => {
+  it('keeps labels, access keys, checks, disabled items, keys and submenus', () => {
+    const nodes = toNodes(
+      menuTemplate(
+        state({ enabled: ['format.bold', 'format.ltr'], checked: ['format.bold'] }),
+        false,
+        vi.fn()
+      ),
+      'linux'
+    )
+    const format = nodes.find((node) => node.label === 'F&ormat')!.submenu!
+    expect(format.find((node) => node.label === 'Bold')).toEqual({
+      label: 'Bold',
+      enabled: true,
+      type: 'checkbox',
+      checked: true,
+      keys: 'Mod+B'
+    })
+    expect(format.find((node) => node.label === 'Italic')).toMatchObject({
+      enabled: false,
+      checked: false
+    })
+    expect(format.find((node) => node.type === 'separator')).toEqual({
+      label: '',
+      type: 'separator',
+      enabled: false
+    })
+    const direction = format.find((node) => node.label === 'Paragraph Direction')!
+    expect(direction.submenu![0]).toMatchObject({ type: 'radio', enabled: true })
+    const file = (platform: NodeJS.Platform): MenuNode[] =>
+      toNodes(menuTemplate(state(), false, vi.fn()), platform)[0].submenu!
+    expect(file('linux').at(-1)).toMatchObject({ label: 'Quit RoseWarq', keys: 'Mod+Q' })
+    expect(file('win32').at(-1)).not.toHaveProperty('keys')
   })
 })
