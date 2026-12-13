@@ -480,8 +480,8 @@ const en = {
     showing: 'Showing',
     oddPreview: 'Odd page',
     evenPreview: 'Even page',
-    frameLabel: (name: string): string =>
-      `Text frame ${name}. Arrow keys move it, Shift for 10 mm.`,
+    frameLabel: (name: string, text: string): string =>
+      `Text frame ${name}: ${text}. Arrow keys move it, Shift for 10 mm.`,
     resize: 'Resize',
     exceptions: 'Page exceptions',
     exceptionsHint: 'One page of a chapter with another layout. Kept with that chapter.',
@@ -522,7 +522,17 @@ const en = {
       missingFont: (font: string): string => `The font ${font} is not loaded; another is used.`
     },
     exportAs: 'Export',
-    deletedChapter: 'a removed chapter'
+    deletedChapter: 'a removed chapter',
+    // The names RoseWarq gives its own layouts and frames, as the settings file stores them.
+    builtIn: {
+      Body: 'Body',
+      'Chapter opening': 'Chapter opening',
+      Blank: 'Blank',
+      'Page number': 'Page number',
+      'Running head': 'Running head',
+      'Even head': 'Even head',
+      'Odd head': 'Odd head'
+    } as Record<string, string>
   }
 }
 
@@ -988,7 +998,8 @@ const ur: Strings = {
     showing: 'دکھا رہے ہیں',
     oddPreview: 'طاق صفحہ',
     evenPreview: 'جفت صفحہ',
-    frameLabel: (name) => `متن کا خانہ ${name}۔ تیر کے بٹن اسے ہلاتے ہیں، شفٹ کے ساتھ 10 ملی میٹر۔`,
+    frameLabel: (name, text) =>
+      `متن کا خانہ ${name}: ${text}۔ تیر کے بٹن اسے ہلاتے ہیں، شفٹ کے ساتھ 10 ملی میٹر۔`,
     resize: 'سائز بدلیں',
     exceptions: 'صفحوں کی استثنائیں',
     exceptionsHint: 'کسی باب کا ایک صفحہ دوسرے خاکے کے ساتھ۔ اسی باب کے ساتھ رہتا ہے۔',
@@ -1023,7 +1034,16 @@ const ur: Strings = {
       missingFont: (font) => `فونٹ ${font} لوڈ نہیں ہوا؛ دوسرا استعمال ہو رہا ہے۔`
     },
     exportAs: 'برآمد',
-    deletedChapter: 'ہٹایا گیا باب'
+    deletedChapter: 'ہٹایا گیا باب',
+    builtIn: {
+      Body: 'متن',
+      'Chapter opening': 'باب کا آغاز',
+      Blank: 'خالی',
+      'Page number': 'صفحہ نمبر',
+      'Running head': 'صفحے کی سرخی',
+      'Even head': 'جفت صفحے کی سرخی',
+      'Odd head': 'طاق صفحے کی سرخی'
+    }
   }
 }
 
@@ -1035,3 +1055,6 @@ export const mod = navigator.userAgent.includes('Mac') ? '⌘' : 'Ctrl+'
 export const StringsContext = createContext<Strings>(en)
 
 export const useStrings = (): Strings => useContext(StringsContext)
+
+// A layout's or frame's name in the interface language while it is still the name RoseWarq gave it.
+export const shownName = (name: string, t: Strings): string => t.studio.builtIn[name] ?? name

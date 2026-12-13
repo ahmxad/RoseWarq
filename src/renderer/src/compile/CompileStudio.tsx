@@ -8,7 +8,7 @@ import {
 } from '../../../shared/compile'
 import type { Book, ExportKind } from '../../../shared/types'
 import { errorText } from '../errors'
-import { useStrings } from '../strings'
+import { shownName, useStrings } from '../strings'
 import Icon from '../ui/Icon'
 import { compose, type CompileWarning, type Composition } from './compose'
 import Designer from './Designer'
@@ -180,7 +180,7 @@ function CompileStudio(props: Props): React.JSX.Element {
         return s.warning.blank(w.count)
       case 'frameOverflow':
       case 'frameOutside':
-        return s.warning[w.code](w.frame, page)
+        return s.warning[w.code](shownName(w.frame, t), page)
       case 'missingField':
         return s.warning.missingField(
           s.fieldNames[w.field as keyof typeof s.fieldNames] ?? w.field,
