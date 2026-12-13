@@ -640,7 +640,8 @@ body,
   top: calc(50% - 0.2rem);
   width: 0.3rem;
   height: 0.3rem;
-  border-inline-end: 1.5px solid currentColor;
+  /* Physical sides: a chevron points down in both directions. */
+  border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   rotate: 45deg;
   pointer-events: none;
