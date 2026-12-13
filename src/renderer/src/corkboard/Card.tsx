@@ -37,6 +37,8 @@ interface Props {
 
 // The language a planning text is set in: Urdu in Nastaliq with room for its stacks.
 const textLang = (text: string): 'ur' | 'en' => (firstStrongDir(text) === 'rtl' ? 'ur' : 'en')
+// Any Arabic-script letter: the lines need Nastaliq's height even when the text starts in English.
+const nastaliq = (text: string): boolean | undefined => /\p{Script=Arabic}/u.test(text) || undefined
 
 // One chapter on the corkboard. The title button is the card's one stop for the arrow keys; Tab
 // goes on to the selected card's synopsis, status and menu.
@@ -138,6 +140,7 @@ function Card(props: Props): React.JSX.Element {
           autoFocus
           className="card-synopsis card-synopsis-input card-text"
           lang={textLang(plan.synopsis)}
+          data-nastaliq={nastaliq(plan.synopsis)}
           aria-label={t.synopsisOf(name)}
           placeholder={t.addSynopsis}
           defaultValue={plan.synopsis}
@@ -158,6 +161,7 @@ function Card(props: Props): React.JSX.Element {
           type="button"
           className={`card-synopsis card-text ${plan.synopsis ? '' : 'card-empty'}`}
           lang={plan.synopsis ? textLang(plan.synopsis) : undefined}
+          data-nastaliq={nastaliq(plan.synopsis)}
           tabIndex={stop}
           disabled={readOnly}
           aria-label={plan.synopsis ? t.editSynopsis : undefined}

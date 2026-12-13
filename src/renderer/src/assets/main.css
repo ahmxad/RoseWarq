@@ -674,9 +674,13 @@ body,
 }
 .card-text[lang='ur'] {
   font-family: var(--font-ur);
+}
+.card-text[lang='ur'],
+.card-text[data-nastaliq] {
   line-height: 2.1;
 }
-.card-synopsis[lang='ur'] > span {
+.card-synopsis[lang='ur'] > span,
+.card-synopsis[data-nastaliq] > span {
   -webkit-line-clamp: 4;
 }
 .card-footer {
