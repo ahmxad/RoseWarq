@@ -165,6 +165,7 @@ prints the median. Compare only runs on the same machine, with the same build ty
 | After M12, same machine, median of 3 (289 291 289 / 301 308 306) | 118.3 MiB | 95.6 MiB | 289 MiB | 306 MiB |
 | Same day: before M12 and after M12, alternating, from `/home` (308 309 308 / 304 302 302) | | | | 308 / 302 MiB |
 | After M13, same machine, median of 3 (290 293 293 / 235 287 286; book in `/tmp`) | 118.3 MiB | 95.6 MiB | 293 MiB | 286 MiB |
+| After the Compile Studio, same machine, median of 3 (182 274 274 / 287 287 289; book in `/tmp`) | 118.3 MiB | 95.7 MiB | 274 MiB | 287 MiB |
 
 The M12 rise against the M11 row is the machine, not the code: the commit before M12, measured
 alternately with M12 on the same day and from the same disk, uses as much or more. The same build
