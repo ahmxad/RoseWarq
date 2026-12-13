@@ -11,10 +11,10 @@ platform-only failure cannot reach a release unnoticed. The writer's files come 
 | Integration | `tests/integration/` | Vitest `integration` | Main-process modules on real temp folders and a real SQLite index, through their IPC handlers: book lifecycle, atomic saves under injected disk failures, settings files, search index, export writes, removing a recent book and moving a book to the Trash. |
 | Contract | `tests/contract/` | Vitest `contract` | Promises that must not change by accident: `book.json` v1, chapter files and the `<!-- rw lang=xx dir=… -->` marker (a golden book compared byte for byte), the preload API equal to main's IPC handlers, DOCX and EPUB contents. |
 | Security | `tests/security/` | Vitest `security` | Hostile paths and symlinks, hostile IPC arguments, odd Unicode and malformed files, and the config lines (fuses, CSP, sandbox) that must stay. |
-| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes (also with the inspector open), refusing a too-deep chapter, the application menu (clicked in main), command palette, shortcuts reference and context menus; M12: chapter and book find and replace, notes, outline, inspector tabs and resize, quick open, session goal and typewriter mode; M13: snapshots (take, compare, restore, undo, delete, restart) and import (preview, retitle, reorder, skip, sources unchanged); the welcome screen: default and chosen English font, recent-book menu by mouse and keyboard, Remove from Recent, Delete Book (cancel, Trash, failure, missing folder, the book that was open), themes × languages × narrow width; the corkboard: cards, synopsis and status kept across a restart, drag and Alt+arrow reorder in English and Urdu, the card menu, New Chapter and rename on a card, an order or planning changed by another program, a damaged planning file, widths down to 720 px. |
+| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes (also with the inspector open), refusing a too-deep chapter, the application menu (clicked in main), command palette, shortcuts reference and context menus; M12: chapter and book find and replace, notes, outline, inspector tabs and resize, quick open, session goal and typewriter mode; M13: snapshots (take, compare, restore, undo, delete, restart) and import (preview, retitle, reorder, skip, sources unchanged); the welcome screen: default and chosen English font, recent-book menu by mouse and keyboard, Remove from Recent, Delete Book (cancel, Trash, failure, missing folder, the book that was open), themes × languages × narrow width; the corkboard: cards, synopsis and status kept across a restart, drag and Alt+arrow reorder in English and Urdu, the card menu, New Chapter and rename on a card, an order or planning changed by another program, a damaged planning file, widths down to 720 px; the Compile Studio: every tab, settings kept across leaving the Studio and a restart, only the last of two quick changes shown, a damaged `compile.json` kept until Reset, a frame nudged and dragged, running heads exported to PDF with the preview's page count, the export dialog's format notes; compiled PDFs read back with poppler (page size, roman and arabic numbers, odd-page chapters, blank pages, running heads, Urdu digits). |
 | E2E tags | `@smoke`, `@security`, `@a11y` | Playwright `--grep` | Smoke: launch, write, save, reopen. Security: sandbox, isolation, no Node, CSP, no navigation or network. A11y: axe-core (WCAG 2.2 AA tags) and keyboard focus. |
 | Stress | `tests/stress/` | Vitest `stress` | 200,000-word and 300-chapter books, 200 quick saves, 50 book switches; 300 snapshots, planning for 300 chapters, 50k-word diff and restore, Replace All with snapshots, 5 MiB and 20-file imports. Prints timings, no limits. |
-| Performance | `e2e/perf.spec.ts`, `scripts/measure.sh` | Playwright `perf`, shell | App timings on the 50,000-word book and the corkboard on a 300-chapter book; installer size and memory (PSS). Reported, not judged. |
+| Performance | `e2e/perf.spec.ts`, `scripts/measure.sh` | Playwright `perf`, shell | App timings on the 50,000-word book (with the Compile Studio's first layout, a frame change and a page-size change) and the corkboard on a 300-chapter book; installer size and memory (PSS). Reported, not judged. |
 
 Shared helpers live in `tests/support/`:
 `tempDir()` (a folder removed when the test ends, also on failure), `fakeElectron()` (stands in
@@ -94,6 +94,10 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 | Malformed `book.json`, chapters, settings | `book-format.test.ts`, `book-lifecycle.test.ts`, `settings.test.ts`, `documents.test.ts` (never rewritten) |
 | Stale or broken search index | `search.test.ts` (changed, removed, unreadable chapters; deleted and garbage index files) |
 | Broken exports | `exports.test.ts` (DOCX XML, EPUB package); E2E `export.spec.ts` (PDF, DOCX, EPUB from the app); nightly EPUBCheck |
+| Compiled pages wrong: missing or repeated text, wrong numbers, frames on the wrong side | `pages.test.ts` (numbering styles, restarts, odd starts and blank pages, hidden numbers, overrides), `layouts.test.ts` (frame boxes for every anchor and side, LTR and RTL binding, fields, snapping, units, dragging back to x and y), `quick.test.ts`; E2E `compile.spec.ts` (every paragraph marker once and in order in the PDF, chapter starts against the contents, numbers per section, running heads on odd body pages only, Urdu digits) |
+| Preview and PDF disagreeing, or an old compile shown | ADR 0001: the PDF prints the preview's own page elements; E2E `compile.spec.ts` (PDF page count equals the preview's; two quick changes leave only the last pages) |
+| Compile settings lost, overwritten or damaged | `compile.test.ts` shared (every bad value takes its default; unique ids; limits) and integration (`.rosewarq/compile.json` only; another program's change refused; a damaged or newer file never written; Reset only when asked; presets in the profile, imported and exported through the dialogs); `paths.test.ts`, `ipc-input.test.ts`; E2E `compile.spec.ts` (restart, damaged file) |
+| DOCX or EPUB not following the settings | `exports.test.ts` (page size, gutter and mirrored margins, section numbering and odd-page starts, frames in headers and footers with PAGE fields, title page, copyright and contents field; EPUB author, matter pages in reading order, landmarks, typography); E2E `export.spec.ts`; EPUBCheck |
 | Renderer reaching Node or arbitrary IPC | `preload-ipc.test.ts`, `packaging-config.test.ts`, E2E `security.spec.ts` |
 | Fonts missing offline | E2E checks Nastaliq is loaded (`document.fonts`); `check-package.sh` checks the packaged fonts and licenses |
 | A command that runs twice, on the wrong chapter or while disabled | `commands.test.ts` (one shortcut each, physical keys for an Urdu layout), `useCommands.test.ts`, `menu.test.ts` (shown, not registered, accelerators; context menus name their chapter; a pick in the page's menu runs once, only from the menu shown last); E2E `menu.spec.ts` (context menus: Bold, direction, chapter actions, Copy and Paste) |
@@ -182,6 +186,20 @@ show how much they vary; shared CI runners are too noisy for small memory differ
 | Read / prepare a 5 MiB text file for the preview | 59 / 3355 |
 | Prepare 20 mixed files (≈1.4 MiB), import 21 chapters, index them | 2462 / 120 / 796 |
 
+### Compile Studio timings (`perf.spec.ts`, this machine, 2026-12-13)
+
+The 50,000-word Urdu book, A4 defaults, 260 pages. Each time is from the action to the page count
+shown, including the 250 ms the Studio waits for more changes.
+
+| Work | ms |
+|---|---|
+| Open the Studio: every page laid out | 5939 |
+| Move the page number (the text is not laid out again) | 1430 |
+| Change the page size to A5 (every page laid out again) | 9068 |
+
+Laying out text is about 35 ms a page of Nastaliq. The compile gives the window back between
+chapters; a newer change stops an older compile there. The preview lays out only the pages in view.
+
 Preparing 5 MiB takes about 3 s while the window waits, so a batch stops at 10 MiB (a 100,000-word
 novel is about 1 MiB); one file stops at 5 MiB.
 
@@ -245,6 +263,16 @@ The IPC sender check follows Electron's security checklist. The page is the `fil
   desktop's global menu panel (KDE on X11) does not show it a second time.
 - Dialog backdrops dim the page but not the window buttons over its corner.
 - axe runs in its legacy mode, because its default mode opens a page, which Electron forbids.
+- Chromium rounds a PDF page's size to about 0.2 mm (A5 prints as 420 × 594.96 pt); the compile
+  tests allow 1 pt.
+- DOCX follows the compile settings only as far as Word can (the Studio lists what is left out):
+  `{pages}` counts the whole document, frames lose backgrounds and borders, inserted blank pages
+  show Word's headers, Urdu page numbers are written 1, 2, 3, page exceptions are dropped and
+  right-to-left books bind on the left. The contents field is filled when Word opens the file;
+  LibreOffice shows it after Tools → Update. DOCX is checked as XML and, by hand, in LibreOffice.
+- EPUB is reflowable: page size, margins, numbers, headers and frames are left out by design.
+- The compile has been run on Linux only; Windows and macOS print through the same Chromium code
+  but are not yet checked by eye.
 - Screenshots at 1280×720, 1366×768, 1920×1080, 1024 and 760 px wide are attached to the
   layout test for people to look at; they are not compared, as fonts render differently per OS.
 
@@ -309,6 +337,13 @@ reviewed by a native speaker.
 | PDF opens in a real PDF reader; Nastaliq and RTL correct | | | | | |
 | DOCX opens in LibreOffice and Microsoft Word, right to left | | | | | |
 | EPUB passes EPUBCheck; RTL in Calibre / Apple Books | | | | | |
+| **Compile Studio** | | | | | |
+| Preview and printed PDF match page for page (English, Urdu, mixed, facing) | | | | | |
+| Roman front matter, arabic chapters, chapters on odd pages with blank pages | | | | | |
+| Running heads mirror on facing pages; none on chapter openings | | | | | |
+| A frame dragged, resized, nudged and typed into lands where shown | | | | | |
+| Presets apply, save, export and import between profiles | | | | | |
+| DOCX from the Studio in Word: headers, page numbers, sections, contents | | | | | |
 | Language and direction metadata in the exported files | | | | | |
 | **Platforms** | | | | | |
 | Linux (AppImage, deb) | | | | | |
