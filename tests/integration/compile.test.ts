@@ -8,6 +8,7 @@ import {
   listPresets,
   readCompile,
   removePreset,
+  resetCompile,
   savePreset,
   writeCompile
 } from '../../src/main/compile'
@@ -70,6 +71,15 @@ describe('Given a book', () => {
       await expect(writeCompile(root, changed(), mtimeMs)).rejects.toThrow(/JSON|formatVersion/)
       expect(await readFile(compileFile(root), 'utf8')).toBe(text)
     }
+  })
+
+  it('is reset to the defaults over a damaged file only when asked', async () => {
+    const root = await tempDir()
+    await createTestBook(root)
+    await import('fs/promises').then((fs) => fs.mkdir(join(root, '.rosewarq')))
+    await writeFile(compileFile(root), '{"formatVersion":1,')
+    const mtime = await resetCompile(root)
+    expect(await readCompile(root)).toEqual({ file: compileDefaults, mtime })
   })
 
   it('writes only whole, valid settings', async () => {

@@ -206,4 +206,5 @@ export function registerBookHandlers(): void {
   // Nor are compile settings: they shape the exports, not the text.
   handle('book:readCompile', compile.readCompile)
   handle('book:writeCompile', compile.writeCompile)
+  handle('book:resetCompile', compile.resetCompile)
 }
