@@ -8,10 +8,10 @@ platform-only failure cannot reach a release unnoticed. The writer's files come 
 | Layer | Where | Runner | What it proves |
 |---|---|---|---|
 | Unit | `src/**/*.test.ts`, next to the code | Vitest `unit` | Pure logic: direction, word count, search folding, Markdown, front matter, settings, autosave queue. Includes the original `bookFiles.test.ts` (real temp folders). |
-| Integration | `tests/integration/` | Vitest `integration` | Main-process modules on real temp folders and a real SQLite index, through their IPC handlers: book lifecycle, atomic saves under injected disk failures, settings files, search index, export writes. |
+| Integration | `tests/integration/` | Vitest `integration` | Main-process modules on real temp folders and a real SQLite index, through their IPC handlers: book lifecycle, atomic saves under injected disk failures, settings files, search index, export writes, removing a recent book and moving a book to the Trash. |
 | Contract | `tests/contract/` | Vitest `contract` | Promises that must not change by accident: `book.json` v1, chapter files and the `<!-- rw lang=xx dir=… -->` marker (a golden book compared byte for byte), the preload API equal to main's IPC handlers, DOCX and EPUB contents. |
 | Security | `tests/security/` | Vitest `security` | Hostile paths and symlinks, hostile IPC arguments, odd Unicode and malformed files, and the config lines (fuses, CSP, sandbox) that must stay. |
-| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes (also with the inspector open), refusing a too-deep chapter, the application menu (clicked in main), command palette, shortcuts reference and context menus; M12: chapter and book find and replace, notes, outline, inspector tabs and resize, quick open, session goal and typewriter mode; M13: snapshots (take, compare, restore, undo, delete, restart) and import (preview, retitle, reorder, skip, sources unchanged). |
+| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes (also with the inspector open), refusing a too-deep chapter, the application menu (clicked in main), command palette, shortcuts reference and context menus; M12: chapter and book find and replace, notes, outline, inspector tabs and resize, quick open, session goal and typewriter mode; M13: snapshots (take, compare, restore, undo, delete, restart) and import (preview, retitle, reorder, skip, sources unchanged); the welcome screen: default and chosen English font, recent-book menu by mouse and keyboard, Remove from Recent, Delete Book (cancel, Trash, failure, missing folder, the book that was open), themes × languages × narrow width. |
 | E2E tags | `@smoke`, `@security`, `@a11y` | Playwright `--grep` | Smoke: launch, write, save, reopen. Security: sandbox, isolation, no Node, CSP, no navigation or network. A11y: axe-core (WCAG 2.2 AA tags) and keyboard focus. |
 | Stress | `tests/stress/` | Vitest `stress` | 200,000-word and 300-chapter books, 200 quick saves, 50 book switches; 300 snapshots, 50k-word diff and restore, Replace All with snapshots, 5 MiB and 20-file imports. Prints timings, no limits. |
 | Performance | `e2e/perf.spec.ts`, `scripts/measure.sh` | Playwright `perf`, shell | App timings on the 50,000-word book; installer size and memory (PSS). Reported, not judged. |
@@ -28,7 +28,9 @@ Rules for new tests:
   replaces `dialog.showOpenDialog`/`showSaveDialog` in the main process for that run; the app has no
   test switch), native menus (E2E clicks the real application menu item in main; on macOS it replaces
   `Menu.popup` to record a context menu; on Windows and Linux the page draws the title bar's and
-  the context menus, and E2E uses them like a writer) and, in the atomic-save test, one failing disk step.
+  the context menus, and E2E uses them like a writer), the system Trash (`shell.trashItem` moves the
+  book into a test folder, or fails; `answerTrash()`), `shell.showItemInFolder` and, in the
+  atomic-save test, one failing disk step.
 - No sleeps to wait for a save: wait for the chapter file to contain the text (`savedChapter()`)
   or for an element. The one exception proves that a navigation does *not* happen.
 - Every test gets its own temp folders and app profile; never a real userData or book folder.
@@ -38,10 +40,10 @@ Rules for new tests:
 
 | Command | Runs | Needs a build |
 |---|---|---|
-| `npm test` | unit + integration + contract + security, 298 tests (about 15 s) | no |
+| `npm test` | unit + integration + contract + security, 314 tests (about 15 s) | no |
 | `npm run test:unit` / `test:integration` / `test:contract` | one Vitest group | no |
 | `npm run test:coverage` | `npm test` with V8 coverage → `coverage/` (text, HTML, LCOV); fails under the thresholds | no |
-| `npm run test:e2e` | every E2E test except performance, 58 tests (about 6 min) | builds `out/` |
+| `npm run test:e2e` | every E2E test except performance, 71 tests (about 5 min) | builds `out/` |
 | `npm run test:smoke` | E2E `@smoke` only | builds `out/` |
 | `npm run test:security` | Vitest security + E2E `@security` | builds `out/` |
 | `npm run test:accessibility` | E2E `@a11y` | builds `out/` |
@@ -106,6 +108,8 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 | Snapshots in the binder, counts, search or exports | `snapshots.test.ts` (`openBook` unchanged), `search.test.ts`, E2E `snapshots.spec.ts` (binder, word count), `export.spec.ts` (DOCX, EPUB, PDF pages) |
 | Import overwriting or losing text | `import.test.ts` (ids skip listed and unlisted chapter files, notes and snapshot folders; a failed write leaves `book.json` and removes only its own files; limits; encodings), `importFile.test.ts` (Markdown kept verbatim when the editor cannot keep it; text that looks like Markdown stays text; differences reported); E2E `import.spec.ts` (sources byte for byte) |
 | Title bar covering, dragging or duplicating things (Window Controls Overlay) | `window.test.ts` (frame options per platform; button colors equal the `main.css` tokens); `menu.test.ts` (title bar groups served from the one menu as data: labels, keys, checks, disabled items, submenus; odd groups and coordinates refused; no in-window menu bar; button colors follow theme and focus mode); E2E `titlebar.spec.ts` (menus under their buttons, Alt + letter by physical key, ↑ ↓ Home End, letters, submenus, ← → to the next group, hover, disabled items, clicks outside, focus given back, inside the window at 760 px and in a corner, mirrored in Urdu), `accessibility.spec.ts` (axe on open menus, Paper and Midnight, English and Urdu), `menu.spec.ts`, `focus.spec.ts` |
+| Delete Book trashing the wrong folder, or half a book | `recent-books.test.ts` (whole folder with chapters, notes, assets and snapshots moves together; only after that the entry and index go; a Trash failure, a missing folder, a path not in the list, a relative path, a symlinked book, a non-book folder and a folder that is or holds home are refused with nothing moved; the open book is let go); `menu.test.ts` (Delete disabled for a book that cannot be read); E2E `welcome.spec.ts` (Cancel, Escape and Enter keep the book) |
+| Remove from Recent touching files | `recent-books.test.ts`, E2E `welcome.spec.ts` (folder tree unchanged, also after restart) |
 | Platform differences | the whole Vitest suite on 3 OSes; smoke on Windows and macOS each PR; full E2E on 3 OSes nightly |
 
 ## Coverage
@@ -327,5 +331,6 @@ reviewed by a native speaker.
 | GNOME and XFCE: buttons, drag and resize | | | | | |
 | Alt + underlined letter opens a menu; ← → move along the bar (English and Urdu) | | | | | |
 | Windows/Linux menus: themed in Paper, Sepia, Midnight; a screen reader (NVDA, Orca) reads items, checks and submenus | | | | | |
+| Delete Book on each OS: the book appears in the system Trash (Recycle Bin, Finder Trash, desktop Trash) and restores intact | | | | | |
 | Error messages say what happened and what to do | | | | | |
 | 200 % text zoom: nothing cut off | | | | | |
