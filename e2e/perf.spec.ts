@@ -85,6 +85,30 @@ test('timings on a 50,000-word book', async ({ launch, work }, testInfo) => {
     await expect(page.getByRole('search').getByRole('status')).toHaveText(/ of /)
   })
 
+  await page.keyboard.press('Escape')
+
+  // The Compile Studio lays out every page of the book; a frame change reuses the flowed text.
+  const count = page.getByText(/^\d+ of \d+$/)
+  const laidOut = async (): Promise<void> => {
+    await expect(page.getByText('Laying out pages…')).toHaveCount(0, { timeout: 120_000 })
+    await expect(count).toBeVisible()
+  }
+  await time('compile studio, every page laid out', async () => {
+    await page.keyboard.press('ControlOrMeta+3')
+    await laidOut()
+  })
+  timings['compile studio, pages'] = Number(/of (\d+)/.exec((await count.textContent())!)![1])
+  await page.getByRole('tab', { name: 'Headers & numbers' }).click()
+  await time('compile studio, page number moved', async () => {
+    await page.getByLabel('Page number', { exact: true }).selectOption('top-outside')
+    await laidOut()
+  })
+  await page.getByRole('tab', { name: 'Page setup' }).click()
+  await time('compile studio, page size changed', async () => {
+    await page.getByLabel('Page size').selectOption('A5')
+    await laidOut()
+  })
+
   console.table(timings)
   await testInfo.attach('timings.json', {
     body: JSON.stringify(timings, null, 2),
