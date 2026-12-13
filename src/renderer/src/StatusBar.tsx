@@ -9,6 +9,8 @@ interface Props {
   index: number
   count: number
   words: number
+  // The scene the caret is in, by name, and its words.
+  scene?: { name: string; words: number }
   // Words added (or removed) in the chapters opened since the book was.
   session: number
   // The session goal in words, 0 for none.
@@ -37,6 +39,11 @@ function StatusBar(props: Props): React.JSX.Element {
       <span>
         {t.chapter(index)} / {number(count)}
       </span>
+      {props.scene && (
+        <bdi className="max-w-48 truncate">
+          {t.sceneWords(props.scene.name, t.words(number(props.scene.words), props.scene.words))}
+        </bdi>
+      )}
       <span>{t.words(number(words), words)}</span>
       {(session !== 0 || goal > 0) && (
         // Opens the statistics, where the goal is set.

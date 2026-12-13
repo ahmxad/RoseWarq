@@ -53,6 +53,7 @@ const en = {
   moreActions: 'More actions',
   finalPreview: 'Final Preview',
   finalPreviewHint: 'See the finished book in the Compile Studio',
+  sceneWords: (name: string, n: string): string => `${name}: ${n}`,
   deleteScene: (name: string, words: number): string =>
     `Delete “${name}” and its ${words} ${words === 1 ? 'word' : 'words'}? Edit › Undo brings it back.`,
   chapterTitle: (n: number): string => `Chapter ${n} title`,
@@ -598,6 +599,7 @@ const ur: Strings = {
   moreActions: 'مزید',
   finalPreview: 'حتمی جائزہ',
   finalPreviewHint: 'مکمل کتاب ترتیبِ کتاب میں دیکھیں',
+  sceneWords: (name, n) => `${name}: ${n}`,
   deleteScene: (name, words) =>
     `«${name}» اور اس کے ${words} ${words === 1 ? 'لفظ' : 'الفاظ'} حذف کریں؟ ترمیم › واپس کریں سے یہ لوٹ آئے گا۔`,
   chapterTitle: (n) => `باب ${n} کا عنوان`,
