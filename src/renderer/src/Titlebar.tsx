@@ -3,6 +3,7 @@ import { type Group, groups } from '../../shared/commands'
 import logo from './assets/logo.png'
 import { mod, useStrings } from './strings'
 import Icon, { type IconName } from './ui/Icon'
+import { closeMenu, openMenu, useOpenMenu } from './ui/menus'
 import { isMac } from './useCommands'
 
 // The book's part of the bar: where you are and what you can do with it.
@@ -29,11 +30,34 @@ interface Props {
 
 const names = Object.keys(groups) as Group[]
 
-// The menu bar's groups pop up from main's menu, so the bar, the palette and the shortcuts run
-// the same commands. macOS keeps its menus in the system's menu bar instead.
-const popup = (button: HTMLElement, group: Group | 'all'): void => {
-  const { left, bottom } = button.getBoundingClientRect()
-  void window.api.menu.popup('bar', group, left, bottom).catch(() => {})
+// The visible group buttons, in the order they are drawn.
+const shownGroups = (bar: Element): HTMLElement[] =>
+  [...bar.querySelectorAll<HTMLElement>('[data-group]')].filter((button) => button.offsetParent)
+
+// The menu bar's groups come from main's menu, so the bar, the palette and the shortcuts run the
+// same commands. The menu hangs from the bar's lower edge. macOS keeps its menus in the system's
+// menu bar instead.
+async function popup(button: HTMLElement, group: Group | 'all', keyboard: boolean): Promise<void> {
+  const rect = button.getBoundingClientRect()
+  const bottom = button.closest('header')!.getBoundingClientRect().bottom
+  const nodes = await window.api.menu.popup('bar', group, rect.left, bottom).catch(() => undefined)
+  if (!nodes) return
+  const bar = button.closest('[role=menubar]')!
+  openMenu({
+    nodes,
+    anchor: new DOMRect(rect.left, rect.top, rect.width, bottom - rect.top),
+    label: button.textContent || button.getAttribute('aria-label') || undefined,
+    group,
+    keyboard,
+    // ← and → go on to the next group, as on the bar; the one menu button has no neighbours.
+    onSide: (key) => {
+      const buttons = shownGroups(bar)
+      if (buttons.length < 2) return
+      const step = (key === 'ArrowRight') !== (getComputedStyle(bar).direction === 'rtl') ? 1 : -1
+      const next = buttons[(buttons.indexOf(button) + step + buttons.length) % buttons.length]
+      void popup(next, next.dataset.group as Group, true)
+    }
+  })
 }
 
 // The window's title bar, drawn by the page: the system's window buttons lie over its far corner
@@ -41,6 +65,7 @@ const popup = (button: HTMLElement, group: Group | 'all'): void => {
 function Titlebar({ uiLang, studio, focus, onExitFocus }: Props): React.JSX.Element {
   const t = useStrings()
   const bar = useRef<HTMLDivElement>(null)
+  const shown = useOpenMenu()?.group
 
   // Alt and a group's underlined letter opens it, by physical key so an Urdu layout works too.
   useEffect(() => {
@@ -54,18 +79,24 @@ function Titlebar({ uiLang, studio, focus, onExitFocus }: Props): React.JSX.Elem
       event.preventDefault()
       const button = bar.current?.querySelector<HTMLElement>(`[data-group="${group}"]`)
       // Too narrow for the groups: the one menu button holds them all.
-      if (button?.offsetParent) popup(button, group)
+      if (button?.offsetParent) void popup(button, group, true)
       else {
         const all = bar.current?.querySelector<HTMLElement>('[data-group="all"]')
-        if (all) popup(all, 'all')
+        if (all) void popup(all, 'all', true)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [focus])
 
-  // ← and → move along the menu bar, in the order it is drawn.
+  // ← and → move along the menu bar, in the order it is drawn; ↓ opens the group.
   const onMenuKey = (event: React.KeyboardEvent): void => {
+    const target = event.target as HTMLElement
+    if (event.key === 'ArrowDown' && target.dataset.group) {
+      void popup(target, target.dataset.group as Group, true)
+      event.preventDefault()
+      return
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     const buttons = [...event.currentTarget.querySelectorAll<HTMLElement>('button')].filter(
       (button) => button.offsetParent
@@ -76,6 +107,20 @@ function Titlebar({ uiLang, studio, focus, onExitFocus }: Props): React.JSX.Elem
     buttons[(index + step + buttons.length) % buttons.length]?.focus()
     event.preventDefault()
   }
+
+  // A group's button: a click opens its menu or closes it again; while another group's menu is
+  // open, pointing at it is enough. The text keeps the focus until the keyboard moves it.
+  const groupButton = (name: Group | 'all'): React.ButtonHTMLAttributes<HTMLButtonElement> => ({
+    'aria-expanded': shown === name,
+    onMouseDown: (event) => event.preventDefault(),
+    onClick: (event) => {
+      if (shown === name) closeMenu()
+      else void popup(event.currentTarget, name, event.detail === 0)
+    },
+    onPointerEnter: (event) => {
+      if (shown && shown !== name) void popup(event.currentTarget, name, false)
+    }
+  })
 
   const action = (
     icon: IconName,
@@ -127,7 +172,7 @@ function Titlebar({ uiLang, studio, focus, onExitFocus }: Props): React.JSX.Elem
                 className="titlebar-menu titlebar-all"
                 aria-label={t.appMenu}
                 title={t.appMenu}
-                onClick={(event) => popup(event.currentTarget, 'all')}
+                {...groupButton('all')}
               >
                 <Icon name="menu" />
               </button>
@@ -142,7 +187,7 @@ function Titlebar({ uiLang, studio, focus, onExitFocus }: Props): React.JSX.Elem
                     data-group={name}
                     tabIndex={name === 'file' ? 0 : -1}
                     className="titlebar-menu titlebar-group"
-                    onClick={(event) => popup(event.currentTarget, name)}
+                    {...groupButton(name)}
                   >
                     {before}
                     {after && <span className="titlebar-mnemonic">{after[0]}</span>}

@@ -23,6 +23,8 @@ const paths = {
   inSelection: 'M7 5H5v14h2M17 5h2v14h-2M9 9h6M9 12h6M9 15h4',
   pin: 'M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6',
   inspector: 'M4 5h16v14H4zM14.5 5v14M17 8.5h1M17 11h1',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  chevron: 'M10 6.5l5.5 5.5-5.5 5.5',
   info: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5.5M12 7.5v.01'
 } as const
 

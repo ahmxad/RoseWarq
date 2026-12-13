@@ -37,6 +37,8 @@ import Snapshots from './inspector/Snapshots'
 import Statistics from './inspector/Statistics'
 import Palette from './Palette'
 import Titlebar from './Titlebar'
+import Menus from './ui/Menu'
+import { contextMenu } from './ui/menus'
 import Settings from './Settings'
 import StatusBar from './StatusBar'
 import Welcome from './Welcome'
@@ -838,9 +840,7 @@ function App(): React.JSX.Element {
                   onRename={(title) => chapter && rename(chapter.id, title)}
                   onMove={(offset) => chapter && move(book, chapter.id, offset)}
                   onAdd={() => addChapter(book)}
-                  onContextMenu={(id, x, y) =>
-                    void window.api.menu.popup('chapter', id, x, y).catch(() => {})
-                  }
+                  onContextMenu={(id, x, y) => void contextMenu('chapter', id, x, y)}
                   width={binderWidth}
                   onWidth={setBinderWidth}
                 />
@@ -891,9 +891,7 @@ function App(): React.JSX.Element {
                     focus={focus}
                     onEditor={onEditor}
                     onFormat={setFormat}
-                    onContextMenu={(x, y) =>
-                      void window.api.menu.popup('editor', undefined, x, y).catch(() => {})
-                    }
+                    onContextMenu={(x, y) => void contextMenu('editor', undefined, x, y)}
                     find={find}
                     onCloseFind={() => setFind(null)}
                   />
@@ -989,6 +987,7 @@ function App(): React.JSX.Element {
             </div>
           </div>
         )}
+        <Menus />
         <Palette
           mode={palette}
           actions={actions}

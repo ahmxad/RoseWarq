@@ -261,6 +261,133 @@ body,
   background: var(--surface);
 }
 
+/* While a menu is open its group's button stays lit, and the bar's empty parts take a click (to
+   close the menu) instead of moving the window. */
+.titlebar-menu[aria-expanded='true'] {
+  background: var(--hover);
+}
+:root[data-menu] .titlebar {
+  -webkit-app-region: no-drag;
+}
+
+/* The page's menus (title bar groups, submenus, context menus). Columns: check, label, keys,
+   submenu arrow; they follow the menu's direction, so in Urdu the check is on the right and the
+   keys on the left. */
+.menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 13.5rem;
+  max-width: min(24rem, calc(100vw - 8px));
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--elevated);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  user-select: none;
+  outline: none;
+}
+.menu-item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto 12px;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 28px;
+  padding-inline: 6px 8px;
+  border-radius: 5px;
+  white-space: nowrap;
+  cursor: default;
+  outline: none;
+}
+:lang(ur) .menu-item {
+  min-height: 30px;
+}
+.menu-item:focus,
+.menu-item[aria-expanded='true'] {
+  background: var(--accent-soft);
+}
+.menu-item:active:not([aria-disabled]) {
+  background: color-mix(in srgb, var(--accent) 22%, var(--elevated));
+}
+.menu-item[aria-disabled] {
+  color: var(--ink-faint);
+}
+/* Reached by the keyboard only: marked, but not as something to run. */
+.menu-item[aria-disabled]:focus {
+  background: var(--hover);
+}
+.menu-check {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+.menu-item[aria-disabled] .menu-check {
+  color: inherit;
+}
+.menu-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.menu-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.menu-keys {
+  padding-inline-start: 24px;
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+.menu-item:not([aria-disabled]) .menu-keys {
+  color: var(--ink-muted);
+}
+.menu-chevron {
+  grid-column: 4;
+  width: 12px;
+  height: 12px;
+  color: var(--ink-muted);
+}
+.menu-separator {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--border-subtle);
+}
+.menu-mnemonic {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+}
+.menu:has(:focus-visible) .menu-mnemonic {
+  text-decoration-color: currentColor;
+}
+/* Opening: a short fade, and a slight drop for menus under the bar. `margin`, not `transform`,
+   which would make the submenus' fixed position relative to the menu. Closing is instant. */
+@media (prefers-reduced-motion: no-preference) {
+  .menu {
+    animation: menu-in 120ms ease-out;
+  }
+  .menu-sub {
+    animation-duration: 80ms;
+    animation-name: menu-fade;
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    margin-top: -3px;
+  }
+}
+@keyframes menu-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Focus mode: the page fills the desk, and the way out stays faint until it is needed. */
 .focus-mode .canvas {
   padding-top: 1.5rem;
@@ -367,6 +494,11 @@ body,
   outline-offset: 1px;
 }
 .editor:focus-visible {
+  outline: none;
+}
+/* The menus mark the focused item with their own highlight. */
+.menu:focus-visible,
+.menu-item:focus-visible {
   outline: none;
 }
 /* Selected text in the theme's accent, light enough to read Nastaliq's dots through it. */
