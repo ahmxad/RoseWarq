@@ -50,6 +50,8 @@ test('Given an existing book, the writer splits a chapter into scenes, names, mo
   expect(saved).toMatch(/title="Arrival" -->\n\nThe train came in late\.\n$/)
   expect(JSON.parse(await readFile(join(work, 'book.json'), 'utf8')).formatVersion).toBe(2)
   await expect(rows.nth(2)).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('banner')).toContainText('The Village › Arrival')
+  await expect(page.locator('.statusbar')).toContainText('Arrival: 5 words')
   await expect(editor(page).locator('.scene-divider')).toHaveText(['', 'Arrival'])
   await shot(page, testInfo, '02-expanded-scenes')
 

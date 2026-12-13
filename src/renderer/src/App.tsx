@@ -1243,7 +1243,12 @@ function App(): React.JSX.Element {
             library && book
               ? {
                   title: book.title,
-                  chapterTitle: view === 'corkboard' ? t.corkboard : chapterName,
+                  chapterTitle:
+                    view === 'corkboard'
+                      ? t.corkboard
+                      : caret && chapter
+                        ? `${chapterName} › ${sceneName({ id: chapter.id, scene: caret.id })}`
+                        : chapterName,
                   binderOpen,
                   corkboard: view === 'corkboard',
                   onCorkboard: () => (view === 'corkboard' ? showEditor() : showCorkboard()),
@@ -1426,6 +1431,14 @@ function App(): React.JSX.Element {
                     index={chapterIndex}
                     count={book.chapters.length}
                     words={words}
+                    scene={
+                      caret && chapter
+                        ? {
+                            name: sceneName({ id: chapter.id, scene: caret.id }),
+                            words: caret.words
+                          }
+                        : undefined
+                    }
                     session={sessionWords}
                     goal={settings.sessionGoal}
                     onSession={() => showTab('statistics', false)}
