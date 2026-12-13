@@ -32,7 +32,7 @@ test('Given the settings, when the writer changes theme, sizes and interface lan
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
   await expect(page.getByRole('dialog', { name: 'ترتیبات' })).toBeVisible()
   await page.keyboard.press('Escape')
-  const binder = await page.getByRole('complementary', { name: 'ابواب' }).boundingBox()
+  const binder = await page.getByRole('complementary', { name: 'کتاب کا نقشہ' }).boundingBox()
   // Its accessible name is in Urdu now.
   const text = await page.locator('.ProseMirror').boundingBox()
   expect(binder!.x).toBeGreaterThan(text!.x)
