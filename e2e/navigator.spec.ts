@@ -326,6 +326,19 @@ test('Given references, the writer links them to a scene and a chapter, and the 
   await expect(page.getByRole('banner')).toContainText('Opening › River')
   await page.keyboard.type('Then ')
   await expect(editor(page)).toContainText('Then Amina walked')
+
+  // Statistics and search open the scene too, not only its chapter.
+  await rows.filter({ hasText: 'Later' }).click()
+  await inspector.getByRole('tab', { name: 'Statistics' }).click()
+  await inspector.getByRole('button', { name: 'River' }).click()
+  await expect(page.getByRole('banner')).toContainText('Opening › River')
+  await rows.filter({ hasText: 'Later' }).click()
+  await page.keyboard.press('ControlOrMeta+Shift+H')
+  await page.getByLabel('Search the book').fill('walked')
+  const result = page.getByRole('list', { name: 'Search' }).getByRole('listitem')
+  await expect(result).toContainText('River')
+  await result.getByRole('button').first().click()
+  await expect(page.getByRole('banner')).toContainText('Opening › River')
 })
 
 // A book with scenes and references, for the screenshots and the automated accessibility checks.
