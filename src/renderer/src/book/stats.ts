@@ -16,6 +16,8 @@ export interface DocStats extends TextStats {
   // Non-empty paragraphs and headings.
   paragraphs: number
   headings: number
+  // Words of each scene in order; [] for a plain chapter or a sum of chapters.
+  scenes: number[]
 }
 
 export function textStats(text: string): TextStats {
@@ -31,12 +33,21 @@ export function textStats(text: string): TextStats {
 // The chapter as the editor holds it, unsaved changes included. Blocks are not joined by a
 // character, so paragraph breaks are not counted as characters.
 export function docStats(doc: Node): DocStats {
-  const stats: DocStats = { words: 0, chars: 0, charsNoSpaces: 0, paragraphs: 0, headings: 0 }
+  const stats: DocStats = {
+    words: 0,
+    chars: 0,
+    charsNoSpaces: 0,
+    paragraphs: 0,
+    headings: 0,
+    scenes: []
+  }
   doc.descendants((node) => {
+    if (node.type.name === 'scene') stats.scenes.push(0)
     if (!node.isTextblock) return true
     if (node.content.size === 0) return false
     const block = textStats(node.textBetween(0, node.content.size, undefined, ' '))
     stats.words += block.words
+    if (stats.scenes.length) stats.scenes[stats.scenes.length - 1] += block.words
     stats.chars += block.chars
     stats.charsNoSpaces += block.charsNoSpaces
     if (node.type.name === 'heading') stats.headings++
@@ -57,5 +68,6 @@ export const addStats = (a: DocStats, b: DocStats): DocStats => ({
   chars: a.chars + b.chars,
   charsNoSpaces: a.charsNoSpaces + b.charsNoSpaces,
   paragraphs: a.paragraphs + b.paragraphs,
-  headings: a.headings + b.headings
+  headings: a.headings + b.headings,
+  scenes: []
 })

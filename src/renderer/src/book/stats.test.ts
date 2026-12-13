@@ -35,8 +35,29 @@ describe('chapterStats', () => {
       chars: 28,
       charsNoSpaces: 26,
       paragraphs: 4,
-      headings: 1
+      headings: 1,
+      scenes: []
     })
+  })
+
+  it('counts each scene, and never a scene title', () => {
+    const marker = (id: string): string => `<!-- rw scene id=${id} title="Many title words" -->`
+    const body = [
+      marker('a'),
+      '',
+      'ایک دو',
+      '',
+      '- three',
+      '',
+      marker('b'),
+      '',
+      marker('c'),
+      '',
+      'four'
+    ].join('\n')
+    const stats = chapterStats(file(body), book)
+    expect(stats.words).toBe(4)
+    expect(stats.scenes).toEqual([3, 0, 1])
   })
 
   it('adds up', () => {
@@ -46,7 +67,8 @@ describe('chapterStats', () => {
       chars: 6,
       charsNoSpaces: 4,
       paragraphs: 2,
-      headings: 0
+      headings: 0,
+      scenes: []
     })
   })
 })
