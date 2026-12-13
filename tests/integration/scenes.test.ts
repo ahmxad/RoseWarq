@@ -55,7 +55,9 @@ describe('scenes in book folders', () => {
       ...JSON.parse(await readFile(join(golden, 'book.json'), 'utf8')),
       formatVersion: 2
     })
-    expect((await openBook(root)).book.chapters).toEqual([2, 1])
+    const opened = await openBook(root)
+    expect(opened.book.chapters).toEqual([2, 1])
+    expect(opened.scenes).toEqual({ 1: [{ id: 'aaaaaaaa', title: '' }], 2: [] })
   })
 
   it('leaves the version alone for chapters without scenes', async () => {

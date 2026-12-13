@@ -52,7 +52,7 @@ describe('Given a place to keep a new book', () => {
       font: 'Lora Variable',
       chapters: [1]
     })
-    expect(opened).toEqual({ book: onDisk, titles: { 1: '' } })
+    expect(opened).toEqual({ book: onDisk, titles: { 1: '' }, scenes: { 1: [] } })
     expect(electron.openDialog).toHaveBeenLastCalledWith(
       expect.anything(),
       expect.objectContaining({ buttonLabel: 'Create book here', defaultPath: '/documents' })
