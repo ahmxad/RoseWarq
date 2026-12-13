@@ -382,4 +382,19 @@ test.describe('Compile Studio', () => {
     expect(lines(pdf.pages[1])[0]).toBe('River Book')
     expect(lines(pdf.pages[2])[0]).toBe('Chapter One')
   })
+
+  test('Given the export dialog, when it opens, then it says what each format leaves out and opens the Studio', async ({
+    launch,
+    work
+  }) => {
+    await riverBook(work)
+    const launched = await launch(`--book=${work}`)
+    const { page } = launched
+    await expect(editor(page)).toBeVisible()
+    await page.getByRole('button', { name: 'Export' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Export book' })
+    await expect(dialog.getByRole('button', { name: /^EPUB/ })).toContainText('Left out: Page size')
+    await dialog.getByRole('button', { name: 'Compile Studio…' }).click()
+    await expect(page.getByRole('tablist', { name: 'Compile Studio' })).toBeVisible()
+  })
 })

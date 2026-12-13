@@ -1335,6 +1335,7 @@ function App(): React.JSX.Element {
             onExport={(kind) =>
               ({ pdf: exportPdf, docx: exportDocx, epub: exportEpub })[kind](book)
             }
+            onCompile={showCompile}
             onClose={() => setExportOpen(false)}
           />
         )}
