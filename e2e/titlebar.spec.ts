@@ -1,5 +1,5 @@
-import type { ElectronApplication, Page } from '@playwright/test'
-import { createBook, expect, test } from './fixtures'
+import type { ElectronApplication, Locator, Page } from '@playwright/test'
+import { createBook, editor, expect, test } from './fixtures'
 
 // The title bar the page draws, with the system's window buttons over its far corner. Playwright
 // cannot press those buttons or drag the window (both happen outside the page), so these tests
@@ -13,22 +13,18 @@ declare global {
 
 test.skip(process.platform === 'darwin', 'macOS keeps its menus in the system menu bar')
 
-// Records each popup in main instead of showing it; the last one stays reachable to click.
-async function recordPopups(app: ElectronApplication): Promise<void> {
-  await app.evaluate(({ Menu }) => {
-    const shown: { labels: string[]; x?: number; y?: number }[] = []
-    Object.assign(globalThis, { shown })
-    Menu.prototype.popup = function (this: Electron.Menu, options = {}) {
-      shown.push({ labels: this.items.map((item) => item.label), x: options.x, y: options.y })
-      Object.assign(globalThis, { lastMenu: this })
-    }
-  })
-}
+// The labels of the open menus' items, top level first, without their keys.
+const labels = (menu: Locator): Promise<string[]> =>
+  menu.locator(':scope > * > [data-index] .menu-label').allTextContents()
 
-const popups = (
-  app: ElectronApplication
-): Promise<{ labels: string[]; x?: number; y?: number }[]> =>
-  app.evaluate(() => (globalThis as unknown as { shown: [] }).shown)
+// Every open menu lies inside the window.
+const insideWindow = (page: Page): Promise<boolean> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.menu')].every((menu) => {
+      const box = menu.getBoundingClientRect()
+      return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+    })
+  )
 
 const resize = (app: ElectronApplication, width: number, height: number): Promise<void> =>
   app.evaluate(
@@ -58,14 +54,13 @@ async function clearOfWindowButtons(page: Page): Promise<void> {
 }
 
 test.describe('Title bar', () => {
-  test('its menus pop up the menu bar groups under their buttons, from a click or Alt and a letter, and run commands', async ({
+  test('its menus open under their buttons, from a click or Alt and a letter, and run commands', async ({
     launch,
     work
   }) => {
     const launched = await launch()
-    const { app, page } = launched
+    const { page } = launched
     await createBook(launched, work)
-    await recordPopups(app)
     const bar = page.getByRole('menubar', { name: 'Menu bar' })
     // The one menu button for narrow windows is hidden.
     await expect(bar.getByRole('menuitem')).toHaveText([
@@ -81,32 +76,226 @@ test.describe('Title bar', () => {
       'Help'
     ])
 
+    // A click opens the group below the bar, lined up with its button; the text keeps the focus.
+    await editor(page).click()
     const file = bar.getByRole('menuitem', { name: 'File' })
     await file.click()
-    const box = (await file.boundingBox())!
-    const [first] = await popups(app)
-    expect(first.labels).toEqual(expect.arrayContaining(['New Book', 'Open Book…', 'Export']))
-    expect(first.x).toBe(Math.round(box.x))
-    expect(first.y).toBe(Math.round(box.y + box.height))
+    const menu = page.getByRole('menu', { name: 'File' })
+    await expect(file).toHaveAttribute('aria-expanded', 'true')
+    expect(await labels(menu)).toEqual(expect.arrayContaining(['New Book', 'Open Book…', 'Export']))
+    await expect(menu.getByRole('menuitem', { name: 'Open Book…' })).toContainText('Ctrl+O')
+    const button = (await file.boundingBox())!
+    const banner = (await page.getByRole('banner').boundingBox())!
+    const box = (await menu.boundingBox())!
+    expect(box.x).toBeCloseTo(button.x, 0)
+    expect(box.y).toBeCloseTo(banner.y + banner.height, 0)
+    // The same button closes it, and the focus is still in the text.
+    await file.click()
+    await expect(menu).toBeHidden()
+    await expect(file).toHaveAttribute('aria-expanded', 'false')
+    await expect(editor(page)).toBeFocused()
 
-    // Alt+T by physical key, as an Urdu keyboard layout would send it.
+    // Alt+T by physical key, as an Urdu keyboard layout would send it; Enter runs the first item.
     await page.keyboard.press('Alt+KeyT')
-    const tools = (await popups(app))[1]
-    expect(tools.labels).toEqual(['Command Palette…', 'Keyboard Shortcuts', 'Settings…'])
-    await app.evaluate(() => {
-      const menu = (globalThis as unknown as { lastMenu: Electron.Menu }).lastMenu
-      menu.items[0].click()
-    })
+    const tools = page.getByRole('menu', { name: 'Tools' })
+    expect(await labels(tools)).toEqual(['Command Palette…', 'Keyboard Shortcuts', 'Settings…'])
+    await expect(tools.getByRole('menuitem').first()).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(tools).toBeHidden()
     await expect(page.getByRole('dialog', { name: 'Commands' })).toBeVisible()
     await page.keyboard.press('Escape')
 
-    // ← and → walk the bar.
+    // A click runs a command too, and checked items show it.
+    await bar.getByRole('menuitem', { name: 'View' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Typewriter Mode' }).click()
+    await expect(page.locator('.app')).toHaveClass(/typewriter/)
+    await bar.getByRole('menuitem', { name: 'View' }).click()
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Typewriter Mode' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Chapter Binder' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+    await page.keyboard.press('Escape')
+
+    // ← and → walk the bar; ↓ opens a group.
     await file.focus()
     await page.keyboard.press('ArrowRight')
     await expect(bar.getByRole('menuitem', { name: 'Edit' })).toBeFocused()
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('ArrowLeft')
     await expect(bar.getByRole('menuitem', { name: 'Help' })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(
+      page.getByRole('menu', { name: 'Help' }).getByRole('menuitem').first()
+    ).toBeFocused()
+    // Escape gives the focus back to the button the menu came from.
+    await page.keyboard.press('Escape')
+    await expect(bar.getByRole('menuitem', { name: 'Help' })).toBeFocused()
+  })
+
+  test('its menus follow the keyboard: arrows, submenus, letters, neighbours, disabled items', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    const { page } = launched
+    await createBook(launched, work)
+    await editor(page).click()
+    await page.keyboard.press('Alt+KeyV')
+    const view = page.getByRole('menu', { name: 'View' })
+    const focused = (name: string): Promise<void> =>
+      expect(page.locator('.menu-item:focus .menu-label')).toHaveText(name)
+    await focused('Chapter Binder')
+    // ↑ from the first item wraps to the last; Home and End.
+    await page.keyboard.press('ArrowUp')
+    await focused('Theme')
+    await page.keyboard.press('Home')
+    await focused('Chapter Binder')
+    await page.keyboard.press('End')
+    await focused('Theme')
+    // → opens the submenu beside its item, ← closes it again.
+    await page.keyboard.press('ArrowRight')
+    const theme = page.getByRole('menu', { name: 'Theme' })
+    await expect(theme.getByRole('menuitemradio', { name: 'Paper' })).toBeFocused()
+    await expect(theme.getByRole('menuitemradio', { name: 'Paper' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+    const [outer, inner] = [(await view.boundingBox())!, (await theme.boundingBox())!]
+    expect(inner.x).toBeGreaterThanOrEqual(outer.x + outer.width - 1)
+    await page.keyboard.press('ArrowLeft')
+    await expect(theme).toBeHidden()
+    await focused('Theme')
+    // A letter goes to the next item starting with it.
+    await page.keyboard.press('z')
+    await focused('Zoom In')
+    await page.keyboard.press('z')
+    await focused('Zoom Out')
+    // A disabled item can be reached but not run: the zoom is already at its actual size.
+    await page.keyboard.press('ArrowDown')
+    await focused('Actual Size')
+    await expect(page.locator('.menu-item:focus')).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Enter')
+    await expect(view).toBeVisible()
+    // → on an item without a submenu goes on to the next group, ← back.
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('menu', { name: 'Insert' })).toBeVisible()
+    await expect(view).toBeHidden()
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.getByRole('menu', { name: 'Edit' })).toBeVisible()
+    // Escape closes it, and the text has the focus again.
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(editor(page)).toBeFocused()
+  })
+
+  test('its menus follow the mouse: hover moves along the bar and opens submenus, a click outside closes', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    const { page } = launched
+    await createBook(launched, work)
+    const bar = page.getByRole('menubar', { name: 'Menu bar' })
+    const region = (): Promise<string> =>
+      page.evaluate(() =>
+        getComputedStyle(document.querySelector('.titlebar')!).getPropertyValue('app-region')
+      )
+    await bar.getByRole('menuitem', { name: 'File' }).click()
+    // While a menu is open the bar takes clicks instead of moving the window.
+    expect(await region()).toBe('no-drag')
+    await bar.getByRole('menuitem', { name: 'Edit' }).hover()
+    await expect(page.getByRole('menu', { name: 'Edit' })).toBeVisible()
+    await expect(page.getByRole('menu', { name: 'File' })).toBeHidden()
+    await bar.getByRole('menuitem', { name: 'File' }).hover()
+    const exportItem = page.getByRole('menuitem', { name: 'Export', exact: true })
+    await exportItem.hover()
+    await expect(page.getByRole('menu', { name: 'Export' })).toBeVisible()
+    await expect(exportItem).toHaveAttribute('aria-expanded', 'true')
+    // A disabled item does nothing when clicked: the zoom is already at its actual size.
+    await bar.getByRole('menuitem', { name: 'View' }).hover()
+    const actual = page.getByRole('menuitem', { name: 'Actual Size' })
+    await expect(actual).toHaveAttribute('aria-disabled', 'true')
+    // Playwright waits for enabled elements; a writer's click does not.
+    await actual.click({ force: true })
+    await expect(page.getByRole('menu', { name: 'View' })).toBeVisible()
+    // The title closes the menu, and the bar moves the window again.
+    await page.locator('.titlebar-title').click()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    expect(await region()).toBe('drag')
+    // A click in the text closes it too, and does not run anything.
+    await bar.getByRole('menuitem', { name: 'View' }).click()
+    await editor(page).click()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('complementary', { name: 'Chapters' })).toBeVisible()
+  })
+
+  test('its menus stay inside the window and open toward the end of the line, also narrow and in Urdu', async ({
+    launch,
+    work
+  }) => {
+    const launched = await launch()
+    const { app, page } = launched
+    await createBook(launched, work)
+    await resize(app, 1280, 720)
+    const bar = page.getByRole('menubar')
+    // The last group's menu and a context menu in the far corner are moved inside.
+    await bar.getByRole('menuitem', { name: 'Help' }).click()
+    expect(await insideWindow(page)).toBe(true)
+    await page.keyboard.press('Escape')
+    const paper = (await page.locator('.paper').boundingBox())!
+    const corner = Math.min(
+      paper.y + paper.height,
+      (await page.locator('.canvas').boundingBox())!.y +
+        (await page.locator('.canvas').boundingBox())!.height
+    )
+    await page.mouse.click(paper.x + paper.width - 5, corner - 5, { button: 'right' })
+    await expect(page.getByRole('menu')).toBeVisible()
+    expect(await insideWindow(page)).toBe(true)
+    await page.keyboard.press('Escape')
+
+    // Urdu: the menu lines up with its button's right edge, submenus open to the left, and the
+    // keys sit on the left.
+    await page.getByRole('button', { name: /^Settings/ }).click()
+    await page.getByRole('dialog', { name: 'Settings' }).getByText('اردو', { exact: true }).click()
+    await page.keyboard.press('Escape')
+    const format = bar.getByRole('menuitem', { name: 'فارمیٹ' })
+    await format.click()
+    const menu = page.getByRole('menu', { name: 'فارمیٹ' })
+    const [button, box] = [(await format.boundingBox())!, (await menu.boundingBox())!]
+    expect(box.x + box.width).toBeCloseTo(button.x + button.width, 0)
+    const bold = menu.getByRole('menuitemcheckbox', { name: 'جلی' })
+    const keys = (await bold.locator('.menu-keys').boundingBox())!
+    const label = (await bold.locator('.menu-label').boundingBox())!
+    expect(keys.x + keys.width).toBeLessThan(label.x)
+    await menu.getByRole('menuitem', { name: 'پیراگراف کی سمت' }).hover()
+    const direction = page.getByRole('menu', { name: 'پیراگراف کی سمت' })
+    await expect(direction).toBeVisible()
+    expect(
+      (await direction.boundingBox())!.x + (await direction.boundingBox())!.width
+    ).toBeLessThanOrEqual(box.x + 1)
+    // ← opens a submenu in Urdu, → closes it.
+    await menu.getByRole('menuitem', { name: 'ٹائپوگرافی' }).focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.getByRole('menu', { name: 'ٹائپوگرافی' })).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('menu', { name: 'ٹائپوگرافی' })).toBeHidden()
+    await page.keyboard.press('Escape')
+
+    // Narrow: the one menu button's groups and their submenus fit.
+    await resize(app, 760, 600)
+    await page.getByRole('menuitem', { name: 'ایپ کا مینو' }).click()
+    await page.getByRole('menuitem', { name: 'منظر' }).hover()
+    await page.getByRole('menuitem', { name: 'تھیم' }).hover()
+    await expect(page.getByRole('menu', { name: 'تھیم' })).toBeVisible()
+    expect(await insideWindow(page)).toBe(true)
+    // The window changing size closes the menus.
+    await resize(app, 800, 600)
+    await expect(page.getByRole('menu')).toHaveCount(0)
   })
 
   test('its empty parts move the window and everything that can be clicked does not', async ({
@@ -169,9 +358,11 @@ test.describe('Title bar', () => {
     await expect(all).toBeVisible()
     await expect(page.getByRole('menuitem', { name: 'File' })).toBeHidden()
     await clearOfWindowButtons(page)
-    await recordPopups(app)
     await all.click()
-    expect((await popups(app))[0].labels).toEqual(expect.arrayContaining(['&File', '&Help']))
+    expect(await labels(page.getByRole('menu', { name: 'Application menu' }))).toEqual(
+      expect.arrayContaining(['File', 'Help'])
+    )
+    await page.keyboard.press('Escape')
 
     // Urdu runs right to left, but the window buttons stay where the system puts them.
     await page.getByRole('button', { name: /^Settings/ }).click()
