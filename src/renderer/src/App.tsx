@@ -12,12 +12,14 @@ import {
   type UiLang,
   validSettings
 } from '../../shared/settings'
+import type { PlanFile } from '../../shared/plan'
 import type { Book, ExportKind, MenuState, OpenedBook, SearchResults } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
 import { replaceInChapter } from './book/replaceBook'
 import { createSaver, type Saver } from './book/saver'
 import { net, record, type Session } from './book/session'
 import Sidebar from './book/Sidebar'
+import Corkboard from './corkboard/Corkboard'
 import { chapterStats, type DocStats } from './book/stats'
 import { chapterWords } from './book/wordCount'
 import { setDirection } from './editor/direction'
@@ -167,6 +169,14 @@ function App(): React.JSX.Element {
   const savedOrder = useRef<number[]>([])
   // Read aloud once a move is saved.
   const [announcement, setAnnouncement] = useState('')
+  // The manuscript, or the chapters as cards. The editor stays mounted under the corkboard, so its
+  // unsaved text, history and place are kept.
+  const [view, setView] = useState<'editor' | 'corkboard'>('editor')
+  // The corkboard's selected card.
+  const [selected, setSelected] = useState(0)
+  // Synopsis and status of the chapters, or why they cannot be read.
+  const [plan, setPlan] = useState<PlanFile>({ plans: {}, mtime: null })
+  const [planError, setPlanError] = useState('')
   const book = library?.book
 
   const show = async (of: Book, id: number, autofocus = true): Promise<void> => {
@@ -265,6 +275,15 @@ function App(): React.JSX.Element {
       setChapter(null)
       setLibrary(opened)
       savedOrder.current = opened.book.chapters
+      setView('editor')
+      try {
+        setPlan(await window.api.book.readPlan())
+        setPlanError('')
+      } catch (e) {
+        // The book opens; only its planning stays hidden, and its file is never written.
+        setPlan({ plans: {}, mtime: null })
+        setPlanError(errorText(e))
+      }
       setOpenCount((count) => count + 1)
       session.current.clear()
       setSessionWords(0)
@@ -502,13 +521,23 @@ function App(): React.JSX.Element {
       setFocus(false)
     })
 
-  const addChapter = (of: Book): Promise<void> =>
+  // `write`: the new chapter's text gets the focus; on the corkboard its card is selected.
+  const addChapter = (of: Book, write = true): Promise<void> =>
     swap(async () => {
       const id = await window.api.book.addChapter()
       const next = { ...of, chapters: [...of.chapters, id] }
       savedOrder.current = [...savedOrder.current, id]
       setLibrary((old) => old && { book: next, titles: { ...old.titles, [id]: '' } })
-      await show(next, id)
+      await show(next, id, write)
+      if (!write) setSelected(id)
+    })
+
+  // A new chapter from the corkboard: its card gets the focus once the page can take it again.
+  const addCard = (of: Book): Promise<void> =>
+    addChapter(of, false).then(() => {
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('.card-selected .card-title')?.focus()
+      )
     })
 
   const rename = (id: number, title: string): void => {
@@ -611,15 +640,33 @@ function App(): React.JSX.Element {
   const inspectorOn = (tab: InspectorTab): boolean =>
     settings.inspector && settings.inspectorTab === tab
 
-  const goTo = (id: unknown): void => {
-    if (book && typeof id === 'number' && book.chapters.includes(id) && id !== chapter?.id) {
-      void swap(() => show(book, id))
-    }
+  // The manuscript again, with the caret where it was.
+  const showEditor = (): void => {
+    flushSync(() => setView('editor'))
+    editor?.commands.focus()
   }
 
-  // The open chapter, or the one a context menu names.
+  const showCorkboard = (): void => {
+    if (!book) return
+    setFind(null)
+    setSelected(chapter?.id ?? book.chapters[0])
+    setView('corkboard')
+  }
+
+  // Opens a chapter in the manuscript, from anywhere: the corkboard too.
+  const goTo = (id: unknown): void => {
+    if (!book || typeof id !== 'number' || !book.chapters.includes(id)) return
+    if (id !== chapter?.id) {
+      setView('editor')
+      void swap(() => show(book, id))
+    } else showEditor()
+  }
+
+  // The chapter a command acts on: the one a context menu names, else the selected card on the
+  // corkboard, else the open chapter.
+  const current = view === 'corkboard' ? selected : chapter?.id
   const target = (id: unknown): number | undefined =>
-    typeof id === 'number' ? (book?.chapters.includes(id) ? id : undefined) : chapter?.id
+    typeof id === 'number' ? (book?.chapters.includes(id) ? id : undefined) : current
 
   const startRename = (id: unknown): void => {
     const which = target(id)
@@ -640,9 +687,11 @@ function App(): React.JSX.Element {
   // Every command the app can run now. A command with a value (from a submenu or a context menu)
   // checks that value itself.
   const at = chapterIndex - 1
+  const moveAt = current === undefined ? -1 : (book?.chapters.indexOf(current) ?? -1)
   const last = (book?.chapters.length ?? 0) - 1
   const step = zooms.indexOf(zoom)
-  const writable = editor !== null && chapter !== null && !chapter.locked && !conflict
+  const writable =
+    editor !== null && chapter !== null && !chapter.locked && !conflict && view === 'editor'
   const studio = book !== undefined
   const edit = (
     run: (chain: ReturnType<TipTap['chain']>) => ReturnType<TipTap['chain']>,
@@ -685,8 +734,17 @@ function App(): React.JSX.Element {
     'file.exportPdf': { run: () => book && void exportPdf(book), enabled: studio },
     'file.exportDocx': { run: () => book && void exportDocx(book), enabled: studio },
     'file.exportEpub': { run: () => book && void exportEpub(book), enabled: studio },
-    'edit.find': { run: () => setFind((n) => (n ?? 0) + 1), enabled: editor !== null },
+    'edit.find': {
+      run: () => setFind((n) => (n ?? 0) + 1),
+      enabled: editor !== null && view === 'editor'
+    },
     'edit.findInBook': { run: openSearch, enabled: studio },
+    'view.editor': { run: showEditor, enabled: studio, checked: studio && view === 'editor' },
+    'view.corkboard': {
+      run: showCorkboard,
+      enabled: studio,
+      checked: studio && view === 'corkboard'
+    },
     'view.binder': { run: () => setBinderOpen((on) => !on), enabled: studio, checked: binderOpen },
     'view.inspector': {
       run: () => {
@@ -761,13 +819,13 @@ function App(): React.JSX.Element {
       enabled: studio
     },
     'format.textSettings': { run: () => setSettingsOpen(true) },
-    'book.newChapter': { run: () => book && void addChapter(book), enabled: studio },
-    'book.rename': { run: startRename, enabled: chapter !== null },
-    'book.moveUp': { run: (id) => moveChapter(id, -1), enabled: chapter !== null && at > 0 },
-    'book.moveDown': {
-      run: (id) => moveChapter(id, 1),
-      enabled: chapter !== null && at < last
+    'book.newChapter': {
+      run: () => book && void (view === 'corkboard' ? addCard(book) : addChapter(book)),
+      enabled: studio
     },
+    'book.rename': { run: startRename, enabled: chapter !== null },
+    'book.moveUp': { run: (id) => moveChapter(id, -1), enabled: moveAt > 0 },
+    'book.moveDown': { run: (id) => moveChapter(id, 1), enabled: moveAt >= 0 && moveAt < last },
     'book.rebuildIndex': {
       run: () => void rebuildIndex().catch((e) => setError(errorText(e))),
       enabled: studio
@@ -781,7 +839,7 @@ function App(): React.JSX.Element {
     'navigate.manuscript': {
       run: () => {
         setFocus(false)
-        editor?.commands.focus()
+        showEditor()
       },
       enabled: editor !== null
     },
@@ -843,8 +901,10 @@ function App(): React.JSX.Element {
             library && book
               ? {
                   title: book.title,
-                  chapterTitle: chapterName,
+                  chapterTitle: view === 'corkboard' ? t.corkboard : chapterName,
                   binderOpen,
+                  corkboard: view === 'corkboard',
+                  onCorkboard: () => (view === 'corkboard' ? showEditor() : showCorkboard()),
                   inspectorOpen: settings.inspector,
                   onLibrary: goLibrary,
                   onBinder: () => setBinderOpen((open) => !open),
@@ -889,6 +949,7 @@ function App(): React.JSX.Element {
                   activeId={chapter?.id}
                   onSelect={(id) => {
                     if (narrow.matches) setBinderOpen(false)
+                    setView('editor')
                     void swap(() => show(book, id))
                   }}
                   renaming={renaming}
@@ -936,25 +997,42 @@ function App(): React.JSX.Element {
                     </button>
                   </p>
                 )}
-                {chapter && (
-                  <Editor
-                    key={chapter.key}
-                    lang={chapter.lang}
-                    dir={chapter.dir}
-                    content={chapter.content}
-                    readOnly={chapter.locked || conflict}
-                    autofocus={chapter.autofocus}
-                    onChange={onChange}
-                    onWords={(count) => onWords(chapter.id, count)}
-                    focus={focus}
-                    onEditor={onEditor}
-                    onFormat={setFormat}
-                    onContextMenu={(x, y) =>
-                      void contextMenu('editor', undefined, new DOMRect(x, y, 0, 0))
-                    }
-                    find={find}
-                    onCloseFind={() => setFind(null)}
+                {view === 'corkboard' && (
+                  <Corkboard
+                    chapters={book.chapters}
+                    titles={library.titles}
+                    plans={plan.plans}
+                    planError={planError}
+                    openId={chapter?.id}
+                    openWords={words}
+                    load={loadStats}
+                    selected={selected}
+                    onSelect={setSelected}
+                    onOpen={goTo}
+                    onAdd={() => void addCard(book)}
                   />
+                )}
+                {chapter && (
+                  <div hidden={view !== 'editor'} className="flex min-h-0 flex-1 flex-col">
+                    <Editor
+                      key={chapter.key}
+                      lang={chapter.lang}
+                      dir={chapter.dir}
+                      content={chapter.content}
+                      readOnly={chapter.locked || conflict}
+                      autofocus={chapter.autofocus}
+                      onChange={onChange}
+                      onWords={(count) => onWords(chapter.id, count)}
+                      focus={focus}
+                      onEditor={onEditor}
+                      onFormat={setFormat}
+                      onContextMenu={(x, y) =>
+                        void contextMenu('editor', undefined, new DOMRect(x, y, 0, 0))
+                      }
+                      find={find}
+                      onCloseFind={() => setFind(null)}
+                    />
+                  </div>
                 )}
                 {!focus && statusBar && (
                   <StatusBar

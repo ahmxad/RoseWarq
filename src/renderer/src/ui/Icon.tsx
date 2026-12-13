@@ -3,6 +3,7 @@
 const paths = {
   library: 'M4 4.5h3.5v15H4zM9.5 4.5H13v15H9.5zM15 5.4l3.3-.9 3.2 14.5-3.4.9z',
   binder: 'M4 5h16v14H4zM9.5 5v14M6 8.5h1.5M6 11h1.5',
+  cards: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z',
   search: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5',
   export: 'M12 4v11M7.5 8.5 12 4l4.5 4.5M5 14v5h14v-5',
   focus: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',

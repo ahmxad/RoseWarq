@@ -436,6 +436,162 @@ body,
   }
 }
 
+/* The corkboard: the chapters as index cards on the desk, in book order. */
+.corkboard-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.75rem;
+  height: 2.75rem;
+  padding-inline: 1.5rem 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface);
+}
+.corkboard-notice {
+  padding: 0.5rem 1.5rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  font-size: 13px;
+}
+.corkboard {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.25rem 1.5rem 2rem;
+  background: var(--canvas);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(13.5rem, 100%), 1fr));
+  gap: 0.875rem;
+}
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 11.5rem;
+  padding-block: 0.75rem 0.625rem;
+  padding-inline: 0.875rem 0.625rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--elevated);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  cursor: default;
+}
+.card:hover {
+  border-color: var(--border);
+}
+.card-selected,
+.card-selected:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+/* The card shows its own focus: the selected border, and the ring on the title's text. */
+.card-title:focus-visible {
+  outline: none;
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 4px;
+}
+.card-number {
+  flex-shrink: 0;
+  padding-top: 0.2rem;
+  color: var(--ink-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.card-selected .card-number {
+  color: var(--accent);
+}
+.card-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.card-more {
+  margin-top: -0.125rem;
+  opacity: 0;
+}
+.card:is(:hover, .card-selected) .card-more,
+.card-more:focus-visible,
+.card-more[aria-expanded='true'] {
+  opacity: 1;
+}
+/* Each paragraph of a synopsis takes the direction of its own first letter. */
+.card-synopsis {
+  flex: 1;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  color: var(--ink-muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+}
+.card-empty {
+  color: var(--ink-faint);
+  font-style: italic;
+}
+/* Arabic script has no italic: a slanted Urdu prompt only looks broken. */
+:lang(ur) .card-empty {
+  font-style: normal;
+}
+/* Titles and synopses in the book's fonts: Nastaliq needs room for its stacks. */
+.card-text[lang='en'] {
+  font-family: var(--font-en), var(--font-ur);
+}
+.card-text[lang='ur'] {
+  font-family: var(--font-ur);
+  line-height: 2.1;
+}
+.card-synopsis[lang='ur'] {
+  -webkit-line-clamp: 4;
+}
+.card-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.status-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--ink-faint);
+}
+.status-dot[data-status='none'] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.status-dot[data-status='planned'] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--ink-faint);
+}
+.status-dot[data-status='writing'] {
+  background: var(--accent);
+}
+.status-dot[data-status='revising'] {
+  background: var(--warning);
+}
+.status-dot[data-status='done'] {
+  background: var(--success);
+}
+
 /* Typewriter mode: room below the last line, so it too can rise to the writing height. */
 .typewriter .paper {
   padding-bottom: 50vh;
