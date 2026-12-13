@@ -39,6 +39,34 @@ export function frameBox(frame: Frame, page: Page, odd: boolean, dir: Dir): Box 
   }
 }
 
+// The frame's x and y for a box on the page: frameBox the other way round, for dragging.
+export function fromBox(
+  frame: Frame,
+  box: Box,
+  page: Page,
+  odd: boolean,
+  dir: Dir
+): Pick<Frame, 'x' | 'y' | 'w' | 'h'> {
+  const left = insideIsLeft(page, odd, dir)
+  const side =
+    frame.anchorX === 'inside'
+      ? left
+        ? 'left'
+        : 'right'
+      : frame.anchorX === 'outside'
+        ? left
+          ? 'right'
+          : 'left'
+        : frame.anchorX
+  const x = {
+    left: box.left,
+    right: page.width - box.left - box.width,
+    center: box.left - (page.width - box.width) / 2
+  }[side]
+  const y = frame.anchorY === 'top' ? box.top : page.height - box.top - box.height
+  return { x, y, w: box.width, h: box.height }
+}
+
 export function contentBox(
   page: Page,
   margins: Format['page']['margins'],
