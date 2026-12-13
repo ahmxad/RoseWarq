@@ -6,6 +6,7 @@ import * as files from './bookFiles'
 import { importChapters, readSources } from './importFiles'
 import * as compile from './compile'
 import * as plan from './plan'
+import * as references from './references'
 import * as snapshots from './snapshots'
 import * as ipc from './ipc'
 import { openIndex, removeIndex, updateIndex } from './search'
@@ -207,4 +208,7 @@ export function registerBookHandlers(): void {
   handle('book:readCompile', compile.readCompile)
   handle('book:writeCompile', compile.writeCompile)
   handle('book:resetCompile', compile.resetCompile)
+  // Nor are references: notes about the book, linked to it by ids.
+  handle('book:readReferences', references.readReferences)
+  handle('book:writeReferences', references.writeReferences)
 }

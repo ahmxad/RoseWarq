@@ -1,6 +1,7 @@
 import type { CommandId, CommandMessage, Group } from './commands'
 import type { CompileFile, Preset } from './compile'
 import type { ChapterPlan, PlanFile } from './plan'
+import type { ReferenceFile } from './references'
 import type { Settings, UiLang } from './settings'
 
 export type Dir = 'ltr' | 'rtl'
@@ -26,6 +27,9 @@ export interface OpenedBook {
 }
 
 // A scene as the navigator lists it; '' title = "Scene N".
+// What a note is about: the book, a chapter by id, or a reference ('ref:<id>').
+export type NoteTarget = 'book' | number | `ref:${string}`
+
 export interface SceneInfo {
   id: string
   title: string
@@ -145,10 +149,11 @@ export interface Api {
     // `expected`: the order the page showed; fails if book.json has another one now.
     setChapters: (ids: number[], expected?: number[]) => Promise<void>
     setFont: (font: string) => Promise<void>
-    // Book notes ('book') or a chapter's notes; null when none were written yet.
-    readNote: (target: 'book' | number) => Promise<ChapterFile | null>
+    // Book notes ('book'), a chapter's notes, or a reference's ('ref:<id>'); null when none were
+    // written yet.
+    readNote: (target: NoteTarget) => Promise<ChapterFile | null>
     // `mtime` null: the note must not exist yet. Returns the new mtime.
-    writeNote: (target: 'book' | number, text: string, mtime?: number | null) => Promise<number>
+    writeNote: (target: NoteTarget, text: string, mtime?: number | null) => Promise<number>
     // Rewrites several chapters at once, or none if any changed since `mtime` or a write fails.
     // Snapshots each chapter first, so Replace All can be undone chapter by chapter.
     replaceChapters: (changes: { id: number; text: string; mtime: number }[]) => Promise<void>
@@ -177,6 +182,11 @@ export interface Api {
     writeCompile: (file: CompileFile, mtime: number | null) => Promise<number>
     // Writes the default settings over any file, a damaged one too. Returns the new mtime.
     resetCompile: () => Promise<number>
+    // notes/references.json; null for both when there is none yet. Throws for a damaged or newer
+    // file, which is then never written.
+    readReferences: () => Promise<{ file: ReferenceFile | null; mtime: number | null }>
+    // Same check as writeCompile; also removes the notes of references no longer listed.
+    writeReferences: (file: ReferenceFile, mtime: number | null) => Promise<number>
   }
   // The writer's presets, for every book. Each change returns the whole list.
   compile: {

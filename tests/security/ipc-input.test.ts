@@ -44,6 +44,8 @@ const bookOps: [string, ...unknown[]][] = [
   ['book:readCompile'],
   ['book:writeCompile', {}, null],
   ['book:resetCompile'],
+  ['book:readReferences'],
+  ['book:writeReferences', {}, null],
   ['import:choose']
 ]
 
