@@ -243,8 +243,26 @@ const standard: Format = {
 // page number lines up with the text's outside edge.
 const heads = (even: string, odd: string, outside: number): Frame[] => [
   frame({ id: 'folio', anchorX: 'outside', align: 'outside', x: outside, w: 30 }),
-  frame({ id: 'head-even', name: 'Even head', text: even, side: 'even', anchorY: 'top', w: 100 }),
-  frame({ id: 'head-odd', name: 'Odd head', text: odd, side: 'odd', anchorY: 'top', w: 100 })
+  frame({
+    id: 'head-even',
+    name: 'Even head',
+    text: even,
+    side: 'even',
+    anchorY: 'top',
+    y: 8,
+    h: 8,
+    w: 100
+  }),
+  frame({
+    id: 'head-odd',
+    name: 'Odd head',
+    text: odd,
+    side: 'odd',
+    anchorY: 'top',
+    y: 8,
+    h: 8,
+    w: 100
+  })
 ]
 
 const book = (

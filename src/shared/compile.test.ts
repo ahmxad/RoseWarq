@@ -143,11 +143,14 @@ describe('compile settings', () => {
     expect(layoutFrames(layouts, 'gone')).toEqual([])
   })
 
-  it('keeps every preset frame anchored to a side clear of the page’s edge', () => {
+  it('keeps preset frames clear of the page’s edge and inside their margin', () => {
     for (const preset of presets) {
       for (const frame of preset.format.layouts.flatMap((layout) => layout.frames)) {
         if (frame.anchorX !== 'center')
           expect(frame.x, `${preset.id} ${frame.id}`).toBeGreaterThan(5)
+        // Heads and numbers stay in their margin, clear of the text.
+        const margin = preset.format.page.margins[frame.anchorY]
+        expect(frame.y + frame.h, `${preset.id} ${frame.id}`).toBeLessThanOrEqual(margin)
       }
     }
   })
