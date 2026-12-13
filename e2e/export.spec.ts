@@ -76,7 +76,9 @@ test.describe('Export', () => {
       await exportAs(launched, 'Word', testInfo.outputPath('book.docx'))
     )
     const texts = paragraphs.map((p) => p.text).filter(Boolean)
-    expect(texts[0]).toMatch(/^یہ ایک چھوٹا/)
+    // Each chapter opens with its title, as in the PDF.
+    expect(texts[0]).toBe('پہلا')
+    expect(texts[1]).toMatch(/^یہ ایک چھوٹا/)
     expect(texts.at(-1)).toBe(english)
     expect(paragraphs.find((p) => p.text.startsWith('یہ'))!.bidi).toBe(true)
     expect(paragraphs.find((p) => p.text === english)!.bidi).toBe(false)
