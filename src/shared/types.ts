@@ -212,7 +212,7 @@ export interface Api {
   menu: {
     // Rebuilds the menu bar when anything in it changed.
     setState: (state: MenuState) => Promise<void>
-    // A context menu for the text, or for the chapter `id` in the binder; or, for a title bar
+    // A context menu for the text, or for the chapter `id` in the navigator; or, for a title bar
     // button, a group of the menu bar ('all' for every group); at x, y in the page. macOS shows
     // it natively (undefined); elsewhere the page draws the nodes and sends a pick to `click`.
     popup: {
@@ -225,6 +225,13 @@ export interface Api {
       (kind: 'bar', group: Group | 'all', x: number, y: number): Promise<MenuNode[] | undefined>
       // The actions for a book of the recent list, under its button at x, y.
       (kind: 'recent', folder: string, x: number, y: number): Promise<MenuNode[] | undefined>
+      // A scene ("chapter:scene") or a reference (its id) in the navigator.
+      (
+        kind: 'scene' | 'reference',
+        id: string,
+        x: number,
+        y: number
+      ): Promise<MenuNode[] | undefined>
     }
     // Runs the item at `path` (indices into the nodes and their submenus) of the last popup.
     click: (path: number[]) => Promise<void>

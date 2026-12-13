@@ -52,10 +52,11 @@ export function closeMenu(): void {
 
 export const useOpenMenu = (): Open | null => useSyncExternalStore(subscribe, () => open)
 
-// Shows main's context menu for the text or a chapter at the pointer (a zero-size `anchor`), or for
-// a recent book under its button. `keyboard`: opened with a key, so the first item gets the focus.
+// Shows main's context menu for the text, a chapter, a scene or a reference at the pointer (a
+// zero-size `anchor`), or for a recent book under its button. `keyboard`: opened with a key, so the
+// first item gets the focus.
 export async function contextMenu(
-  kind: 'editor' | 'chapter' | 'recent',
+  kind: 'editor' | 'chapter' | 'recent' | 'scene' | 'reference',
   id: number | string | undefined,
   anchor: DOMRect,
   keyboard = false,
@@ -63,9 +64,12 @@ export async function contextMenu(
 ): Promise<void> {
   const { left, bottom } = anchor
   const nodes = await (
-    kind === 'recent'
-      ? window.api.menu.popup(kind, String(id), left, bottom)
-      : window.api.menu.popup(kind, id as number | undefined, left, bottom)
+    kind === 'editor' || kind === 'chapter'
+      ? window.api.menu.popup(kind, id as number | undefined, left, bottom)
+      : // Two calls, as TypeScript matches each call to one overload.
+        kind === 'recent'
+        ? window.api.menu.popup(kind, String(id), left, bottom)
+        : window.api.menu.popup(kind, String(id), left, bottom)
   ).catch(() => undefined)
   if (nodes)
     openMenu({ nodes, anchor, keyboard, label, group: kind === 'recent' ? String(id) : undefined })

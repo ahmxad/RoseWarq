@@ -74,6 +74,8 @@ export const commands = {
   'view.editor': { group: 'view', en: 'Editor', ur: 'مسودہ', keys: 'Mod+1' },
   'view.corkboard': { group: 'view', en: 'Corkboard', ur: 'کارک بورڈ', keys: 'Mod+2' },
   'view.compile': { group: 'view', en: 'Compile Studio', ur: 'ترتیبِ کتاب', keys: 'Mod+3' },
+  // The Compile Studio on its Preview tab.
+  'view.preview': { group: 'view', en: 'Final Preview', ur: 'حتمی جائزہ' },
   'view.binder': { group: 'view', en: 'Chapter Binder', ur: 'ابواب کا پینل', keys: 'Shift+F8' },
   'view.inspector': {
     group: 'view',
@@ -86,6 +88,7 @@ export const commands = {
   'view.statistics': { group: 'view', en: 'Statistics and Goal', ur: 'اعداد و شمار اور ہدف' },
   'view.search': { group: 'view', en: 'Search', ur: 'تلاش' },
   'view.snapshots': { group: 'view', en: 'Snapshots', ur: 'محفوظ نسخے' },
+  'view.references': { group: 'view', en: 'References', ur: 'حوالہ جات' },
   'view.typewriter': { group: 'view', en: 'Typewriter Mode', ur: 'ٹائپ رائٹر موڈ' },
   'view.statusBar': { group: 'view', en: 'Status Bar', ur: 'اسٹیٹس بار' },
   'view.focus': { group: 'view', en: 'Focus Mode', ur: 'یکسوئی موڈ', keys: 'Mod+Shift+F' },
@@ -154,6 +157,21 @@ export const commands = {
     ur: 'متن کا سائز اور سطروں کا فاصلہ…'
   },
   'book.newChapter': { group: 'book', en: 'New Chapter', ur: 'نیا باب' },
+  // In the open chapter, or the chapter (an id) or after the scene ("chapter:scene") clicked.
+  'book.newScene': { group: 'book', en: 'New Scene', ur: 'نیا منظر' },
+  // On the scene the caret is in, or the scene ("chapter:scene") clicked in the navigator.
+  'scene.rename': { group: 'book', en: 'Rename Scene', ur: 'منظر کا نام بدلیں' },
+  'scene.moveUp': { group: 'book', en: 'Move Scene Earlier', ur: 'منظر پہلے لے جائیں' },
+  'scene.moveDown': { group: 'book', en: 'Move Scene Later', ur: 'منظر بعد میں لے جائیں' },
+  'scene.delete': { group: 'book', en: 'Delete Scene…', ur: 'منظر حذف کریں…', danger: true },
+  // On a character, location or note (its id) in the navigator.
+  'reference.rename': { group: 'book', en: 'Rename Reference', ur: 'حوالے کا نام بدلیں' },
+  'reference.delete': {
+    group: 'book',
+    en: 'Delete Reference…',
+    ur: 'حوالہ حذف کریں…',
+    danger: true
+  },
   'book.rename': { group: 'book', en: 'Rename Chapter', ur: 'باب کا نام بدلیں', keys: 'F2' },
   'book.editSynopsis': { group: 'book', en: 'Edit Synopsis', ur: 'خلاصہ لکھیں' },
   // Alt+arrow keys belong to the focused binder row or card only: in the text they would surprise.
