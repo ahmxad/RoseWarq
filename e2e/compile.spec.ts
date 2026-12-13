@@ -3,8 +3,8 @@
 import { execFileSync } from 'child_process'
 import { mkdir, readFile, stat, writeFile } from 'fs/promises'
 import { join } from 'path'
-import { compileDefaults, type CompileFile } from '../src/shared/compile'
-import { createTestBook, urdu } from '../tests/support/factories'
+import { compileDefaults, type CompileFile, presets } from '../src/shared/compile'
+import { createTestBook, english, urdu } from '../tests/support/factories'
 import { answerSave, editor, expect, test, type Launched } from './fixtures'
 
 const poppler = ((): boolean => {
@@ -396,5 +396,109 @@ test.describe('Compile Studio', () => {
     await expect(dialog.getByRole('button', { name: /^EPUB/ })).toContainText('Left out: Page size')
     await dialog.getByRole('button', { name: 'Compile Studio…' }).click()
     await expect(page.getByRole('tablist', { name: 'Compile Studio' })).toBeVisible()
+  })
+
+  // For people to look at, as in layout.spec.ts: not compared, fonts differ per OS.
+  test('screenshots of the Studio for review', async ({ launch, work }, testInfo) => {
+    const longUrdu = Array.from({ length: 14 }, () => `${urdu} (۱۹۴۷ء) «گاؤں»`).join('\n\n')
+    await createTestBook(work, {
+      lang: 'ur',
+      title: 'دریا کی کتاب',
+      chapters: [
+        { title: 'پہلا باب', body: longUrdu },
+        { title: 'The English Chapter', body: paragraphs(2, 12), lang: 'en', dir: 'ltr' },
+        { title: 'ملا جلا باب', body: `${longUrdu}\n\n<!-- rw lang=en dir=ltr -->\n${english}\n` }
+      ]
+    })
+    await writeCompile(work, (file) => {
+      file.format = structuredClone(presets.find((p) => p.id === 'urdu')!.format)
+      file.format.chapters.begin = 'odd'
+      file.matter.author = 'مصنف کا نام'
+      for (const item of file.matter.front)
+        item.on = ['title', 'copyright', 'toc', 'preface'].includes(item.kind)
+      file.matter.front.find((item) => item.kind === 'preface')!.text = `${urdu}\n\n${english}`
+      const body = file.format.layouts.find((l) => l.id === 'body')!
+      body.frames.push({
+        ...body.frames[0],
+        id: 'head-odd',
+        name: 'Odd head',
+        text: '{chapter}',
+        anchorY: 'top',
+        side: 'odd'
+      })
+      body.frames.push({
+        ...body.frames[0],
+        id: 'head-even',
+        name: 'Even head',
+        text: '{book} · River Book',
+        anchorY: 'top',
+        side: 'even'
+      })
+      file.format.layouts.find((l) => l.id === 'opening')!.hidden = ['head-odd', 'head-even']
+    })
+    const launched = await launch(`--book=${work}`)
+    const { page, app } = launched
+    const shot = (name: string): Promise<Buffer> =>
+      page.screenshot({ path: testInfo.outputPath(`${name}.png`) })
+    await openStudio(launched)
+    await shot('01-studio')
+    await tab(launched, 'Page setup')
+    await shot('02-page-setup')
+    await tab(launched, 'Sections')
+    await shot('03-numbering')
+    await tab(launched, 'Page layouts')
+    await shot('04-layout-designer')
+    await page.getByRole('button', { name: /^Text frame Page number/ }).click()
+    await shot('05-frame-selected')
+    await tab(launched, 'Headers & numbers')
+    await shot('06-running-heads')
+    await tab(launched, 'Sections')
+    await page.locator('.studio-panel').evaluate((panel) => panel.scrollTo(0, panel.scrollHeight))
+    await shot('07-front-matter')
+    await tab(launched, 'Preview')
+    // The first page with this text, not counting the contents.
+    const pageOf = async (text: string): Promise<number> =>
+      page
+        .locator('.preview-page > .book-page')
+        .evaluateAll(
+          (pages, text) =>
+            pages.findIndex((p) => !p.querySelector('.toc-entry') && p.textContent!.includes(text)),
+          text
+        )
+    const goTo = async (index: number): Promise<void> => {
+      await page.getByLabel('Go to page').fill(String(index + 1))
+      await page.waitForTimeout(300)
+    }
+    await goTo(await pageOf('Marker C2P1 '))
+    await shot('08-english-preview')
+    await goTo(await pageOf('پہلا باب'))
+    await shot('09-urdu-preview')
+    await goTo(await pageOf('ملا جلا باب'))
+    await shot('10-mixed-preview')
+    // The printed file, to compare with the preview by eye.
+    const pdf = testInfo.outputPath('bilingual.pdf')
+    await answerSave(app, pdf)
+    await page.getByRole('button', { name: 'Export PDF' }).click()
+    await expect
+      .poll(
+        () =>
+          stat(pdf).then(
+            (s) => s.size,
+            () => 0
+          ),
+        { timeout: 60_000 }
+      )
+      .toBeGreaterThan(0)
+    await page.getByRole('radio', { name: 'Spread' }).click()
+    await goTo(4)
+    await shot('11-facing-pages')
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].setContentSize(800, 700)
+    )
+    await page.waitForTimeout(500)
+    // Narrow windows show the chapters over the page; the writer closes them.
+    await page.keyboard.press('Shift+F8')
+    await page.waitForTimeout(300)
+    await shot('12-narrow-window')
   })
 })
