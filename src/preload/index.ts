@@ -33,7 +33,16 @@ const api: Api = {
     removeSnapshot: call('removeSnapshot'),
     importChapters: call('importChapters'),
     readPlan: call('readPlan'),
-    writePlan: call('writePlan')
+    writePlan: call('writePlan'),
+    readCompile: call('readCompile'),
+    writeCompile: call('writeCompile')
+  },
+  compile: {
+    presets: call('compile:presets'),
+    savePreset: call('compile:savePreset'),
+    removePreset: call('compile:removePreset'),
+    importPreset: call('compile:importPreset'),
+    exportPreset: call('compile:exportPreset')
   },
   import: {
     choose: call('import:choose')

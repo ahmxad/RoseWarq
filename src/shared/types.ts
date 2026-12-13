@@ -1,4 +1,5 @@
 import type { CommandId, CommandMessage, Group } from './commands'
+import type { CompileFile, Preset } from './compile'
 import type { ChapterPlan, PlanFile } from './plan'
 import type { Settings, UiLang } from './settings'
 
@@ -157,6 +158,23 @@ export interface Api {
     // Sets one chapter's plan. `mtime` from the last read or write (null: no file yet) makes it fail
     // if another program changed the file. Returns the new mtime.
     writePlan: (id: number, plan: ChapterPlan, mtime?: number | null) => Promise<number>
+    // .rosewarq/compile.json; null for both when there is none yet. Throws for a damaged or newer
+    // file, which is then never written.
+    readCompile: () => Promise<{ file: CompileFile | null; mtime: number | null }>
+    // `mtime` from the last read or write (null: no file yet) makes it fail if another program
+    // changed the file. Returns the new mtime.
+    writeCompile: (file: CompileFile, mtime: number | null) => Promise<number>
+  }
+  // The writer's presets, for every book. Each change returns the whole list.
+  compile: {
+    presets: () => Promise<Preset[]>
+    // Replaces the preset with the same name.
+    savePreset: (preset: Preset) => Promise<Preset[]>
+    removePreset: (name: string) => Promise<Preset[]>
+    // Asks for a preset file and adds it; null when cancelled.
+    importPreset: () => Promise<Preset[] | null>
+    // Asks where to save it; false when cancelled.
+    exportPreset: (preset: Preset) => Promise<boolean>
   }
   import: {
     // Asks for Markdown and text files and reads them; [] when cancelled.
