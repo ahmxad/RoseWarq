@@ -1,0 +1,122 @@
+// The book navigator: chapters with their scenes, references, and Final Preview. Screenshots are
+// attached and saved in the test's output folder for people to look at, not compared.
+import { readFile } from 'fs/promises'
+import { join } from 'path'
+import type { Page, TestInfo } from '@playwright/test'
+import { createTestBook, english, mixed, urdu } from '../tests/support/factories'
+import { editor, expect, savedChapter, test } from './fixtures'
+
+const navigator = (page: Page): ReturnType<Page['getByRole']> =>
+  page.getByRole('complementary', { name: 'Book Navigator' })
+
+async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  const path = testInfo.outputPath(`${name}.png`)
+  await page.screenshot({ path })
+  await testInfo.attach(name, { path, contentType: 'image/png' })
+}
+
+test('Given an existing book, the writer splits a chapter into scenes, names, moves, deletes and undoes them', async ({
+  launch,
+  work
+}, testInfo) => {
+  await createTestBook(work, {
+    lang: 'en',
+    title: 'Scenes',
+    chapters: [
+      { title: 'The Village', body: english, lang: 'en', dir: 'ltr' },
+      { title: 'دریا کے کنارے', body: mixed, lang: 'ur', dir: 'rtl' },
+      { title: 'A very long chapter title that will never fit in the navigator row', body: urdu }
+    ]
+  })
+  const before = await readFile(join(work, 'chapters', '0001.md'), 'utf8')
+  const { page } = await launch(`--book=${work}`)
+  const nav = navigator(page)
+  const rows = nav.getByRole('tree', { name: 'Manuscript' }).getByRole('treeitem')
+  await expect(rows).toHaveText(['The Village', 'دریا کے کنارے', /A very long/])
+  // Opening an old book writes nothing.
+  expect(await readFile(join(work, 'chapters', '0001.md'), 'utf8')).toBe(before)
+  expect(JSON.parse(await readFile(join(work, 'book.json'), 'utf8')).formatVersion).toBe(1)
+
+  // New Scene: the old text becomes Scene 1, the new scene is named, and the caret goes into it.
+  await rows.first().hover()
+  await rows.first().getByTitle('New scene').click()
+  await nav.getByLabel('Scene 2 title').fill('Arrival')
+  await page.keyboard.press('Enter')
+  await expect(rows).toHaveText(['The Village', 'Scene 1', 'Arrival', 'دریا کے کنارے', /A very/])
+  await page.keyboard.type('The train came in late.')
+  const saved = await savedChapter(work, 1, 'The train came in late.')
+  expect(saved).toContain(`<!-- rw scene id=`)
+  expect(saved).toContain(english)
+  expect(saved).toMatch(/title="Arrival" -->\n\nThe train came in late\.\n$/)
+  expect(JSON.parse(await readFile(join(work, 'book.json'), 'utf8')).formatVersion).toBe(2)
+  await expect(rows.nth(2)).toHaveAttribute('aria-selected', 'true')
+  await expect(editor(page).locator('.scene-divider')).toHaveText(['', 'Arrival'])
+  await shot(page, testInfo, '02-expanded-scenes')
+
+  // Clicking a scene puts the caret in it; Alt+↑ moves it before Scene 1, with its text.
+  await rows.nth(1).click()
+  await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true')
+  await rows.nth(2).focus()
+  await page.keyboard.press('Alt+ArrowUp')
+  await expect(rows).toHaveText(['The Village', 'Arrival', 'Scene 2', 'دریا کے کنارے', /A very/])
+  await expect
+    .poll(() => readFile(join(work, 'chapters', '0001.md'), 'utf8'))
+    .toMatch(
+      /title="Arrival" -->\n\nThe train came in late\.\n\n<!-- rw scene id=\w+ title="" -->\n\nThe village/
+    )
+
+  // Arrow keys move and collapse; the chapter keeps its scenes while folded.
+  await rows.first().focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(rows).toHaveCount(3)
+  await page.keyboard.press('ArrowRight')
+  await expect(rows).toHaveCount(5)
+  await page.keyboard.press('ArrowDown')
+  await expect(rows.nth(1)).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(rows.first()).toBeFocused()
+
+  // F2 renames a scene; the text never changes.
+  await rows.nth(2).focus()
+  await page.keyboard.press('F2')
+  await nav.getByLabel('Scene 2 title').fill('گاؤں میں صبح')
+  await page.keyboard.press('Enter')
+  await expect(rows.nth(2)).toHaveText('گاؤں میں صبح')
+  await savedChapter(work, 1, 'title="گاؤں میں صبح"')
+
+  // Delete asks first, then Undo brings the scene and its text back.
+  page.once('dialog', (dialog) => void dialog.accept())
+  await rows.nth(1).click()
+  await page.keyboard.press('ControlOrMeta+Shift+P')
+  await page.keyboard.type('Delete Scene')
+  await page.keyboard.press('Enter')
+  await expect(rows).toHaveText(['The Village', 'گاؤں میں صبح', 'دریا کے کنارے', /A very/])
+  await expect
+    .poll(() => readFile(join(work, 'chapters', '0001.md'), 'utf8'))
+    .not.toContain('The train came in late.')
+  await editor(page).click()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(rows).toHaveText([
+    'The Village',
+    'Arrival',
+    'گاؤں میں صبح',
+    'دریا کے کنارے',
+    /A very/
+  ])
+  await savedChapter(work, 1, 'The train came in late.')
+
+  // Text around the dividers can be selected and deleted; the dividers stay.
+  await rows.nth(1).click()
+  await shot(page, testInfo, '03-selected-scene')
+  await editor(page).click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Delete')
+  await expect(editor(page).locator('.scene-divider')).toHaveCount(2)
+  await expect(editor(page)).not.toContainText('The train')
+  await expect
+    .poll(() => readFile(join(work, 'chapters', '0001.md'), 'utf8'))
+    .not.toContain('The train')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(editor(page)).toContainText('The train came in late.')
+  await savedChapter(work, 1, 'The train came in late.')
+})

@@ -63,7 +63,7 @@ test('Given a session goal, writing and deleting words in two chapters counts on
   await expect(written).toHaveText('+5')
 
   // Another chapter adds to the same session.
-  await page.getByRole('complementary', { name: 'Chapters' }).getByText('باب 2').click()
+  await page.getByRole('complementary', { name: 'Book Navigator' }).getByText('باب 2').click()
   await editor(page).click()
   await page.keyboard.type('one two three')
   await expect(written).toHaveText('+8')

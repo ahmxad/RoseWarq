@@ -14,7 +14,7 @@ test('Given a chapter nested deeper than the limit, when the writer opens it, th
   const before = await readFile(file)
   const { app, page } = await launch(`--book=${work}`)
   await expect(editor(page)).toBeVisible()
-  await page.getByRole('complementary', { name: 'Chapters' }).getByText('گہرا').click()
+  await page.getByRole('complementary', { name: 'Book Navigator' }).getByText('گہرا').click()
   await expect(page.getByRole('alert')).toContainText('nests lists or quotes 101 levels deep')
   await expect(page.getByRole('alert')).toContainText('The file was not changed')
   await app.close()

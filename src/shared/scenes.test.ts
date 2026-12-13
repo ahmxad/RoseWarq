@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isSceneId, joinScenes, newSceneId, splitScenes } from './scenes'
+import { isSceneId, joinScenes, newSceneId, placeOf, scenesIn, splitScenes } from './scenes'
 
 describe('scene markers', () => {
   it('reads a body without markers as a plain chapter, unchanged', () => {
@@ -66,5 +66,12 @@ describe('scene markers', () => {
     expect([...ids].every(isSceneId)).toBe(true)
     expect(isSceneId('a-b')).toBe(false)
     expect(isSceneId(7)).toBe(false)
+  })
+
+  it("lists a chapter file's scenes, and reads a place", () => {
+    const file = '---\ntitle: x\n---\n\n<!-- rw scene id=abc title="T" -->\n\nText\n'
+    expect(scenesIn(file)).toEqual([{ id: 'abc', title: 'T' }])
+    expect(placeOf('3:abc')).toEqual({ id: 3, scene: 'abc' })
+    expect(placeOf('3')).toEqual({ id: 3 })
   })
 })

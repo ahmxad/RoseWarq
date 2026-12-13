@@ -26,7 +26,7 @@ test('timings on a 50,000-word book', async ({ launch, work }, testInfo) => {
     await expect(editor(launched.page)).toContainText('گاؤں')
   })
   const { page } = launched
-  const rows = page.getByRole('complementary', { name: 'Chapters' }).getByRole('listitem')
+  const rows = page.getByRole('complementary', { name: 'Book Navigator' }).getByRole('treeitem')
   await time('10 chapter switches', async () => {
     for (let i = 1; i <= 10; i++) {
       await rows.nth(i).getByRole('button').first().click()

@@ -11,7 +11,7 @@ test('Given an open chapter, when the writer enters focus mode and leaves with E
   await page.keyboard.type('Before focus. ')
   await page.getByRole('button', { name: /^Focus mode/ }).click()
   await expect(page.getByRole('banner').getByRole('button', { name: /^Focus mode/ })).toBeHidden()
-  await expect(page.getByRole('complementary', { name: 'Chapters' })).toBeHidden()
+  await expect(page.getByRole('complementary', { name: 'Book Navigator' })).toBeHidden()
   // The title bar keeps only the way out, and no menus.
   await expect(
     page.getByRole('banner').getByRole('button', { name: /Exit focus mode/ })

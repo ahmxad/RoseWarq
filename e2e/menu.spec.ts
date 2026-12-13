@@ -162,27 +162,27 @@ test.describe('Application menu', () => {
     await createBook(launched, work)
     const { app, page } = launched
     await page.getByRole('button', { name: 'New chapter' }).click()
-    const binder = page.getByRole('complementary', { name: 'Chapters' })
-    await expect(binder.getByRole('button', { name: /Chapter 2/ })).toHaveAttribute(
-      'aria-current',
-      'page'
+    const binder = page.getByRole('complementary', { name: 'Book Navigator' })
+    await expect(binder.getByRole('treeitem', { name: 'Chapter 2' })).toHaveAttribute(
+      'aria-selected',
+      'true'
     )
     await expect.poll(() => menuItem(app, 'navigate.next')).toMatchObject({ enabled: false })
     await clickMenu(app, 'navigate.previous')
-    await expect(binder.getByRole('button', { name: /Chapter 1/ })).toHaveAttribute(
-      'aria-current',
-      'page'
+    await expect(binder.getByRole('treeitem', { name: 'Chapter 1' })).toHaveAttribute(
+      'aria-selected',
+      'true'
     )
     await editor(page).click()
     await page.keyboard.press('ControlOrMeta+PageDown')
-    await expect(binder.getByRole('button', { name: /Chapter 2/ })).toHaveAttribute(
-      'aria-current',
-      'page'
+    await expect(binder.getByRole('treeitem', { name: 'Chapter 2' })).toHaveAttribute(
+      'aria-selected',
+      'true'
     )
     await clickMenu(app, 'navigate.goto', 0)
-    await expect(binder.getByRole('button', { name: /Chapter 1/ })).toHaveAttribute(
-      'aria-current',
-      'page'
+    await expect(binder.getByRole('treeitem', { name: 'Chapter 1' })).toHaveAttribute(
+      'aria-selected',
+      'true'
     )
   })
 })
@@ -352,23 +352,24 @@ test.describe('Context menus', () => {
     const folder = await createBook(launched, work)
     const { app, page } = launched
     await recordPopups(app)
-    const binder = page.getByRole('complementary', { name: 'Chapters' })
+    const binder = page.getByRole('complementary', { name: 'Book Navigator' })
     for (const n of [2, 3]) {
       await page.getByRole('button', { name: 'New chapter' }).click()
-      await expect(binder.getByRole('button', { name: `0${n}` })).toHaveAttribute(
-        'aria-current',
-        'page'
+      await expect(binder.getByRole('treeitem', { name: `Chapter ${n}` })).toHaveAttribute(
+        'aria-selected',
+        'true'
       )
     }
     const chapters = async (): Promise<number[]> =>
       JSON.parse(await readFile(join(folder, 'book.json'), 'utf8')).chapters
 
-    await binder.getByRole('button', { name: /^01/ }).click({ button: 'right' })
+    await binder.getByRole('treeitem', { name: 'Chapter 1' }).click({ button: 'right' })
     await expect
       .poll(() => popupItems(launched))
       .toEqual([
         ['Open Chapter', true],
         ['Edit Synopsis', true],
+        ['New Scene', true],
         ['Rename Chapter', true],
         ['Move Chapter Earlier', false],
         ['Move Chapter Later', true],
@@ -377,21 +378,21 @@ test.describe('Context menus', () => {
     await clickPopup(launched, 'Move Chapter Later')
     await expect.poll(chapters).toEqual([2, 1, 3])
     // The open chapter stays the third one.
-    await expect(binder.getByRole('button', { name: /^03/ })).toHaveAttribute(
-      'aria-current',
-      'page'
+    await expect(binder.getByRole('treeitem', { name: 'Chapter 3' })).toHaveAttribute(
+      'aria-selected',
+      'true'
     )
 
-    await binder.getByRole('button', { name: /^02/ }).click({ button: 'right' })
+    await binder.getByRole('treeitem', { name: 'Chapter 2' }).click({ button: 'right' })
     await expect.poll(() => popupItems(launched)).not.toEqual([])
     await clickPopup(launched, 'Rename Chapter')
     const title = binder.getByRole('textbox', { name: 'Chapter 2 title' })
     await expect(title).toBeFocused()
     await title.fill('دوسرا باب')
     await page.keyboard.press('Enter')
-    await expect(binder.getByRole('button', { name: /دوسرا باب/ })).toHaveAttribute(
-      'aria-current',
-      'page'
+    await expect(binder.getByRole('treeitem', { name: /دوسرا باب/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
     )
     await expect
       .poll(() => readFile(join(folder, 'chapters', '0001.md'), 'utf8'))

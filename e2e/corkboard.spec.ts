@@ -10,7 +10,7 @@ const mac = process.platform === 'darwin'
 
 const board = (page: Page): Locator => page.getByRole('region', { name: /Corkboard|کارک بورڈ/ })
 const cards = (page: Page): Locator => board(page).locator('li[data-card]')
-const binderRows = (page: Page): Locator => page.locator('.binder li')
+const binderRows = (page: Page): Locator => page.locator('.binder [role="treeitem"]')
 
 async function book(work: string, titles = ['One', 'Two', 'Three']): Promise<void> {
   await createTestBook(work, {
@@ -93,10 +93,7 @@ test('Given a book, the corkboard shows each chapter once, keeps unsaved text an
   await page.getByRole('button', { name: 'Show corkboard' }).click()
   await cards(page).nth(1).locator('.card-number').dblclick()
   await expect(editor(page)).toBeVisible()
-  await expect(binderRows(page).nth(1).getByRole('button').first()).toHaveAttribute(
-    'aria-current',
-    'page'
-  )
+  await expect(binderRows(page).nth(1)).toHaveAttribute('aria-selected', 'true')
   await openBoard(page)
   await expect(
     cards(page)

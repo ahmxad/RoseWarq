@@ -48,7 +48,7 @@ test('Given a book, the writer keeps book and chapter notes that survive a resta
   await inspector.getByRole('radio', { name: 'پہلا' }).click()
   await inspector.getByRole('button', { name: 'Keep on this chapter' }).click()
   await expect(inspector).toContainText('Kept on: پہلا')
-  await page.getByRole('complementary', { name: 'Chapters' }).getByText('Second').click()
+  await page.getByRole('complementary', { name: 'Book Navigator' }).getByText('Second').click()
   await expect(editor(page)).toContainText('village')
   await expect(inspector.getByLabel('Notes for پہلا')).toContainText('تحقیق کا نوٹ')
   await inspector.getByRole('button', { name: 'Keep on this chapter' }).click()
@@ -57,7 +57,7 @@ test('Given a book, the writer keeps book and chapter notes that survive a resta
   // Notes are not counted, searched or saved into chapters.
   expect(await file(work, 'chapters', '0001.md')).not.toContain('تحقیق')
   expect(await file(work, 'chapters', '0002.md')).not.toContain('Timeline')
-  await page.getByRole('complementary', { name: 'Chapters' }).getByText('پہلا').click()
+  await page.getByRole('complementary', { name: 'Book Navigator' }).getByText('پہلا').click()
   await expect(page.locator('footer').getByText(/words$/)).toHaveText(words!)
   await inspector.getByRole('tab', { name: 'Search' }).click()
   await inspector.getByLabel('Search the book').fill('Timeline')

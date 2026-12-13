@@ -1,10 +1,11 @@
 import type { JSONContent } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
-import type { Editor as TipTap } from '@tiptap/react'
+import type { Transaction } from '@tiptap/pm/state'
+import { type Editor as TipTap, useEditorState } from '@tiptap/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
-import { scenesIn } from '../../shared/scenes'
+import { newSceneId, type Place, placeOf, scenesIn } from '../../shared/scenes'
 import {
   defaults,
   type InspectorTab,
@@ -20,13 +21,22 @@ import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/m
 import { replaceInChapter } from './book/replaceBook'
 import { createSaver, type Saver } from './book/saver'
 import { net, record, type Session } from './book/session'
-import Sidebar from './book/Sidebar'
+import Navigator from './book/Navigator'
 import type { CardField } from './corkboard/Card'
 import Corkboard from './corkboard/Corkboard'
 import CompileStudio from './compile/CompileStudio'
 import { chapterStats, type DocStats } from './book/stats'
-import { chapterWords } from './book/wordCount'
+import { chapterWords, countWords } from './book/wordCount'
 import { setDirection } from './editor/direction'
+import {
+  addScene,
+  deleteScene,
+  goToScene,
+  moveScene,
+  renameScene,
+  sceneAt,
+  scenesOf
+} from './editor/scenes'
 import Editor from './editor/Editor'
 import { errorText } from './errors'
 import type { FindOptions } from './editor/find'
@@ -49,7 +59,7 @@ import Settings from './Settings'
 import StatusBar from './StatusBar'
 import Welcome from './Welcome'
 import { strings, StringsContext } from './strings'
-import { type Action, type Actions, useCommands } from './useCommands'
+import { type Action, type Actions, runCommand, useCommands } from './useCommands'
 import { zooms } from './zoom'
 
 type SaveState = 'saved' | 'saving' | 'failed'
@@ -113,13 +123,30 @@ function App(): React.JSX.Element {
   // Only the manuscript is shown.
   const [focus, setFocus] = useState(false)
   const [statusBar, setStatusBar] = useState(true)
-  // The open chapter's title is being edited in the binder.
-  const [renaming, setRenaming] = useState(false)
+  // The navigator row whose title is being edited ("3" or "3:scene").
+  const [renaming, setRenaming] = useState<string | null>(null)
+  // A scene command waiting for its chapter's editor (the chapter is being opened).
+  const pending = useRef<((editor: TipTap) => void) | null>(null)
+  // A scene just added: once its title is typed, the caret goes into it.
+  const fresh = useRef('')
   // The open chapter's editor and what its selection is in, for the menu.
   const [editor, setEditor] = useState<TipTap | null>(null)
   const [format, setFormat] = useState<Format | null>(null)
   // The open chapter's word count, from the editor.
   const [words, setWords] = useState(0)
+  // The scene the caret is in, with its words, for the navigator and the status bar.
+  const caret = useEditorState({
+    editor,
+    selector: ({ editor: e }) => {
+      const span = e && sceneAt(e.state.doc, e.state.selection.from)
+      if (!e || !span) return undefined
+      return {
+        id: span.id,
+        words: countWords(e.state.doc.textBetween(span.pos, span.end, '\n', ' '))
+      }
+    },
+    equalityFn: (a, b) => a?.id === b?.id && a?.words === b?.words
+  })
   // Where a compile lays out its pages, and where pages go while they print.
   const composeHost = useRef<HTMLDivElement>(null)
   const printView = useRef<HTMLDivElement>(null)
@@ -743,6 +770,15 @@ function App(): React.JSX.Element {
   const onChange = (doc: Node): void => {
     latest.current = () => doc.toJSON()
     queueSave()
+    // The navigator lists the open chapter's scenes as the editor has them.
+    const id = chapter?.id
+    if (id === undefined) return
+    const list = scenesOf(doc).map(({ id, title }) => ({ id, title }))
+    setLibrary((old) =>
+      old && JSON.stringify(old.scenes[id]) !== JSON.stringify(list)
+        ? { ...old, scenes: { ...old.scenes, [id]: list } }
+        : old
+    )
   }
 
   const onWords = (id: number, count: number): void => {
@@ -807,6 +843,7 @@ function App(): React.JSX.Element {
 
   // Opens a chapter in the manuscript, from anywhere: the corkboard too.
   const goTo = (id: unknown): void => {
+    if (typeof id === 'string') return void (scenePlace(id) && openPlace(placeOf(id)))
     if (!book || typeof id !== 'number' || !book.chapters.includes(id)) return
     if (id !== chapter?.id) {
       setView('editor')
@@ -835,8 +872,8 @@ function App(): React.JSX.Element {
     if (view === 'corkboard') return editCard(which, 'title')
     setFocus(false)
     setBinderOpen(true)
-    if (which === chapter?.id) setRenaming(true)
-    else void swap(() => show(book, which, false)).then(() => setRenaming(true))
+    if (which === chapter?.id) setRenaming(String(which))
+    else void swap(() => show(book, which, false)).then(() => setRenaming(String(which)))
   }
 
   const moveChapter = (id: unknown, offset: -1 | 1): void => {
@@ -844,6 +881,98 @@ function App(): React.JSX.Element {
     if (!book || which === undefined) return
     const to = book.chapters.indexOf(which) + offset
     if (to >= 0 && to < book.chapters.length) move(book, which, offset)
+  }
+
+  // Runs `run` on chapter `id`'s editor, opening the chapter first if it is not open.
+  const withChapter = (id: number, run: (editor: TipTap) => void): void => {
+    if (!book?.chapters.includes(id)) return
+    setFocus(false)
+    if (view !== 'editor') setView('editor')
+    if (id === chapter?.id && editor) return run(editor)
+    pending.current = run
+    void swap(async () => {
+      try {
+        await show(book, id)
+      } catch (e) {
+        pending.current = null
+        throw e
+      }
+    })
+  }
+
+  // A scene command changes the text, so it waits like typing does for a locked chapter.
+  const editScene = (id: number, make: (state: TipTap['state']) => Transaction | null): void =>
+    withChapter(id, (editor) => {
+      if (!editor.isEditable) return
+      const tr = make(editor.state)
+      if (tr) editor.view.dispatch(tr)
+    })
+
+  // The scene a command names ("chapter:scene"), else the one the caret is in.
+  const scenePlace = (arg: unknown): Required<Place> | undefined => {
+    const place =
+      typeof arg === 'string' ? placeOf(arg) : chapter && { id: chapter.id, scene: caret?.id }
+    if (!place?.scene || !library?.scenes[place.id]?.some((s) => s.id === place.scene)) return
+    return place as Required<Place>
+  }
+
+  const openPlace = ({ id, scene }: Place): void => {
+    if (narrow.matches) setBinderOpen(false)
+    withChapter(id, (editor) => {
+      const tr = scene ? goToScene(editor.state, scene) : null
+      if (tr) editor.view.dispatch(tr)
+      editor.commands.focus()
+    })
+  }
+
+  // In chapter `id`, after scene `after` or the caret's, else at the end; its title is then typed.
+  const newScene = (id: number, after?: string): void => {
+    const scene = newSceneId()
+    editScene(id, (state) => {
+      const tr = addScene(
+        state,
+        scene,
+        newSceneId(),
+        after ?? sceneAt(state.doc, state.selection.from)?.id
+      )
+      if (tr) setRenaming((fresh.current = `${id}:${scene}`))
+      return tr
+    })
+  }
+
+  const sceneName = (place: Required<Place>): string => {
+    const list = library?.scenes[place.id] ?? []
+    const at = list.findIndex((s) => s.id === place.scene)
+    return list[at]?.title || t.scene(at + 1)
+  }
+
+  const removeScene = (place: Required<Place>): void =>
+    editScene(place.id, (state) => {
+      const span = scenesOf(state.doc).find((s) => s.id === place.scene)
+      if (!span) return null
+      const words = countWords(state.doc.textBetween(span.pos, span.end, '\n', ' '))
+      return words === 0 || window.confirm(t.deleteScene(sceneName(place), words))
+        ? deleteScene(state, place.scene)
+        : null
+    })
+
+  // The title typed in the navigator; a new scene then gets the caret.
+  const renamed = (place: Place, title: string | null): void => {
+    const key = place.scene ? `${place.id}:${place.scene}` : String(place.id)
+    if (renaming !== key) return
+    setRenaming(null)
+    if (!place.scene) {
+      if (title !== null) rename(place.id, title)
+      return
+    }
+    const { scene } = place
+    editScene(place.id, (state) => {
+      const old = scenesOf(state.doc).find((s) => s.id === scene)
+      return old && title !== null && title !== old.title ? renameScene(state, scene, title) : null
+    })
+    if (fresh.current !== key) return
+    fresh.current = ''
+    openPlace(place)
   }
 
   // Every command the app can run now. A command with a value (from a submenu or a context menu)
@@ -986,6 +1115,45 @@ function App(): React.JSX.Element {
       run: () => book && void (view === 'corkboard' ? addCard(book) : addChapter(book)),
       enabled: studio
     },
+    'book.newScene': {
+      run: (arg) => {
+        const place = typeof arg === 'string' ? scenePlace(arg) : undefined
+        const id = typeof arg === 'number' ? arg : (place?.id ?? chapter?.id)
+        if (id !== undefined) newScene(id, place?.scene)
+      },
+      enabled: writable
+    },
+    'scene.rename': {
+      run: (arg) => {
+        const place = scenePlace(arg)
+        if (!place) return
+        setFocus(false)
+        setBinderOpen(true)
+        withChapter(place.id, () => setRenaming(`${place.id}:${place.scene}`))
+      },
+      enabled: writable && caret !== undefined
+    },
+    'scene.moveUp': {
+      run: (arg) => {
+        const place = scenePlace(arg)
+        if (place) editScene(place.id, (state) => moveScene(state, place.scene, -1))
+      },
+      enabled: writable && caret !== undefined
+    },
+    'scene.moveDown': {
+      run: (arg) => {
+        const place = scenePlace(arg)
+        if (place) editScene(place.id, (state) => moveScene(state, place.scene, 1))
+      },
+      enabled: writable && caret !== undefined
+    },
+    'scene.delete': {
+      run: (arg) => {
+        const place = scenePlace(arg)
+        if (place) removeScene(place)
+      },
+      enabled: writable && caret !== undefined
+    },
     'book.rename': { run: startRename, enabled: current !== undefined },
     'book.editSynopsis': {
       run: (id) => editCard(id, 'synopsis'),
@@ -1042,8 +1210,14 @@ function App(): React.JSX.Element {
     choices
   })
 
-  // Stable, so the editor reports itself once.
-  const onEditor = useCallback((value: TipTap | null) => setEditor(() => value), [])
+  // Stable, so the editor reports itself once. A scene command waiting for it runs now.
+  const onEditor = useCallback((value: TipTap | null) => {
+    setEditor(() => value)
+    const run = pending.current
+    if (!value || !run) return
+    pending.current = null
+    run(value)
+  }, [])
 
   const style = {
     '--font-ur': `'${fontOf('ur')}'`,
@@ -1111,23 +1285,36 @@ function App(): React.JSX.Element {
           <div className={`flex min-h-0 flex-1 flex-col ${focus ? 'focus-mode' : ''}`}>
             <div className="relative flex min-h-0 flex-1">
               {binderOpen && !focus && (
-                <Sidebar
+                <Navigator
                   chapters={book.chapters}
                   titles={library.titles}
-                  activeId={chapter?.id}
-                  onSelect={(id) => {
-                    if (narrow.matches) setBinderOpen(false)
-                    setView('editor')
-                    void swap(() => show(book, id))
-                  }}
+                  scenes={library.scenes}
+                  active={chapter ? { id: chapter.id, scene: caret?.id } : undefined}
                   renaming={renaming}
-                  onRenaming={setRenaming}
-                  onRename={(title) => chapter && rename(chapter.id, title)}
-                  onMove={(offset) => chapter && move(book, chapter.id, offset)}
-                  onAdd={() => addChapter(book)}
-                  onContextMenu={(id, x, y) =>
-                    void contextMenu('chapter', id, new DOMRect(x, y, 0, 0))
+                  onRenamed={renamed}
+                  onOpen={openPlace}
+                  onStartRename={(place) =>
+                    place.scene
+                      ? runCommand(actions, 'scene.rename', `${place.id}:${place.scene}`)
+                      : startRename(place.id)
                   }
+                  onMove={(place, offset) =>
+                    place.scene
+                      ? runCommand(
+                          actions,
+                          offset < 0 ? 'scene.moveUp' : 'scene.moveDown',
+                          `${place.id}:${place.scene}`
+                        )
+                      : moveChapter(place.id, offset)
+                  }
+                  onAddChapter={() => addChapter(book)}
+                  onAddScene={(id) => newScene(id)}
+                  onMenu={(place, at, keyboard) =>
+                    void (place.scene
+                      ? contextMenu('scene', `${place.id}:${place.scene}`, at, keyboard)
+                      : contextMenu('chapter', place.id, at, keyboard))
+                  }
+                  onPreview={showCompile}
                   width={binderWidth}
                   onWidth={setBinderWidth}
                 />
