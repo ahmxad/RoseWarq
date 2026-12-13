@@ -19,6 +19,10 @@ interface Props {
   editing: CardField | null
   // Planning cannot be saved (its file is damaged): synopsis and status are only shown.
   readOnly: boolean
+  // A dragged card would be put before or after this one.
+  drop: 'before' | 'after' | null
+  // This card is being dragged.
+  dragging: boolean
   onSelect: (id: number) => void
   onOpen: (id: number) => void
   // The card's menu, under `anchor`; `keyboard`: opened with a key.
@@ -48,7 +52,8 @@ function Card(props: Props): React.JSX.Element {
   return (
     <li
       data-card={id}
-      className={`card ${selected ? 'card-selected' : ''}`}
+      className={`card ${selected ? 'card-selected' : ''} ${props.dragging ? 'card-dragging' : ''}`}
+      data-drop={props.drop ?? undefined}
       // Any control of the card that gets the focus selects it.
       onFocus={() => props.onSelect(id)}
       // A click anywhere on the card selects it; its controls handle their own clicks.
