@@ -605,9 +605,12 @@ body,
 /* The editor grows with the text, so a long synopsis can be read whole while it is written. */
 .card-synopsis-input {
   flex: 1;
+  /* Over the same area as the synopsis button's hover background, inside the card. */
+  box-sizing: border-box;
+  width: calc(100% + 0.75rem);
   min-height: 7lh;
   max-height: 24lh;
-  margin: 0;
+  margin-block: 0;
   padding: 0.375rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 6px;
