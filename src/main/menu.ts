@@ -49,6 +49,7 @@ const checkboxes = new Set<CommandId>([
 const radios = new Set<CommandId>([
   'view.editor',
   'view.corkboard',
+  'view.compile',
   'format.paragraph',
   'format.heading1',
   'format.heading2',
@@ -241,6 +242,7 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
     group('view', [
       item('view.editor'),
       item('view.corkboard'),
+      item('view.compile'),
       separator,
       item('view.binder'),
       item('view.inspector'),

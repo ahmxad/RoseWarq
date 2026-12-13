@@ -12,7 +12,7 @@ import {
   type UiLang,
   validSettings
 } from '../../shared/settings'
-import { compileDefaults, type Format as BookFormat } from '../../shared/compile'
+import { type CompileFile, compileDefaults, type Format as BookFormat } from '../../shared/compile'
 import { type ChapterPlan, type ChapterStatus, noPlan } from '../../shared/plan'
 import type { Book, ExportKind, MenuState, OpenedBook, SearchResults } from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
@@ -22,6 +22,7 @@ import { net, record, type Session } from './book/session'
 import Sidebar from './book/Sidebar'
 import type { CardField } from './corkboard/Card'
 import Corkboard from './corkboard/Corkboard'
+import CompileStudio from './compile/CompileStudio'
 import { chapterStats, type DocStats } from './book/stats'
 import { chapterWords } from './book/wordCount'
 import { setDirection } from './editor/direction'
@@ -172,9 +173,9 @@ function App(): React.JSX.Element {
   const savedOrder = useRef<number[]>([])
   // Read aloud once a move is saved.
   const [announcement, setAnnouncement] = useState('')
-  // The manuscript, or the chapters as cards. The editor stays mounted under the corkboard, so its
-  // unsaved text, history and place are kept.
-  const [view, setView] = useState<'editor' | 'corkboard'>('editor')
+  // The manuscript, the chapters as cards, or the Compile Studio. The editor stays mounted under
+  // the others, so its unsaved text, history and place are kept.
+  const [view, setView] = useState<'editor' | 'corkboard' | 'compile'>('editor')
   // The corkboard's selected card.
   const [selected, setSelected] = useState(0)
   // Synopsis and status of the chapters, or why they cannot be read (then they cannot be changed).
@@ -254,10 +255,14 @@ function App(): React.JSX.Element {
       // Again, for text the editor committed while the dialog was open (an IME finishing a word).
       // A failure shows its own reason (the changed-on-disk banner or "Not saved").
       if (!(await saver.flush())) return
-      const texts: string[] = []
-      for (const id of of.chapters) texts.push((await window.api.book.readChapter(id)).text)
-      await make(texts)
+      await make(await chapterTexts(of))
     })
+  }
+
+  const chapterTexts = async (of: Book): Promise<string[]> => {
+    const texts: string[] = []
+    for (const id of of.chapters) texts.push((await window.api.book.readChapter(id)).text)
+    return texts
   }
 
   // Saves first, so the count is the book as it is on disk.
@@ -284,10 +289,10 @@ function App(): React.JSX.Element {
     }
   }
 
-  // Compiles with the book's saved settings, then prints.
-  const exportPdf = (of: Book): Promise<void> =>
+  // Compiles with the Compile Studio's settings, else the book's saved ones, then prints.
+  const exportPdf = (of: Book, settings?: CompileFile): Promise<void> =>
     exportBook(of, 'pdf', async (texts) => {
-      const file = (await window.api.book.readCompile()).file ?? compileDefaults
+      const file = settings ?? (await window.api.book.readCompile()).file ?? compileDefaults
       try {
         const result = await compose(file, of, texts, composeHost.current!, () => true)
         await printPages(result!.pages, file.format.page)
@@ -772,6 +777,13 @@ function App(): React.JSX.Element {
     setView('corkboard')
   }
 
+  const showCompile = (): void => {
+    if (!book) return
+    setFind(null)
+    setFocus(false)
+    setView('compile')
+  }
+
   // Opens a chapter in the manuscript, from anywhere: the corkboard too.
   const goTo = (id: unknown): void => {
     if (!book || typeof id !== 'number' || !book.chapters.includes(id)) return
@@ -874,6 +886,7 @@ function App(): React.JSX.Element {
       enabled: studio,
       checked: studio && view === 'corkboard'
     },
+    'view.compile': { run: showCompile, enabled: studio, checked: studio && view === 'compile' },
     'view.binder': { run: () => setBinderOpen((on) => !on), enabled: studio, checked: binderOpen },
     'view.inspector': {
       run: () => {
@@ -1129,6 +1142,20 @@ function App(): React.JSX.Element {
                       {t.keepMine}
                     </button>
                   </p>
+                )}
+                {view === 'compile' && (
+                  <CompileStudio
+                    book={book}
+                    titles={library.titles}
+                    readTexts={async () => {
+                      await saver.flush()
+                      return chapterTexts(book)
+                    }}
+                    onExport={(kind, file) =>
+                      ({ pdf: exportPdf, docx: exportDocx, epub: exportEpub })[kind](book, file)
+                    }
+                    onBack={showEditor}
+                  />
                 )}
                 {view === 'corkboard' && (
                   <Corkboard

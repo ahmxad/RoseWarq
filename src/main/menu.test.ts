@@ -156,6 +156,7 @@ describe('menuTemplate', () => {
       type: 'radio',
       accelerator: 'CmdOrCtrl+2'
     })
+    expect(find(menu, 'view.compile')).toMatchObject({ type: 'radio', accelerator: 'CmdOrCtrl+3' })
     expect(find(menu, 'view.focus')).toMatchObject({ type: 'checkbox', checked: false })
     expect(find(menu, 'format.rtl')).toMatchObject({ type: 'radio', checked: true })
     const goto = find(menu, 'navigate.goto').submenu as Item[]

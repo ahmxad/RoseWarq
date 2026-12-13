@@ -73,6 +73,7 @@ export const commands = {
   // Scrivener's keys for its text and corkboard views.
   'view.editor': { group: 'view', en: 'Editor', ur: 'مسودہ', keys: 'Mod+1' },
   'view.corkboard': { group: 'view', en: 'Corkboard', ur: 'کارک بورڈ', keys: 'Mod+2' },
+  'view.compile': { group: 'view', en: 'Compile Studio', ur: 'ترتیبِ کتاب', keys: 'Mod+3' },
   'view.binder': { group: 'view', en: 'Chapter Binder', ur: 'ابواب کا پینل', keys: 'Shift+F8' },
   'view.inspector': {
     group: 'view',
