@@ -3,7 +3,7 @@ import { app } from 'electron'
 import { existsSync } from 'fs'
 import { mkdir, rm } from 'fs/promises'
 import { DatabaseSync } from 'node:sqlite'
-import { join } from 'path'
+import { dirname, join } from 'path'
 import { readTitle } from '../shared/frontMatter'
 import type { SearchResults } from '../shared/types'
 import * as files from './bookFiles'
@@ -99,16 +99,31 @@ async function rebuild<T>(task: (index: DatabaseSync) => T): Promise<T> {
   return task(db!)
 }
 
-// Called when a book opens: the index lives in userData, never in the book folder.
+// The index lives in userData, never in the book folder.
+const indexFile = (folder: string): string =>
+  join(app.getPath('userData'), 'index', `${createHash('sha256').update(folder).digest('hex')}.db`)
+
+// Called when a book opens.
 export const openIndex = (folder: string): Promise<void> =>
   queued(async () => {
     db?.close()
     db = null
     root = folder
-    const folderOfIndexes = join(app.getPath('userData'), 'index')
-    await mkdir(folderOfIndexes, { recursive: true })
-    file = join(folderOfIndexes, `${createHash('sha256').update(folder).digest('hex')}.db`)
+    file = indexFile(folder)
+    await mkdir(dirname(file), { recursive: true })
     await withIndex(() => {})
+  })
+
+// After a book went to the Trash: its index is the app's own copy of its words, so it goes too.
+export const removeIndex = (folder: string): Promise<void> =>
+  queued(async () => {
+    if (root === folder) {
+      db?.close()
+      db = null
+      root = ''
+    }
+    for (const suffix of ['', '-wal', '-journal'])
+      await rm(indexFile(folder) + suffix, { force: true })
   })
 
 // Called after every change to the book.

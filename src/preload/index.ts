@@ -15,6 +15,8 @@ const api: Api = {
     open: call('open'),
     openRecent: call('openRecent'),
     recentInfo: call('recentInfo'),
+    removeRecent: call('removeRecent'),
+    trash: call('trash'),
     readChapter: call('readChapter'),
     writeChapter: call('writeChapter'),
     renameChapter: call('renameChapter'),

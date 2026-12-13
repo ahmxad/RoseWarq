@@ -111,6 +111,10 @@ export interface Api {
     // Only a folder from the recent books list.
     openRecent: (folder: string) => Promise<OpenedBook>
     recentInfo: () => Promise<RecentBook[]>
+    // Only a folder from the recent books list. Drops the entry; the book's files stay.
+    removeRecent: (folder: string) => Promise<void>
+    // Moves that recent book's whole folder to the system Trash, then drops its entry.
+    trash: (folder: string) => Promise<void>
     readChapter: (id: number) => Promise<ChapterFile>
     // `keepOriginal` first copies the file to `<name>.orig`, once. `mtime` (from the last read or
     // write) makes them fail if another program changed the file; they return the new mtime.
