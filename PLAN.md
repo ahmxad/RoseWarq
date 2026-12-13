@@ -7,7 +7,7 @@ Every milestone ends with: `npm run typecheck && npm run lint` (and `npx vitest 
 then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, all processes, sample book open, 60 s idle)**.
 
 ## Assumptions (no answer needed unless wrong)
-- `CLAUDE.md` does not exist yet; M1 creates a short one from the brief's rules.
+- `CLAUDE.md` is in root folder; M1 creates a short one from the brief's rules.
 - UI language is English only for now → i18next, Zustand, shadcn/ui, Motion, Lucide not needed in any milestone below.
 - Linux targets: AppImage + deb (snap dropped). macOS unsigned/not notarized. Windows NSIS.
 - Book format: `book.json` = `{ formatVersion: 1, title, lang, dir, font, chapters: [1, 3, 2] }`.
