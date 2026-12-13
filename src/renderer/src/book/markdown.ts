@@ -5,6 +5,7 @@ import { MarkdownManager } from '@tiptap/markdown'
 import StarterKit from '@tiptap/starter-kit'
 import { frontMatter, readTitle, splitChapter } from '../../../shared/frontMatter'
 import languages from '../../../shared/languages.json'
+import { joinScenes, newSceneId, splitScenes } from '../../../shared/scenes'
 import type { Dir } from '../../../shared/types'
 
 export interface ChapterMeta {
@@ -122,10 +123,28 @@ function applyDirection(node: JSONContent, chapter: ChapterMeta): JSONContent {
 
 export function toMarkdown(doc: JSONContent, chapter: ChapterMeta): string {
   const { title, lang, dir } = chapter
-  // The editor adds an empty paragraph after a closing list or heading; it is not part of the book.
-  const content = [...(doc.content ?? [])]
-  while (content.at(-1)?.type === 'paragraph' && !content.at(-1)?.content?.length) content.pop()
-  const body = plainEntities(indentAfterMarker(manager(chapter).serialize({ ...doc, content })))
+  const markdown = manager(chapter)
+  const serialize = (blocks: JSONContent[]): string => {
+    // The editor adds an empty paragraph after a closing list or heading; it is not part of the book.
+    const content = [...blocks]
+    while (content.at(-1)?.type === 'paragraph' && !content.at(-1)?.content?.length) content.pop()
+    return plainEntities(indentAfterMarker(markdown.serialize({ type: 'doc', content })))
+  }
+  // Scene nodes become marker lines; the Markdown library never sees them (docs/adr/0003).
+  const parts: JSONContent[][] = [[]]
+  const scenes: { id: string; title: string }[] = []
+  for (const node of doc.content ?? []) {
+    if (node.type !== 'scene') parts.at(-1)!.push(node)
+    else {
+      scenes.push({ id: node.attrs?.id, title: node.attrs?.title ?? '' })
+      parts.push([])
+    }
+  }
+  const [head, ...bodies] = parts.map(serialize)
+  const body = joinScenes({
+    head,
+    scenes: scenes.map((scene, i) => ({ ...scene, body: bodies[i] }))
+  })
   return `${frontMatter(title, lang, dir)}${body}\n`
 }
 
@@ -170,8 +189,20 @@ export function fromMarkdown(
 
   // The newline that ends the file is not content.
   const body = raw.replace(/^\n/, '').replace(/\n$/, '')
-  const parsed = manager(meta).parse(tagMarkers(body, meta))
-  const content = (parsed.content ?? []).map((node) => applyDirection(node, meta))
+  const markdown = manager(meta)
+  const parse = (text: string): JSONContent[] =>
+    (markdown.parse(tagMarkers(text, meta)).content ?? []).map((node) => applyDirection(node, meta))
+  const { head, scenes } = splitScenes(body)
+  const seen = new Set<string>()
+  const content = [
+    ...(head ? parse(head) : []),
+    ...scenes.flatMap(({ id, title, body }) => {
+      // A copied marker gets an id of its own, so a link names one scene; saving writes it.
+      const unique = seen.has(id) ? newSceneId() : id
+      seen.add(unique)
+      return [{ type: 'scene', attrs: { id: unique, title } }, ...(body ? parse(body) : [])]
+    })
+  ]
   const empty = { type: 'paragraph', attrs: { lang: meta.lang, dir: meta.dir, dirSet: null } }
   return { meta, doc: { type: 'doc', content: content.length ? content : [empty] } }
 }
