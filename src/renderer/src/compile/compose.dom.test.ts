@@ -162,6 +162,14 @@ describe('compose', () => {
     expect(result.warnings.filter((w) => w.code === 'frameOutside')).toHaveLength(1)
   })
 
+  it('lays out the pages in another font when a font cannot load, and says which', async () => {
+    document.fonts.add(new FontFace('Broken Font', 'url(/no-such-font.woff2)'))
+    const book = { ...english, font: 'Broken Font' }
+    const result = (await run(settings(), book, [chapter('Morning', 'The village woke.')]))!
+    expect(result.pages).toHaveLength(1)
+    expect(result.warnings).toEqual([{ code: 'missingFont', font: 'Broken Font' }])
+  })
+
   it('leaves the page number off pages whose number is hidden', async () => {
     const file = settings((f) => {
       for (const item of f.matter.front) item.on = item.kind === 'title'

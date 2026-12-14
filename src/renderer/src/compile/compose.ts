@@ -165,6 +165,7 @@ function partSources(file: CompileFile, book: Book, texts: string[]): PartSource
   ]
 }
 
+// A font that fails to load is reported by compose (missingFont); the pages use another.
 const fontsLoaded = (english: string): Promise<unknown> =>
   Promise.all(
     [
@@ -172,7 +173,7 @@ const fontsLoaded = (english: string): Promise<unknown> =>
       `16px "${english}"`,
       `bold 16px "${english}"`,
       `italic 16px "${english}"`
-    ].map((font) => document.fonts.load(font, 'aب'))
+    ].map((font) => document.fonts.load(font, 'aب').catch(() => []))
   )
 
 // Flowed parts by their HTML and everything that changes how text fills a page, so a change to
