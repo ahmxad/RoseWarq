@@ -1314,9 +1314,10 @@ function App(): React.JSX.Element {
     'book.moveDown': { run: (id) => moveChapter(id, 1), enabled: moveAt >= 0 && moveAt < last },
     'book.languageTypography': {
       run: () => {
-        setSettingsOpen(true)
-        // The book's section is at the end of the dialog, below its fold.
-        requestAnimationFrame(() => document.getElementById('this-book')?.scrollIntoView())
+        // The book's section is at the end of the dialog, below its fold. Rendered now, so it is
+        // there to scroll to (a frame later it sometimes was not yet).
+        flushSync(() => setSettingsOpen(true))
+        document.getElementById('this-book')?.scrollIntoView()
       },
       enabled: studio
     },
