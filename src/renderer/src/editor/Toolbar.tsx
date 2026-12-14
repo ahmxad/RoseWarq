@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/react'
 import { mod, useStrings } from '../strings'
 import type { Block, Format } from './format'
 import Icon from '../ui/Icon'
+import Select from '../ui/Select'
 import { toggleDirection } from './direction'
 
 interface Props {
@@ -53,21 +54,20 @@ function Toolbar({ editor, format: state, lang, readOnly }: Props): React.JSX.El
       aria-label={t.formatting}
       className="editor-toolbar flex h-10 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border-subtle bg-canvas px-3"
     >
-      <select
-        className="field h-7 w-32"
-        aria-label={t.textStyle}
-        title={t.textStyle}
+      <Select<Block>
+        className="h-7 w-32 shrink-0"
+        label={t.textStyle}
         disabled={readOnly}
         value={state.block}
-        onChange={(e) => setBlock(e.target.value as Block)}
-      >
-        <option value="p">{t.paragraph}</option>
-        {[1, 2, 3].map((level) => (
-          <option key={level} value={level}>
-            {t.heading(level)}
-          </option>
-        ))}
-      </select>
+        onChange={setBlock}
+        options={[
+          { value: 'p', label: t.paragraph },
+          ...([1, 2, 3] as const).map((level) => ({
+            value: String(level) as Block,
+            label: t.heading(level)
+          }))
+        ]}
+      />
       {divider}
       {toggle(
         t.bold,

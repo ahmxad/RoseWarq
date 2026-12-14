@@ -2,47 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { keyLabel } from '../../../shared/commands'
 import type { MenuNode } from '../../../shared/types'
 import Icon from './Icon'
-import { closeMenu, type Open, pick, useOpenMenu } from './menus'
+import { closeMenu, type Open, pick, place, rtl, useOpenMenu } from './menus'
 
 // The title bar's menus and the context menus on Windows and Linux, as menus.ts has them open:
 // drawn here and chosen with the mouse or the keyboard.
 
 const plain = (label: string): string => label.replace('&', '')
-const rtl = (): boolean => document.documentElement.dir === 'rtl'
-const MARGIN = 4
 // How long the pointer may rest before a submenu opens or closes, so it can cross other items.
 const HOVER_MS = 200
-
-// Places `menu` under `anchor` (a title bar button), at it (a point), or beside it (the item a
-// submenu belongs to): toward the end of the line, flipped or moved so it stays in the window.
-function place(menu: HTMLElement, anchor: DOMRect, beside: boolean): void {
-  const { innerWidth: width, innerHeight: height } = window
-  menu.style.maxHeight = `${height - 2 * MARGIN}px`
-  const box = menu.getBoundingClientRect()
-  const end = rtl() ? -1 : 1
-  let x: number
-  let y: number
-  if (beside) {
-    const after = end > 0 ? anchor.right + MARGIN : anchor.left - MARGIN - box.width
-    const before = end > 0 ? anchor.left - MARGIN - box.width : anchor.right + MARGIN
-    const fits = (at: number): boolean => at >= MARGIN && at + box.width <= width - MARGIN
-    x = fits(after) || !fits(before) ? after : before
-    // The first item lines up with the item it belongs to.
-    y = anchor.top - MARGIN - 1
-  } else {
-    // Under a button its edges line up; at a point it opens toward the end of the line.
-    x = end > 0 ? anchor.left : anchor.right - box.width
-    y = anchor.bottom
-    // A context menu near the bottom opens upward when there is room.
-    if (anchor.height === 0 && y + box.height > height - MARGIN && y - box.height >= MARGIN) {
-      y -= box.height
-    }
-  }
-  x = Math.max(MARGIN, Math.min(x, width - MARGIN - box.width))
-  y = Math.max(MARGIN, Math.min(y, height - MARGIN - box.height))
-  menu.style.left = `${x}px`
-  menu.style.top = `${y}px`
-}
 
 interface ListProps {
   nodes: MenuNode[]
