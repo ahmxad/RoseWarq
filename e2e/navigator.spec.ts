@@ -927,3 +927,24 @@ test('Given a book with scenes and references, the navigator and its pages in En
     await app.close()
   }
 })
+
+test('Given the navigator and the welcome screen, clickable rows show a pointer and text keeps the I-beam', async ({
+  launch,
+  work
+}) => {
+  await createTestBook(work, { lang: 'en', title: 'Cursors', chapters: [{ title: 'One' }] })
+  const { page } = await launch(`--book=${work}`)
+  const cursor = (locator: ReturnType<Page['locator']>): Promise<string> =>
+    locator.evaluate((el) => getComputedStyle(el).cursor)
+  const row = navigator(page).getByRole('treeitem').first()
+  expect(await cursor(row)).toBe('pointer')
+  expect(await cursor(row.locator('span.truncate'))).toBe('pointer')
+  // Not selected by a drag across the rows.
+  expect(await row.evaluate((el) => getComputedStyle(el).userSelect)).toBe('none')
+  expect(await cursor(editor(page))).toBe('text')
+  await page.getByRole('button', { name: 'Library' }).click()
+  const recent = page.getByRole('listitem').first()
+  expect(await cursor(recent.getByRole('button').first())).toBe('pointer')
+  expect(await cursor(recent.getByRole('button', { name: /Actions for/ }))).toBe('pointer')
+  expect(await cursor(page.getByLabel('Title'))).toBe('text')
+})
