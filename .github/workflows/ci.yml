@@ -52,6 +52,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Headless Chromium for the `dom` tests; on Linux also the libraries it needs.
+      - run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
       - if: runner.os == 'Linux'
         run: npm run test:coverage
       - if: runner.os != 'Linux'
@@ -61,6 +63,14 @@ jobs:
         with:
           name: coverage
           path: coverage/
+          retention-days: 14
+      # Screenshots of failed `dom` tests.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dom-failures-${{ matrix.os }}
+          path: .vitest/attachments/
+          if-no-files-found: ignore
           retention-days: 14
 
   # An unreachable registry fails this job; it never counts as a clean audit.
