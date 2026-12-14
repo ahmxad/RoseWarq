@@ -42,3 +42,16 @@ Words used in the code and in the interface. Compiling a book is in the second t
 | Flow | Splitting a part's HTML into page-sized content boxes (`compile/flow.ts`). |
 | Composition | The result of a compile: page elements and warnings. The preview shows it and PDF prints it. |
 | Adapter | The code that turns compile settings into one export format: PDF (prints the composition), DOCX, EPUB. |
+
+## Urdu terms
+
+The interface uses one Urdu word for each term, everywhere it appears.
+
+| English | Urdu | Note |
+|---|---|---|
+| Chapter | باب | |
+| Scene | منظر | The usual word for a scene in Urdu fiction and drama. |
+| View (menu) | دیکھیں | Not منظر, which is Scene. An imperative, like داخل کریں (Insert). |
+| Book Navigator | کتاب کا نقشہ | |
+| References | حوالہ جات | |
+| Final Preview | حتمی جائزہ | |

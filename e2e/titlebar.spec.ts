@@ -289,7 +289,7 @@ test.describe('Title bar', () => {
     // Narrow: the one menu button's groups and their submenus fit.
     await resize(app, 760, 600)
     await page.getByRole('menuitem', { name: 'ایپ کا مینو' }).click()
-    await page.getByRole('menuitem', { name: 'منظر' }).hover()
+    await page.getByRole('menuitem', { name: 'دیکھیں' }).hover()
     await page.getByRole('menuitem', { name: 'تھیم' }).hover()
     await expect(page.getByRole('menu', { name: 'تھیم' })).toBeVisible()
     expect(await insideWindow(page)).toBe(true)
