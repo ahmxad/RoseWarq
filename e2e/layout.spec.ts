@@ -7,7 +7,9 @@ const sizes = [
   [1366, 768],
   [1920, 1080],
   [1024, 700],
-  [760, 600]
+  [900, 650],
+  [760, 600],
+  [720, 600]
 ] as const
 
 test('Given each common window size, the manuscript fits without sideways scrolling', async ({
