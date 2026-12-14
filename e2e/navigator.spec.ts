@@ -623,7 +623,6 @@ test('Given a scene with links, deleting it hides its links at once and Undo, Re
   await conflict.getByRole('button', { name: 'Reload from disk' }).click()
   await expect(conflict).toBeHidden()
   await expect(page.getByLabel('Other names')).toHaveValue('Ami')
-  await page.getByLabel('Other names').focus()
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
 
@@ -954,3 +953,71 @@ test('Given the navigator and the welcome screen, clickable rows show a pointer 
   expect(await cursor(recent.getByRole('button', { name: /Actions for/ }))).toBe('pointer')
   expect(await cursor(page.getByLabel('Title'))).toBe('text')
 })
+
+for (const [uiLang, label] of [
+  [
+    'en',
+    {
+      page: 'References',
+      text: 'Chapter text',
+      kind: 'Characters',
+      aliases: 'Other names',
+      keep: 'Keep mine',
+      reload: 'Reload from disk'
+    }
+  ],
+  [
+    'ur',
+    {
+      page: 'حوالہ جات',
+      text: 'باب کا متن',
+      kind: 'کردار',
+      aliases: 'دوسرے نام',
+      keep: 'میرا متن رکھیں',
+      reload: 'ڈسک سے دوبارہ لائیں'
+    }
+  ]
+] as const) {
+  test(`Given a references conflict (${uiLang}), Keep mine and Reload leave the focus on the page, so Escape works at once`, async ({
+    launch,
+    profile,
+    work
+  }) => {
+    await createTestBook(work, { lang: 'en', title: 'Links' })
+    await mkdir(join(work, 'notes'))
+    const file = join(work, 'notes', 'references.json')
+    const amina = { id: 'amina', kind: 'character', name: 'Amina', aliases: [], links: [] }
+    await writeFile(file, JSON.stringify({ formatVersion: 1, references: [amina] }))
+    await writeFile(join(profile, 'settings.json'), JSON.stringify({ uiLang }))
+    const { page } = await launch(`--book=${work}`)
+    await expect(page.getByLabel(label.text)).toBeVisible()
+    const references = page.getByRole('region', { name: label.page, exact: true })
+    const kind = page.getByRole('treeitem', { name: label.kind, exact: true })
+    for (const [choice, alias] of [
+      [label.keep, 'Ami'],
+      [label.reload, 'Amu']
+    ]) {
+      await kind.click()
+      await page
+        .getByRole('list', { name: label.kind })
+        .getByRole('button', { name: /Amina/ })
+        .click()
+      // Another program writes the file, later than the page read it.
+      await writeFile(file, JSON.stringify({ formatVersion: 1, references: [amina] }))
+      await utimes(file, new Date(), new Date(Date.now() + 5000))
+      await page.getByLabel(label.aliases, { exact: true }).fill(alias)
+      const conflict = page
+        .getByRole('alert')
+        .filter({ has: page.getByRole('button', { name: choice }) })
+      await conflict.getByRole('button', { name: choice }).click()
+      await expect(conflict).toBeHidden()
+      await expect(references).toBeFocused()
+      // Escape goes back a page at once: to the list, then to the manuscript.
+      await page.keyboard.press('Escape')
+      await expect(page.getByLabel(label.aliases, { exact: true })).toBeHidden()
+      await expect(page.getByRole('list', { name: label.kind })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByLabel(label.text)).toBeVisible()
+    }
+  })
+}
