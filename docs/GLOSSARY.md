@@ -6,6 +6,7 @@ Words used in the code and in the interface. Compiling a book is in the second t
 
 | Term | Meaning |
 |---|---|
+| Workspace toolbar | The row under the menu bar while a book is open: panel toggles, the chapter and scene, Library, Export, Focus, Settings. Not the formatting toolbar. |
 | Book Navigator | The panel beside the manuscript: Manuscript, References, and the Final Preview button. The only binder. _Avoid_: sidebar, binder (old name). |
 | Manuscript | The chapters in book order: what the reader gets. Never references or notes. |
 | Chapter | One file in `chapters/`, with a stable id, a title, a synopsis and a status. The unit that is numbered, compiled and snapshotted. |
