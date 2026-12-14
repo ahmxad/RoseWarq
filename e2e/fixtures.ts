@@ -134,8 +134,8 @@ export async function answerTrash(app: ElectronApplication, trash: string | null
 
 export const editor = (page: Page): Locator => page.getByLabel('Chapter text')
 
-// Creates a book in `folder` through the welcome screen and waits for its first chapter.
-// Creates a book in `parent` through the welcome form, and returns the book's folder.
+// Creates a book in `parent` through the welcome form, and returns the book's folder. A new book is
+// Urdu; an English one is switched in Settings once it is open, as a writer would.
 export async function createBook(
   { app, page }: Launched,
   parent: string,
@@ -143,9 +143,17 @@ export async function createBook(
 ): Promise<string> {
   await answerFolder(app, parent)
   await page.getByLabel('Title').fill(title)
-  await page.getByRole('group', { name: 'Language' }).getByText(lang, { exact: true }).click()
   await page.getByRole('button', { name: 'Create book…' }).click()
   await expect(editor(page)).toBeVisible()
+  if (lang === 'English') {
+    await page.keyboard.press('ControlOrMeta+Comma')
+    const dialog = page.getByRole('dialog', { name: 'Settings' })
+    await dialog.getByRole('group', { name: 'Writing language' }).getByText('English').click()
+    await expect(editor(page).locator('p').first()).toHaveAttribute('dir', 'ltr')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(editor(page)).toBeVisible()
+  }
   return join(parent, title)
 }
 

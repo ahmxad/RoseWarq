@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import languages from '../../shared/languages.json'
 import { type UiLang, uiLangs } from '../../shared/settings'
 import type { RecentBook } from '../../shared/types'
 import logo from './assets/logo.png'
@@ -12,12 +11,10 @@ import { contextMenu, useOpenMenu } from './ui/menus'
 interface Props {
   uiLang: UiLang
   recent: string[]
-  // English fonts a book can use; the first is the default.
-  fonts: string[]
   error: string
   // The recent book whose deletion waits for an answer.
   deleting: string | null
-  onCreate: (lang: string, title: string, font: string) => void
+  onCreate: (title: string) => void
   onOpen: () => void
   onOpenRecent: (folder: string) => void
   onUiLang: (lang: UiLang) => void
@@ -38,7 +35,6 @@ const shortPath = (folder: string): string => {
 }
 
 const nameOf = (book: RecentBook): string => (book.broken ? folderName(book.folder) : book.title)
-const fontName = (font: string): string => font.replace(' Variable', '')
 
 const segment =
   'cursor-pointer rounded-[5px] px-3 py-1 text-center text-[13px] text-ink-muted hover:text-ink has-checked:bg-accent-soft has-checked:font-medium has-checked:text-accent has-focus-visible:outline-2 has-focus-visible:outline-accent'
@@ -46,8 +42,6 @@ const segment =
 function Welcome(props: Props): React.JSX.Element {
   const t = useStrings()
   const [title, setTitle] = useState('')
-  const [lang, setLang] = useState('ur')
-  const [font, setFont] = useState(props.fonts[0])
   const [books, setBooks] = useState<RecentBook[] | null>(null)
   const [help, setHelp] = useState(false)
   // The folder of the book whose menu is open, if any.
@@ -90,9 +84,9 @@ function Welcome(props: Props): React.JSX.Element {
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-[64rem] px-6 pt-12 pb-12 sm:px-10">
-        <div className="mb-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+    <div className="welcome min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-[64rem] px-6 pt-10 pb-8 sm:px-10">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           <div className="flex min-w-0 items-center gap-3.5">
             {/* Decorative: the title next to it already names the app. */}
             <img src={logo} alt="" width={48} height={48} className="logo shrink-0" />
@@ -152,7 +146,7 @@ function Welcome(props: Props): React.JSX.Element {
             className="grid gap-5 rounded-[12px] border border-border-subtle bg-surface p-6 shadow-[0_1px_2px_rgb(0_0_0/0.04)]"
             onSubmit={(e) => {
               e.preventDefault()
-              props.onCreate(lang, title, font)
+              props.onCreate(title)
             }}
           >
             <div className="flex items-center justify-between">
@@ -189,28 +183,10 @@ function Welcome(props: Props): React.JSX.Element {
               </p>
             </div>
 
-            <fieldset className="grid gap-1.5">
-              <legend className="label mb-1.5">{t.bookLanguage}</legend>
-              <div className="grid grid-cols-2 rounded-[7px] border border-border bg-elevated p-0.5">
-                {languages.map((l) => (
-                  <label key={l.code} className={segment}>
-                    <input
-                      type="radio"
-                      name="book-lang"
-                      className="sr-only"
-                      checked={lang === l.code}
-                      onChange={() => setLang(l.code)}
-                    />
-                    {t.language[l.code]}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-
             <div className="grid gap-1.5">
               <p className="label">{t.preview}</p>
-              {/* The book's two scripts as they will look, in the chosen English font. */}
-              <div aria-hidden="true" className="rounded-[8px] bg-canvas/60 px-5 py-3">
+              {/* The book's two scripts as they will look, in the default English font. */}
+              <div aria-hidden="true" className="rounded-[8px] bg-canvas/60 px-5 py-2.5">
                 <p
                   lang="ur"
                   dir="rtl"
@@ -221,41 +197,12 @@ function Welcome(props: Props): React.JSX.Element {
                 <p
                   lang="en"
                   dir="ltr"
-                  data-preview-font={font}
-                  className="text-[17px] leading-[1.8]"
-                  style={{ fontFamily: `'${font}', 'Noto Nastaliq Urdu'` }}
+                  className="font-['Lora_Variable','Noto_Nastaliq_Urdu'] text-[17px] leading-[1.8]"
                 >
                   In the evening they sat under the old tree and told stories.
                 </p>
               </div>
             </div>
-
-            {/* Closed by default: the default font suits most books, and its name shows here. */}
-            <details className="group/typo -mx-2 rounded-[8px] px-2">
-              <summary className="-mx-2 flex h-8 cursor-pointer list-none items-center gap-2 rounded-[6px] px-2 text-[13px] font-medium select-none hover:bg-hover [&::-webkit-details-marker]:hidden">
-                <Icon
-                  name="chevron"
-                  className="size-3.5 text-ink-muted group-open/typo:rotate-90 motion-safe:transition-transform rtl:-scale-x-100 rtl:group-open/typo:-rotate-90"
-                />
-                {t.typography}
-                <span className="ms-auto truncate text-[12px] font-normal text-ink-muted">
-                  {fontName(font)}
-                </span>
-              </summary>
-              <div className="grid gap-3 ps-[22px] pt-2 pb-1">
-                <label className="grid gap-1.5">
-                  <span className="label">{t.englishFont}</span>
-                  <select className="field" value={font} onChange={(e) => setFont(e.target.value)}>
-                    {props.fonts.map((name) => (
-                      <option key={name} value={name}>
-                        {fontName(name)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p className="text-[12px] text-ink-muted">{t.urduFontNote}</p>
-              </div>
-            </details>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-subtle pt-5">
               <button type="submit" className="btn btn-primary h-9 px-5">
@@ -341,6 +288,8 @@ function Welcome(props: Props): React.JSX.Element {
             )}
           </section>
         </div>
+        {/* Where the app's content ends: a quiet line, not a frame. */}
+        <hr className="mt-10 border-border-subtle" />
       </div>
 
       <Dialog open={help} title={t.helpTitle} onClose={() => setHelp(false)}>

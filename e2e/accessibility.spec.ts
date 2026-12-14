@@ -40,7 +40,6 @@ test.describe('Accessibility @a11y', () => {
       const { app, page } = await launch()
       for (const lang of ['English', 'اردو']) {
         await page.getByRole('radiogroup').getByText(lang, { exact: true }).click()
-        await page.locator('summary').click()
         const at = `${theme}, ${lang}`
         expect(await violations(page), at).toEqual([])
         await page.getByRole('listitem').nth(1).getByRole('button').last().click()
@@ -50,7 +49,6 @@ test.describe('Accessibility @a11y', () => {
         await expect(page.getByRole('dialog')).toBeVisible()
         expect(await violations(page), `${at}, delete dialog`).toEqual([])
         await page.keyboard.press('Escape')
-        await page.locator('summary').click()
       }
       await app.close()
     }
@@ -157,7 +155,8 @@ test.describe('Accessibility @a11y', () => {
     ]) {
       await page.keyboard.press('ControlOrMeta+Comma')
       const settings = page.getByRole('dialog').first()
-      await settings.getByText(lang, { exact: true }).click()
+      // The interface language, first; the book's own language comes later in the dialog.
+      await settings.getByText(lang, { exact: true }).first().click()
       await settings.getByText(theme, { exact: true }).click()
       await page.keyboard.press('Escape')
       // View, its last item (Theme) and that submenu, by keyboard.

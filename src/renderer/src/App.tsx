@@ -1417,10 +1417,10 @@ function App(): React.JSX.Element {
           <Welcome
             uiLang={settings.uiLang}
             recent={settings.recent}
-            fonts={englishFonts}
             error={error}
-            onCreate={(lang, title, font) =>
-              openWith(() => window.api.book.create(lang, title, font))
+            // An Urdu book in the default font; both can change in Settings once it is open.
+            onCreate={(title) =>
+              openWith(() => window.api.book.create('ur', title, englishFonts[0]))
             }
             onOpen={() => openWith(window.api.book.open)}
             onOpenRecent={(folder) => openWith(() => window.api.book.openRecent(folder))}
