@@ -74,7 +74,7 @@ app.whenReady().then(() => {
     // Not app.getVersion(): that is Electron's own when main is started by its path (the tests).
     applicationVersion: version,
     copyright: 'Apache-2.0 · RoseWarq contributors',
-    website: 'https://github.com/ahmxad/RoseWarq',
+    website: 'https://ahmxad.github.io/RoseWarq/',
     iconPath: icon
   })
   // Packaged macOS builds take the dock icon from icon.icns; in dev it would be Electron's.
