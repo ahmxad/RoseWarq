@@ -1309,7 +1309,14 @@ function App(): React.JSX.Element {
     },
     'book.moveUp': { run: (id) => moveChapter(id, -1), enabled: moveAt > 0 },
     'book.moveDown': { run: (id) => moveChapter(id, 1), enabled: moveAt >= 0 && moveAt < last },
-    'book.languageTypography': { run: () => setSettingsOpen(true), enabled: studio },
+    'book.languageTypography': {
+      run: () => {
+        setSettingsOpen(true)
+        // The book's section is at the end of the dialog, below its fold.
+        requestAnimationFrame(() => document.getElementById('this-book')?.scrollIntoView())
+      },
+      enabled: studio
+    },
     'book.rebuildIndex': {
       run: () => void rebuildIndex().catch((e) => setError(errorText(e))),
       enabled: studio
