@@ -5,7 +5,14 @@ import { type Editor as TipTap, useEditorState } from '@tiptap/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
-import { newSceneId, type Place, placeKey, placeOf, scenesIn } from '../../shared/scenes'
+import {
+  newSceneId,
+  type Place,
+  placeKey,
+  placeOf,
+  scenePosition,
+  scenesIn
+} from '../../shared/scenes'
 import { newReferenceId, type Reference, type ReferenceKind } from '../../shared/references'
 import {
   defaults,
@@ -1043,12 +1050,8 @@ function App(): React.JSX.Element {
     })
   }
 
-  const scenePosition = ({ id, scene }: Required<Place>): ScenePosition => {
-    const list = library?.scenes[id] ?? []
-    const at = list.findIndex((s) => s.id === scene)
-    if (list.length === 1) return 'only'
-    return at === 0 ? 'first' : at === list.length - 1 ? 'last' : 'middle'
-  }
+  const positionOf = ({ id, scene }: Required<Place>): ScenePosition | undefined =>
+    scenePosition(library?.scenes[id] ?? [], scene)
 
   const sceneName = (place: Required<Place>): string => {
     const list = library?.scenes[place.id] ?? []
@@ -1108,7 +1111,7 @@ function App(): React.JSX.Element {
   const step = zooms.indexOf(zoom)
   const writable =
     editor !== null && chapter !== null && !chapter.locked && !conflict && view === 'editor'
-  const caretAt = caret && chapter ? scenePosition({ id: chapter.id, scene: caret }) : undefined
+  const caretAt = caret && chapter ? positionOf({ id: chapter.id, scene: caret }) : undefined
   const studio = book !== undefined
   const edit = (
     run: (chain: ReturnType<TipTap['chain']>) => ReturnType<TipTap['chain']>,
@@ -1478,7 +1481,7 @@ function App(): React.JSX.Element {
                           at,
                           keyboard,
                           undefined,
-                          scenePosition(place as Required<Place>)
+                          positionOf(place as Required<Place>)
                         )
                       : contextMenu('chapter', place.id, at, keyboard))
                   }

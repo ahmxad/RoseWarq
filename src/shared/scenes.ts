@@ -1,5 +1,5 @@
 import { splitChapter } from './frontMatter'
-import type { SceneInfo } from './types'
+import type { SceneInfo, ScenePosition } from './types'
 
 // Scenes are marked sections of a chapter file's body (docs/adr/0003): each starts at a line
 // `<!-- rw scene id=k3f9a2b1 title="Arrival" -->`. A body with no marker is a plain chapter.
@@ -80,4 +80,13 @@ export const placeKey = ({ id, scene }: Place): string => (scene ? `${id}:${scen
 export const placeOf = (key: string): Place => {
   const [id, scene] = key.split(':')
   return { id: Number(id), ...(scene ? { scene } : {}) }
+}
+
+// Where scene `id` is among its chapter's `scenes`, for the Move items; undefined when the chapter
+// does not have it, so neither move is offered.
+export function scenePosition(scenes: SceneInfo[], id: string): ScenePosition | undefined {
+  const at = scenes.findIndex((scene) => scene.id === id)
+  if (at < 0) return undefined
+  if (scenes.length === 1) return 'only'
+  return at === 0 ? 'first' : at === scenes.length - 1 ? 'last' : 'middle'
 }

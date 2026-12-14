@@ -5,6 +5,7 @@ import {
   newSceneId,
   placeKey,
   placeOf,
+  scenePosition,
   scenesIn,
   splitScenes
 } from './scenes'
@@ -89,5 +90,18 @@ describe('scene markers', () => {
     for (const place of [{ id: 12, scene: 'k3f9a2b1' }, { id: 1 }]) {
       expect(placeOf(placeKey(place))).toEqual(place)
     }
+  })
+
+  it('says where a scene is in its chapter, and nothing for a scene it does not have', () => {
+    const scenes = ['a', 'b', 'c'].map((id) => ({ id, title: '' }))
+    expect(['a', 'b', 'c'].map((id) => scenePosition(scenes, id))).toEqual([
+      'first',
+      'middle',
+      'last'
+    ])
+    expect(scenePosition(scenes.slice(0, 1), 'a')).toBe('only')
+    expect(scenePosition(scenes, 'gone')).toBeUndefined()
+    expect(scenePosition(scenes.slice(0, 1), 'gone')).toBeUndefined()
+    expect(scenePosition([], 'a')).toBeUndefined()
   })
 })
