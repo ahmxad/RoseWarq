@@ -9,7 +9,8 @@ const css = readFileSync(join(__dirname, '../renderer/src/assets/main.css'), 'ut
 const selectors = {
   light: ':root,',
   sepia: ":root[data-theme='sepia']",
-  dark: ":root[data-theme='dark']"
+  dark: ":root[data-theme='dark']",
+  blush: ":root[data-theme='blush']"
 }
 const token = (theme: (typeof themes)[number], name: string): string => {
   const block = css.slice(css.indexOf(selectors[theme]))

@@ -59,7 +59,7 @@ function Settings({ open, settings, onChange, onClose }: Props): React.JSX.Eleme
 
         <fieldset>
           <legend className={heading}>{t.appearance}</legend>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-4 gap-3">
             {themes.map((theme) => (
               <label
                 key={theme}

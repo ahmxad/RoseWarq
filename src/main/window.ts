@@ -10,7 +10,8 @@ export const TITLEBAR_HEIGHT = 36
 export const backgrounds: Record<Theme, string> = {
   light: '#ecebe5',
   dark: '#171b1a',
-  sepia: '#e9e0d0'
+  sepia: '#e9e0d0',
+  blush: '#f3eaee'
 }
 
 // The title bar's ground (--sidebar, --surface in focus mode) and --ink, from main.css, so the
@@ -18,7 +19,8 @@ export const backgrounds: Record<Theme, string> = {
 const bar: Record<Theme, { sidebar: string; surface: string; ink: string }> = {
   light: { sidebar: '#f2f1eb', surface: '#faf9f5', ink: '#252822' },
   dark: { sidebar: '#1b211f', surface: '#202624', ink: '#e9eee9' },
-  sepia: { sidebar: '#f0e7d7', surface: '#f8f1e3', ink: '#302a21' }
+  sepia: { sidebar: '#f0e7d7', surface: '#f8f1e3', ink: '#302a21' },
+  blush: { sidebar: '#f7f0f3', surface: '#fcf8f9', ink: '#3a2c33' }
 }
 
 export const overlayColors = (

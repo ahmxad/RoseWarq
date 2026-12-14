@@ -1,5 +1,5 @@
 // App settings (userData/settings.json). The book's own choices stay in book.json.
-export const themes = ['light', 'dark', 'sepia'] as const
+export const themes = ['light', 'dark', 'sepia', 'blush'] as const
 export type Theme = (typeof themes)[number]
 // The language of the app's own labels; a book's language is separate.
 export const uiLangs = ['en', 'ur'] as const
