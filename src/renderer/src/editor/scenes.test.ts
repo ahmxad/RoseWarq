@@ -101,6 +101,9 @@ describe('scenes in the editor', () => {
     expect(shape(state.doc)).toEqual(['#b:', '2', '#c:', '#a:', '1', '1b'])
     expect(moveScene(state, 'b', -1)).toBeNull()
     expect(moveScene(state, 'a', 1)).toBeNull()
+    // A scene the chapter does not have (a stale menu): nothing moves.
+    expect(moveScene(state, 'gone', -1)).toBeNull()
+    expect(moveScene(state, 'gone', 1)).toBeNull()
   })
 
   it('deletes a scene with its text, and undo brings both back', () => {
