@@ -17,7 +17,7 @@ your computer.
 - Your work saves itself as you type
 - Search the whole book
 - Export to PDF, Word (DOCX) or EPUB for e-readers
-- Choose a Paper, Sepia or Midnight theme, and use focus mode to hide everything but your text
+- Choose a Paper, Sepia, Midnight or Blush theme, and use focus mode to hide everything but your text
 - Use the app in English or Urdu
 
 ## Download
