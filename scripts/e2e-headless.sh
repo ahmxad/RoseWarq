@@ -13,4 +13,4 @@ fi
 unset WAYLAND_DISPLAY
 export XDG_SESSION_TYPE=x11
 npx electron-vite build
-exec xvfb-run -a -s '-screen 0 1920x1080x24' npx playwright test --project=e2e "$@"
+exec xvfb-run -a -s '-screen 0 2560x1600x24' npx playwright test --project=e2e "$@"
