@@ -50,12 +50,10 @@ function Select<T extends string>(props: Props<T>): React.JSX.Element {
     }
     const closeNow = (): void => setActive(-1)
     window.addEventListener('pointerdown', close, true)
-    window.addEventListener('scroll', close, true)
     window.addEventListener('resize', closeNow)
     window.addEventListener('blur', closeNow)
     return () => {
       window.removeEventListener('pointerdown', close, true)
-      window.removeEventListener('scroll', close, true)
       window.removeEventListener('resize', closeNow)
       window.removeEventListener('blur', closeNow)
     }
