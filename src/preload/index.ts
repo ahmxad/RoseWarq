@@ -23,6 +23,7 @@ const api: Api = {
     addChapter: call('addChapter'),
     setChapters: call('setChapters'),
     setFont: call('setFont'),
+    setLang: call('setLang'),
     readNote: call('readNote'),
     writeNote: call('writeNote'),
     replaceChapters: call('replaceChapters'),

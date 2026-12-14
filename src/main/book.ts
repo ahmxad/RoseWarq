@@ -177,6 +177,7 @@ export function registerBookHandlers(): void {
   })
   handleChange('book:setChapters', files.setChapters)
   handle('book:setFont', files.setFont)
+  handle('book:setLang', files.setLang)
   handle('book:readNote', files.readNote)
   handle('book:writeNote', files.writeNote)
   handleChange('book:replaceChapters', snapshots.replaceChapters)

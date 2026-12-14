@@ -23,6 +23,7 @@ import {
   renameChapter,
   setChapters,
   setFont,
+  setLang,
   writeChapter
 } from './bookFiles'
 
@@ -140,6 +141,27 @@ describe('book folder', () => {
     expect((await openBook(root)).book.chapters).toEqual([3, 1, 2])
   })
 
+  it('changes the writing language; chapters with no text yet follow it, written ones keep theirs', async () => {
+    await createBook(root, 'ur')
+    await addChapter(root)
+    await renameChapter(root, 2, 'دوسرا')
+    await addChapter(root)
+    const written = '---\ntitle: ""\nlang: ur\ndir: rtl\n---\n\nکچھ لکھا ہے۔\n'
+    await writeChapter(root, 3, written)
+    expect(await setLang(root, 'en')).toEqual([1, 2])
+    expect((await openBook(root)).book).toMatchObject({ lang: 'en', dir: 'ltr' })
+    expect((await readChapter(root, 1)).text).toBe('---\ntitle: ""\nlang: en\ndir: ltr\n---\n\n')
+    expect((await readChapter(root, 2)).text).toContain('title: "دوسرا"\nlang: en\ndir: ltr')
+    expect((await readChapter(root, 3)).text).toBe(written)
+    // The same language again rewrites nothing.
+    expect(await setLang(root, 'en')).toEqual([])
+    const book = await readFile(join(root, 'book.json'), 'utf8')
+    for (const bad of ['fr', '', null, 1]) {
+      await expect(setLang(root, bad as string)).rejects.toThrow('Unknown language')
+    }
+    expect(await readFile(join(root, 'book.json'), 'utf8')).toBe(book)
+  })
+
   it('never overwrites a malformed book.json', async () => {
     await createBook(root, 'en')
     for (const broken of ['{', 'null', '{"formatVersion":1,"chapters":["../x"]}']) {
@@ -150,6 +172,7 @@ describe('book folder', () => {
         () => writeChapter(root, 1, 'x'),
         () => addChapter(root),
         () => setFont(root, 'other'),
+        () => setLang(root, 'en'),
         () => setChapters(root, [1])
       ]) {
         await expect(attempt()).rejects.toThrow('book.json')

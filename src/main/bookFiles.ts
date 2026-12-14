@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto'
 import { mkdir, open, readFile, realpath, rename, rm, rmdir, stat } from 'fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path'
 import { setTimeout as sleep } from 'timers/promises'
-import { frontMatter, readTitle, withTitle } from '../shared/frontMatter'
+import { frontMatter, readTitle, splitChapter, withTitle } from '../shared/frontMatter'
 import languages from '../shared/languages.json'
 import { isReferenceId } from '../shared/references'
 import { scenesIn } from '../shared/scenes'
@@ -363,4 +363,24 @@ export async function writeNote(
 export async function setFont(root: string, font: string): Promise<void> {
   if (typeof font !== 'string') throw new Error('Not a font')
   await writeBook(root, { ...(await readBook(root)), font })
+}
+
+// The book's writing language, for new chapters and the compiled book. A chapter with no text yet
+// follows it, so a book just created can still change; chapters with text keep their own language.
+// Returns the ids of the chapters rewritten.
+export async function setLang(root: string, lang: string): Promise<number[]> {
+  const language = languages.find((l) => l.code === lang)
+  if (!language) throw new Error('Unknown language')
+  const book = await readBook(root)
+  const dir = language.dir as Dir
+  await writeBook(root, { ...book, lang, dir })
+  const rewritten: number[] = []
+  for (const id of book.chapters) {
+    const text = await readFileOf(root, id)
+    const { values, body } = splitChapter(text)
+    if (body.trim() || (values.get('lang') === lang && values.get('dir') === dir)) continue
+    await writeAtomic(root, chapterPath(id), frontMatter(readTitle(text), lang, dir))
+    rewritten.push(id)
+  }
+  return rewritten
 }

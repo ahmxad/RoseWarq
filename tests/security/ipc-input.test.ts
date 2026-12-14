@@ -30,6 +30,7 @@ const bookOps: [string, ...unknown[]][] = [
   ['book:addChapter'],
   ['book:setChapters', [1]],
   ['book:setFont', 'x'],
+  ['book:setLang', 'en'],
   ['book:readNote', 'book'],
   ['book:writeNote', 'book', 'x'],
   ['book:replaceChapters', []],
@@ -81,7 +82,7 @@ describe('Given an open book', () => {
     }
   })
 
-  it('refuses text, titles and fonts that are not strings, and leaves the files alone', async () => {
+  it('refuses text, titles, fonts and languages that are not valid, and leaves the files alone', async () => {
     const folder = await openBook()
     const before = await readFile(join(folder, 'chapters', '0001.md'), 'utf8')
     const book = await readFile(join(folder, 'book.json'), 'utf8')
@@ -89,6 +90,7 @@ describe('Given an open book', () => {
       await expect(invoke('book:writeChapter', 1, value, false)).rejects.toThrow('Nothing to save')
       await expect(invoke('book:renameChapter', 1, value)).rejects.toThrow('Not a title')
       await expect(invoke('book:setFont', value)).rejects.toThrow('Not a font')
+      await expect(invoke('book:setLang', value)).rejects.toThrow('Unknown language')
     }
     expect(await readFile(join(folder, 'chapters', '0001.md'), 'utf8')).toBe(before)
     expect(await readFile(join(folder, 'book.json'), 'utf8')).toBe(book)

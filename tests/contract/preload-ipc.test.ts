@@ -41,6 +41,7 @@ describe('preload API', () => {
         'addChapter',
         'setChapters',
         'setFont',
+        'setLang',
         'readNote',
         'writeNote',
         'replaceChapters',

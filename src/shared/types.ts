@@ -152,6 +152,8 @@ export interface Api {
     // `expected`: the order the page showed; fails if book.json has another one now.
     setChapters: (ids: number[], expected?: number[]) => Promise<void>
     setFont: (font: string) => Promise<void>
+    // Returns the chapters that had no text and now follow the new language.
+    setLang: (lang: string) => Promise<number[]>
     // Book notes ('book'), a chapter's notes, or a reference's ('ref:<id>'); null when none were
     // written yet.
     readNote: (target: NoteTarget) => Promise<ChapterFile | null>
