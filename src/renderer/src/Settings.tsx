@@ -1,13 +1,25 @@
+import languages from '../../shared/languages.json'
 import { limits, type Settings as Values, themes, uiLangs } from '../../shared/settings'
+import type { Book } from '../../shared/types'
 import { useStrings } from './strings'
 import Dialog from './ui/Dialog'
+import Select from './ui/Select'
 
 interface Props {
   open: boolean
   settings: Values
+  // The open book, for its own language and font; missing on the welcome screen.
+  book?: Book
+  // English fonts a book can use.
+  fonts: string[]
+  onBookLang: (lang: string) => void
+  onBookFont: (font: string) => void
   onChange: (settings: Values) => void
   onClose: () => void
 }
+
+const segment =
+  'cursor-pointer rounded-[5px] px-3 py-1 text-[13px] has-checked:bg-accent-soft has-checked:text-accent has-focus-visible:outline-2 has-focus-visible:outline-accent'
 
 // Each language's name in its own script, so it can be found whatever the interface language.
 const ownName = { en: 'English', ur: 'اردو' }
@@ -15,7 +27,8 @@ const ownName = { en: 'English', ur: 'اردو' }
 const heading = 'mb-2 text-[13px] font-semibold'
 
 // Every change is saved and shown at once. Sliders, so a half-typed number is never a setting.
-function Settings({ open, settings, onChange, onClose }: Props): React.JSX.Element {
+function Settings(props: Props): React.JSX.Element {
+  const { open, settings, book, onChange, onClose } = props
   const t = useStrings()
   const set = (change: Partial<Values>): void => onChange({ ...settings, ...change })
 
@@ -39,11 +52,7 @@ function Settings({ open, settings, onChange, onClose }: Props): React.JSX.Eleme
           <legend className={heading}>{t.interfaceLanguage}</legend>
           <div className="inline-flex rounded-[6px] border border-border p-0.5">
             {uiLangs.map((lang) => (
-              <label
-                key={lang}
-                lang={lang}
-                className="cursor-pointer rounded-[5px] px-3 py-1 text-[13px] has-checked:bg-accent-soft has-checked:text-accent has-focus-visible:outline-2 has-focus-visible:outline-accent"
-              >
+              <label key={lang} lang={lang} className={segment}>
                 <input
                   type="radio"
                   name="ui-lang"
@@ -108,6 +117,45 @@ function Settings({ open, settings, onChange, onClose }: Props): React.JSX.Eleme
           </div>
           <p className="text-[12px] text-ink-muted">{t.nastaliqNote}</p>
         </fieldset>
+
+        {book && (
+          <section aria-labelledby="this-book" className="grid gap-3 border-t border-border pt-5">
+            <h3 id="this-book" className="text-[13px] font-semibold">
+              {t.thisBook}: <bdi className="font-normal text-ink-muted">{book.title}</bdi>
+            </h3>
+            <fieldset className="grid gap-1.5">
+              <legend className="label mb-1.5">{t.writingLanguage}</legend>
+              <div className="inline-flex w-fit rounded-[6px] border border-border p-0.5">
+                {languages.map((l) => (
+                  <label key={l.code} className={segment}>
+                    <input
+                      type="radio"
+                      name="book-lang"
+                      className="sr-only"
+                      checked={book.lang === l.code}
+                      onChange={() => props.onBookLang(l.code)}
+                    />
+                    {t.language[l.code]}
+                  </label>
+                ))}
+              </div>
+              <p className="text-[12px] text-ink-muted">{t.writingLanguageNote}</p>
+            </fieldset>
+            <div className="grid grid-cols-[7rem_minmax(0,14rem)] items-center gap-3 text-[13px]">
+              <span>{t.englishFont}</span>
+              <Select
+                label={t.englishFont}
+                value={book.font}
+                onChange={props.onBookFont}
+                options={props.fonts.map((font) => ({
+                  value: font,
+                  label: font.replace(' Variable', '')
+                }))}
+              />
+            </div>
+            <p className="text-[12px] text-ink-muted">{t.urduFontNote}</p>
+          </section>
+        )}
       </div>
     </Dialog>
   )
