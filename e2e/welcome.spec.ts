@@ -377,7 +377,7 @@ test('Given each theme, both interface languages and a narrow window, the welcom
     { title: 'بستی کی کہانیاں', lang: 'ur' },
     { title: long }
   ])
-  for (const theme of ['light', 'sepia', 'dark']) {
+  for (const theme of ['light', 'sepia', 'dark', 'blush']) {
     await writeFile(join(profile, 'settings.json'), JSON.stringify({ theme, recent }))
     const { app, page } = await launch()
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
