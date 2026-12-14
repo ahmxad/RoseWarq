@@ -1,6 +1,9 @@
+import { getSchema } from '@tiptap/core'
+import { Node } from '@tiptap/pm/model'
 import { describe, expect, it } from 'vitest'
 import type { Book } from '../../../shared/types'
 import { fromMarkdown } from '../book/markdown'
+import { bookExtensions } from '../editor/extensions'
 import { autoDirections, matterDoc } from './matter'
 
 describe('matter text directions', () => {
@@ -49,5 +52,23 @@ describe('matter text directions', () => {
       ['paragraph', '1. A. Writer', 'ltr'],
       ['paragraph', 'دریا', 'rtl']
     ])
+  })
+
+  it('leaves an empty line, not an empty text, for a field with no value', () => {
+    const book: Book = {
+      formatVersion: 1,
+      title: 'The River',
+      lang: 'en',
+      dir: 'ltr',
+      font: '',
+      chapters: []
+    }
+    // The default title page before the writer gives an author.
+    const { doc } = matterDoc('# {book}\n\n{author}', book, { book: 'The River', author: '' })
+    expect(doc.content!.map((node) => node.content?.map((each) => each.text))).toEqual([
+      ['The River'],
+      []
+    ])
+    expect(() => Node.fromJSON(getSchema(bookExtensions('en')), doc)).not.toThrow()
   })
 })

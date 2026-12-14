@@ -38,6 +38,9 @@ export function matterDoc(
     for (const node of nodes ?? []) {
       if (node.text) node.text = fillFields(node.text, values).text
       fill(node.content)
+      // A field with no value leaves no text behind: ProseMirror refuses an empty text node.
+      if (node.content)
+        node.content = node.content.filter((each) => each.type !== 'text' || each.text)
     }
   }
   fill(parsed.doc.content)
