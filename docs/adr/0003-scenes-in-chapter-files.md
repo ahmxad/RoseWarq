@@ -31,4 +31,5 @@ write, so a RoseWarq from before scenes refuses the book instead of showing mark
 ## Consequences
 - Search and word counts already ignore HTML comments, so scene titles are never counted or found.
 - The compile turns scene boundaries into scene breaks; titles never print or reach the contents.
-- Undoing a deleted scene brings back its text; its links survive only until the references are saved.
+- Undoing a deleted scene brings back its text and its links (dormant meanwhile, ADR 0004); after
+  the book is closed and opened again they are gone.

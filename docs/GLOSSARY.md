@@ -17,6 +17,7 @@ Words used in the code and in the interface. Compiling a book is in the second t
 | Location | A reference for a place in the story. |
 | Note | A reference for research or anything else. Not the same as **chapter notes** and **book notes** in the Inspector. |
 | Link | A writer-made association from a reference to a chapter or a scene, by their ids. Never inferred from the text. _Avoid_: tag, mention. |
+| Dormant link | A link to a scene or chapter not in the manuscript now (a deleted scene). Kept in the file but not shown or counted, so Undo brings it back; dropped when the book opens. |
 | Backlink | A link as the reference's page lists it: the chapter or scene it is linked to. |
 | Final Preview | The Compile Studio opened on its Preview tab, from the navigator. Not a second preview. |
 

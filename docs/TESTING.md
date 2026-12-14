@@ -301,8 +301,9 @@ The IPC sender check follows Electron's security checklist. The page is the `fil
   but are not yet checked by eye.
 - A book with scenes is format 2; RoseWarq versions before scenes refuse it rather than show the
   markers as text. A chapter without scenes is never changed by this version.
-- A scene's links to references are dropped at the next save of the references after the scene is
-  deleted; undoing the delete brings the text back but not those links.
+- A deleted scene's links are kept, dormant, while the book is open, so Undo brings them back with
+  the scene; when the book is opened again they are dropped (at the next save of the references). A
+  snapshot restored after that brings the scene back without them.
 - Scene breaks are the only way scenes appear in the compiled book (no titles, no setting).
 - Scene Move Earlier/Later in the context menu are always enabled; at the first or last scene they
   do nothing.
