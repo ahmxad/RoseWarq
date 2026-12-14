@@ -1,6 +1,7 @@
 // Timings of the real app on the 50,000-word test book. Reported, not judged, until repeated
 // runs give a baseline worth a threshold. `npm run test:performance`.
 import { execFileSync } from 'child_process'
+import { readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { editor, expect, test } from './fixtures'
 
@@ -214,6 +215,108 @@ test('timings of the navigator on a 200-chapter book with 8 scenes each', async 
   console.table(timings)
   await testInfo.attach('navigator-timings.json', {
     body: JSON.stringify(timings, null, 2),
+    contentType: 'application/json'
+  })
+})
+
+// The cost of scenes: three books of the same text (no scenes, a few, 8 in each of 200 chapters),
+// started in turns after a warm-up round, with Playwright's tracing off. Each types in chapter 40,
+// in a scene after its divider where there are scenes. PROFILE=1 saves a CPU profile of each
+// typing run.
+test('timings of editing with scenes against the same text without', async ({
+  launch,
+  work
+}, testInfo) => {
+  test.setTimeout(1_200_000)
+  const books = { 'no scenes': '0', '3 scenes': '3', '8 scenes': '8' }
+  for (const [name, scenes] of Object.entries(books)) {
+    execFileSync(process.execPath, [
+      'scripts/make-test-book.mjs',
+      join(work, name),
+      '160000',
+      '200',
+      scenes
+    ])
+  }
+  const runs: Record<string, number[]> = {}
+  for (let round = 0; round <= 5; round++) {
+    for (const [kind, scenes] of Object.entries(books)) {
+      const time = async (name: string, run: () => Promise<unknown>): Promise<void> => {
+        const start = performance.now()
+        await run()
+        if (round > 0)
+          (runs[`${name} (${kind})`] ??= []).push(Math.round(performance.now() - start))
+      }
+      const book = join(work, kind)
+      const { app, page } = await launch(`--book=${book}`)
+      await app.context().tracing.stop()
+      const cdp = await page.context().newCDPSession(page)
+      const profile = async (name: string, run: () => Promise<unknown>): Promise<void> => {
+        if (!process.env.PROFILE) return void (await run())
+        await cdp.send('Profiler.enable')
+        await cdp.send('Profiler.start')
+        await run()
+        const { profile } = await cdp.send('Profiler.stop')
+        await writeFile(testInfo.outputPath(`${name}.cpuprofile`), JSON.stringify(profile))
+      }
+      const tree = page
+        .getByRole('complementary', { name: 'Book Navigator' })
+        .getByRole('tree', { name: 'Manuscript' })
+      const banner = page.getByRole('banner')
+      const file = (): Promise<string> => readFile(join(book, 'chapters', '0040.md'), 'utf8')
+      await expect(editor(page)).toBeVisible()
+      await time('open chapter 40', async () => {
+        await tree.getByRole('treeitem', { name: 'باب 40', exact: true }).click()
+        await expect(banner).toContainText('باب 40')
+      })
+      if (scenes !== '0') {
+        await time('open its last scene', async () => {
+          await tree
+            .getByRole('treeitem', { name: `منظر ${scenes}`, exact: true })
+            .last()
+            .click()
+          await expect(banner).toContainText(`باب 40 › منظر ${scenes}`)
+        })
+      } else await editor(page).press('ControlOrMeta+Home')
+      await profile(`type-${kind}-${round}`, () =>
+        time('type 200 Urdu characters', () => editor(page).pressSequentially('ا'.repeat(200)))
+      )
+      await time('type 200 mixed characters', () =>
+        editor(page).pressSequentially('ab ج '.repeat(40))
+      )
+      await time('one key, to the screen', async () => {
+        await page.keyboard.press('KeyQ')
+        await expect(editor(page)).toContainText('ab ج q')
+      })
+      const mark = `ثث${round}`
+      await time('autosave, key to file', async () => {
+        await page.keyboard.type(mark)
+        await expect.poll(file, { intervals: [20] }).toContain(mark)
+      })
+      await time('undo 10 times', async () => {
+        for (let i = 0; i < 10; i++) await page.keyboard.press('ControlOrMeta+z')
+      })
+      await time('redo 10 times', async () => {
+        for (let i = 0; i < 10; i++) await page.keyboard.press('ControlOrMeta+Shift+z')
+      })
+      // Up over the divider before the caret's scene (only a line up without scenes).
+      await time('type over a selection up 3 lines', async () => {
+        await editor(page).press('Home')
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowUp')
+        await page.keyboard.type('د')
+        await expect(editor(page).locator('.scene-divider')).toHaveCount(Number(scenes))
+      })
+      await app.close()
+    }
+  }
+  const median = (values: number[]): number =>
+    [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
+  const table = Object.fromEntries(
+    Object.entries(runs).map(([name, values]) => [name, { median: median(values), values }])
+  )
+  console.table(Object.fromEntries(Object.entries(table).map(([k, v]) => [k, v.median])))
+  await testInfo.attach('scene-timings.json', {
+    body: JSON.stringify(table, null, 2),
     contentType: 'application/json'
   })
 })
