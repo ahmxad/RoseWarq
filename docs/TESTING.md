@@ -235,7 +235,41 @@ The 200-chapter book with 8 scenes each; each time includes Playwright's own wor
 | Type 200 characters in a chapter with scenes (the same book without scenes: 2392) | 3164 |
 | New Scene, named | 1061 |
 
-Before rows re-rendered only when they changed, 100 rows down took 10,528 ms.
+Before rows re-rendered only when they changed, 100 rows down took 10,528 ms. After the scene
+typing fixes below (2026-12-14): start 1695, 50 chapters 4033, 100 rows 2430, scene 6 opened 319,
+type 200 characters with scenes 1533 (was 3164), New Scene 585.
+
+### Editing with scenes (`perf.spec.ts`, this machine, 2026-12-14)
+
+Method: the same 160,000-word, 200-chapter text as three books, with 0, 3 or 8 scenes per chapter;
+chapter 40 open; six rounds, the first a warm-up, median of the other five; Playwright tracing off
+(it adds its own work to every key). Each time includes Playwright's own work per key, so only the
+columns compare, not the absolute numbers with the table above (that day's machine was slower).
+
+CPU profiles (`PROFILE=1`) and a timeline showed the renderer's own JavaScript was a small part of a
+key (counting the scene's words about 0.2 ms). Most of it was Chromium layerizing the page each
+frame, which grew with the navigator's rows: each row's hidden buttons (`opacity-0`) kept their own
+paint chunks. Hidden with `visibility` instead, typing got faster in every book. Mixed text was also
+slowed by the whole app re-rendering at each new word, as the caret's scene word count was worked out
+on every key; it now follows the chapter's count after a pause.
+
+| Work (no scenes / 3 / 8 per chapter) | Before | After |
+|---|---|---|
+| Type 200 Urdu characters | 1092 / 1314 / 1286 | 960 / 1027 / 1051 |
+| Type 200 mixed characters | 1634 / 2362 / 2359 | 1398 / 1458 / 1487 |
+| One key, to the next frame | 26 / 29 / 30 | 23 / 24 / 25 |
+| Type over a selection three lines up | 69 / 87 / 84 | 66 / 73 / 73 |
+| Undo × 10 | 100 / 132 / 132 | 100 / 133 / 126 |
+| Redo × 10 | 234 / 272 / 269 | 218 / 236 / 232 |
+| Open chapter 40 | 266 / 291 / 302 | 266 / 293 / 288 |
+| Open its last scene (3 / 8 scenes) | 125 / 116 | 111 / 115 |
+| Autosave, key to file (includes the save delay) | about 1050 | about 1040 |
+
+With 8 scenes, typing Urdu is now 9 % slower than without scenes (was 18 %), mixed 6 % (was 44 %).
+A later run on the finished milestone (a busier machine: every number higher) kept the same shape:
+Urdu 1021 / 1098 / 1137, mixed 1512 / 1584 / 1641, one key 24 / 26 / 27. The last-scene row is from
+that run.
+The rest of the gap is the navigator's rows themselves: with it hidden, all three books type alike.
 
 ## Security checks
 
