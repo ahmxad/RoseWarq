@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { createTestBook, english, urdu } from '../tests/support/factories'
 import { editor, expect, savedChapter, test } from './fixtures'
@@ -90,4 +90,71 @@ test('Given an Urdu chapter, the writer snapshots it, compares, restores and und
   await expect(snapshots.getByRole('listitem')).toHaveCount(2)
   await expect(snapshots).not.toContainText('پہلا مسودہ')
   expect(await readdir(join(work, '.rosewarq', 'snapshots', '0001'))).toHaveLength(4)
+})
+
+test('Given a snapshot of a chapter with scenes, restoring it after a scene was deleted shows the scene and its links again', async ({
+  launch,
+  work
+}) => {
+  const body = [
+    '<!-- rw scene id=aaa title="Morning" -->',
+    'The village woke.',
+    '<!-- rw scene id=bbb title="River" -->',
+    'Amina walked to the river.'
+  ].join('\n\n')
+  await createTestBook(work, {
+    lang: 'en',
+    chapters: [{ title: 'Opening', body, lang: 'en', dir: 'ltr' }]
+  })
+  await mkdir(join(work, 'notes'))
+  await writeFile(
+    join(work, 'notes', 'references.json'),
+    JSON.stringify({
+      formatVersion: 1,
+      references: [
+        {
+          id: 'amina',
+          kind: 'character',
+          name: 'Amina',
+          aliases: [],
+          links: [{ chapter: 1, scene: 'bbb' }]
+        }
+      ]
+    })
+  )
+  const { page } = await launch(`--book=${work}`)
+  const rows = page
+    .getByRole('complementary', { name: 'Book Navigator' })
+    .getByRole('tree', { name: 'Manuscript' })
+    .getByRole('treeitem')
+  await expect(rows).toHaveText(['Opening', 'Morning', 'River'])
+  await page.getByRole('button', { name: /^Show inspector/ }).click()
+  const inspector = page.getByRole('complementary', { name: 'Inspector' })
+  await inspector.getByRole('tab', { name: 'Snapshots' }).click()
+  await inspector.getByRole('button', { name: 'Take snapshot' }).click()
+  await expect(inspector.getByText('Snapshot taken.')).toBeVisible()
+
+  await editor(page).getByText('Amina walked').click()
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page.keyboard.press('ControlOrMeta+Shift+P')
+  await page.keyboard.type('Delete Scene')
+  await page.keyboard.press('Enter')
+  await expect(rows).toHaveText(['Opening', 'Morning'])
+  await savedChapter(work, 1, 'The village woke.\n')
+
+  const list = inspector.getByRole('list', { name: 'Snapshots' })
+  await list
+    .getByRole('button', { name: /Snapshot|\d/ })
+    .last()
+    .click()
+  await list.getByRole('button', { name: 'Restore…' }).click()
+  const dialog = page.getByRole('dialog', { name: /Snapshot and current text|Restore/ })
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(editor(page)).toContainText('Amina walked')
+  // Before any key is typed: the navigator and the links follow the restored text.
+  await expect(rows).toHaveText(['Opening', 'Morning', 'River'])
+  await inspector.getByRole('tab', { name: 'References' }).click()
+  await expect(inspector.getByRole('region', { name: 'Opening' }).getByRole('listitem')).toHaveText(
+    [/Amina/]
+  )
 })

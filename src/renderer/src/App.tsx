@@ -22,6 +22,7 @@ import type {
   ExportKind,
   MenuState,
   OpenedBook,
+  SceneInfo,
   ScenePosition,
   SearchResults
 } from '../../shared/types'
@@ -254,8 +255,19 @@ function App(): React.JSX.Element {
   const book = library?.book
   const refs = useReferences(library?.scenes)
 
+  const setScenes = (id: number, scenes: SceneInfo[]): void => {
+    const list = scenes.map(({ id, title }) => ({ id, title }))
+    setLibrary((old) =>
+      old && JSON.stringify(old.scenes[id]) !== JSON.stringify(list)
+        ? { ...old, scenes: { ...old.scenes, [id]: list } }
+        : old
+    )
+  }
+
+  // The navigator's scenes follow the file too: a restored snapshot or a reload can change them.
   const show = async (of: Book, id: number, autofocus = true): Promise<void> => {
     const { text, mtime } = await window.api.book.readChapter(id)
+    setScenes(id, scenesIn(text))
     const { meta: front, doc } = fromMarkdown(text, of)
     const lossy = !isLossless(text, of)
     meta.current = { ...front, saved: toMarkdown(doc, front), mtime }
@@ -799,14 +811,7 @@ function App(): React.JSX.Element {
     latest.current = () => doc.toJSON()
     queueSave()
     // The navigator lists the open chapter's scenes as the editor has them.
-    const id = chapter?.id
-    if (id === undefined) return
-    const list = scenesOf(doc).map(({ id, title }) => ({ id, title }))
-    setLibrary((old) =>
-      old && JSON.stringify(old.scenes[id]) !== JSON.stringify(list)
-        ? { ...old, scenes: { ...old.scenes, [id]: list } }
-        : old
-    )
+    if (chapter) setScenes(chapter.id, scenesOf(doc))
   }
 
   const onWords = (id: number, count: number, doc: Node): void => {
