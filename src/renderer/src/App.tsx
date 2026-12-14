@@ -19,6 +19,7 @@ import { type CompileFile, compileDefaults, type Format as BookFormat } from '..
 import { type ChapterPlan, type ChapterStatus, noPlan } from '../../shared/plan'
 import type {
   Book,
+  Dir,
   ExportKind,
   MenuState,
   OpenedBook,
@@ -799,6 +800,21 @@ function App(): React.JSX.Element {
     void saver.run(() => window.api.book.setFont(font))
   }
 
+  // Saves first, so main sees which chapters still have no text; those follow the new language.
+  const setBookLang = async (lang: string): Promise<void> => {
+    const dir = languages.find((l) => l.code === lang)?.dir as Dir | undefined
+    if (!book || !dir || lang === book.lang) return
+    try {
+      if (!(await saver.flush())) return
+      const rewritten = await window.api.book.setLang(lang)
+      setLibrary((old) => old && { ...old, book: { ...old.book, lang, dir } })
+      if (chapter && rewritten.includes(chapter.id))
+        await show({ ...book, lang, dir }, chapter.id, false)
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+
   const queueSave = (): void => {
     const front = meta.current
     if (!chapter || chapter.locked || !front) return
@@ -1293,6 +1309,7 @@ function App(): React.JSX.Element {
     },
     'book.moveUp': { run: (id) => moveChapter(id, -1), enabled: moveAt > 0 },
     'book.moveDown': { run: (id) => moveChapter(id, 1), enabled: moveAt >= 0 && moveAt < last },
+    'book.languageTypography': { run: () => setSettingsOpen(true), enabled: studio },
     'book.rebuildIndex': {
       run: () => void rebuildIndex().catch((e) => setError(errorText(e))),
       enabled: studio
@@ -1761,6 +1778,10 @@ function App(): React.JSX.Element {
         <Settings
           open={settingsOpen}
           settings={settings}
+          book={library ? book : undefined}
+          fonts={englishFonts}
+          onBookLang={(lang) => void setBookLang(lang)}
+          onBookFont={setFont}
           onChange={changeSettings}
           onClose={() => setSettingsOpen(false)}
         />

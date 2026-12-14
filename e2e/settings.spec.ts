@@ -52,3 +52,57 @@ test('Given the settings, when the writer changes theme, sizes and interface lan
     .evaluate((e) => getComputedStyle(e).getPropertyValue('--editor-size'))
   expect(size.trim()).toBe('22px')
 })
+
+test('Given an open book, the writer changes its writing language and English font in Settings, and they are kept', async ({
+  launch,
+  work
+}) => {
+  await createTestBook(work, { chapters: [{ title: 'One', body: '' }, { title: 'Two' }] })
+  const before = await readFile(join(work, 'chapters', '0002.md'), 'utf8')
+  const first = await launch(`--book=${work}`)
+  const { page } = first
+  await expect(editor(page).locator('p').first()).toHaveAttribute('dir', 'rtl')
+  // Book › Language and Typography… opens the Settings dialog at the book's section.
+  await first.app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu()!
+      .items.flatMap((group) => group.submenu?.items ?? [])
+      .find((item) => item.label === 'Language and Typography…')!
+      .click()
+  )
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
+  const section = dialog.getByRole('region', { name: /This book/ })
+  await expect(section).toContainText('کتاب')
+  const language = section.getByRole('group', { name: 'Writing language' })
+  await expect(language.getByRole('radio', { name: 'Urdu' })).toBeChecked()
+  await language.getByText('English').click()
+  await expect
+    .poll(async () => JSON.parse(await readFile(join(work, 'book.json'), 'utf8')))
+    .toMatchObject({ lang: 'en', dir: 'ltr' })
+  // The empty first chapter follows; the written one keeps its own language.
+  await expect
+    .poll(() => readFile(join(work, 'chapters', '0001.md'), 'utf8'))
+    .toContain('lang: en\ndir: ltr')
+  expect(await readFile(join(work, 'chapters', '0002.md'), 'utf8')).toBe(before)
+
+  const font = section.getByRole('combobox', { name: 'Font for English text' })
+  await expect(font).toHaveText('Lora')
+  await font.click()
+  await page.getByRole('option', { name: 'Noto Nastaliq Urdu' }).click()
+  await expect(font).toHaveText('Noto Nastaliq Urdu')
+  await expect
+    .poll(async () => JSON.parse(await readFile(join(work, 'book.json'), 'utf8')).font)
+    .toBe('Noto Nastaliq Urdu')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(editor(page).locator('p').first()).toHaveAttribute('dir', 'ltr')
+  await page.keyboard.type('Rain at last.')
+  await first.app.close()
+
+  const second = await launch(`--book=${work}`)
+  await second.page.keyboard.press('ControlOrMeta+Comma')
+  const again = second.page.getByRole('dialog', { name: 'Settings' })
+  await expect(again.getByRole('radio', { name: 'English', exact: true }).last()).toBeChecked()
+  await expect(again.getByRole('combobox', { name: 'Font for English text' })).toHaveText(
+    'Noto Nastaliq Urdu'
+  )
+})

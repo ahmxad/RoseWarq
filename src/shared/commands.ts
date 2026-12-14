@@ -178,6 +178,12 @@ export const commands = {
   // Earlier and later, not up and down: on the corkboard the chapters run in rows.
   'book.moveUp': { group: 'book', en: 'Move Chapter Earlier', ur: 'باب پہلے لے جائیں' },
   'book.moveDown': { group: 'book', en: 'Move Chapter Later', ur: 'باب بعد میں لے جائیں' },
+  // The Settings dialog, at the open book's writing language and English font.
+  'book.languageTypography': {
+    group: 'book',
+    en: 'Language and Typography…',
+    ur: 'زبان اور فونٹ…'
+  },
   'book.rebuildIndex': {
     group: 'book',
     en: 'Rebuild Search Index',

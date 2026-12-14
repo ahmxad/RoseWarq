@@ -303,6 +303,7 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
       item('book.moveUp'),
       item('book.moveDown'),
       separator,
+      item('book.languageTypography'),
       item('book.rebuildIndex')
     ]),
     group('navigate', [
