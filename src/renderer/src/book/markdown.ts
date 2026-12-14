@@ -154,8 +154,11 @@ function readerDoc(doc: JSONContent): JSONContent {
   const content: JSONContent[] = []
   // The last block is the break between two scenes.
   let made = false
+  let previous: string | undefined
   for (const node of doc.content ?? []) {
     const last = content.at(-1)?.type
+    const after = previous
+    previous = node.type
     if (node.type === 'scene') {
       if (last && last !== 'horizontalRule') content.push({ type: 'horizontalRule' })
       // A break already there now stands for the scene too.
@@ -163,6 +166,8 @@ function readerDoc(doc: JSONContent): JSONContent {
       continue
     }
     if (node.type === 'horizontalRule' && made) continue
+    // The empty line an empty scene gets to write in.
+    if (after === 'scene' && node.type === 'paragraph' && !node.content?.length) continue
     content.push(node)
     made = false
   }
@@ -217,16 +222,17 @@ export function fromMarkdown(
     (markdown.parse(tagMarkers(text, meta)).content ?? []).map((node) => applyDirection(node, meta))
   const { head, scenes } = splitScenes(body)
   const seen = new Set<string>()
+  const empty = { type: 'paragraph', attrs: { lang: meta.lang, dir: meta.dir, dirSet: null } }
   const content = [
     ...(head ? parse(head) : []),
     ...scenes.flatMap(({ id, title, body }) => {
       // A copied marker gets an id of its own, so a link names one scene; saving writes it.
       const unique = seen.has(id) ? newSceneId() : id
       seen.add(unique)
-      return [{ type: 'scene', attrs: { id: unique, title } }, ...(body ? parse(body) : [])]
+      // A scene with no text gets an empty line to write in; it is not written back.
+      return [{ type: 'scene', attrs: { id: unique, title } }, ...(body ? parse(body) : [empty])]
     })
   ]
-  const empty = { type: 'paragraph', attrs: { lang: meta.lang, dir: meta.dir, dirSet: null } }
   return { meta, doc: { type: 'doc', content: content.length ? content : [empty] } }
 }
 

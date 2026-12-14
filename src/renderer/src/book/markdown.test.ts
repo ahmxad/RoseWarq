@@ -191,8 +191,26 @@ describe('scenes', () => {
       wrap('bulletList', li(p(en, text('a list')))),
       scene('0abcd123', 'دوسرا "منظر" -->'),
       p(en, text('Second')),
-      scene('zzzzzzzz', 'Empty')
+      scene('zzzzzzzz', 'Empty'),
+      p(ur)
     )
+  })
+
+  it('gives a scene with no text an empty line to write in, and writes it back the same', () => {
+    const file =
+      '---\ntitle: "x"\nlang: ur\ndir: rtl\n---\n\n<!-- rw scene id=aaaaaaaa title="" -->\n\n' +
+      '<!-- rw scene id=bbbbbbbb title="B" -->\n\nا\n\n<!-- rw scene id=cccccccc title="" -->\n'
+    const { meta, doc } = fromMarkdown(file, chapter)
+    expect(doc.content?.map((node) => node.type)).toEqual([
+      'scene',
+      'paragraph',
+      'scene',
+      'paragraph',
+      'scene',
+      'paragraph'
+    ])
+    expect(toMarkdown(doc, meta)).toBe(file)
+    expect(isLossless(file, chapter)).toBe(true)
   })
 
   it('writes a marker line per scene, around the text', () => {
