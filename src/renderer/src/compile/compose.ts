@@ -300,7 +300,8 @@ export async function compose(
       ) {
         warnings.push({ code: 'frameOverflow', page: index, frame: name })
       }
-      if (frame.dataset.outside) warnings.push({ code: 'frameOutside', page: index, frame: name })
+      if (frame.dataset.outside !== undefined)
+        warnings.push({ code: 'frameOutside', page: index, frame: name })
     }
   }
   return { pages, plan: plan.pages, warnings: firstOfEach(warnings) }

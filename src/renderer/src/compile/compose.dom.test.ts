@@ -153,11 +153,13 @@ describe('compose', () => {
       expect.arrayContaining([
         { code: 'empty', page: 0 },
         { code: 'missingField', page: 0, field: 'author' },
-        { code: 'frameOverflow', page: 0, frame: 'Full' }
+        { code: 'frameOverflow', page: 0, frame: 'Full' },
+        { code: 'frameOutside', page: 0, frame: 'Off' }
       ])
     )
     // Each once, at its first page, though every page has them.
     expect(result.warnings.filter((w) => w.code === 'missingField')).toHaveLength(1)
+    expect(result.warnings.filter((w) => w.code === 'frameOutside')).toHaveLength(1)
   })
 
   it('leaves the page number off pages whose number is hidden', async () => {
