@@ -435,7 +435,7 @@ describe('menu IPC', () => {
     expect(electron.popups).toHaveLength(0)
   })
 
-  it('disables Move Scene Earlier at the first scene and Later at the last, as the page says', async () => {
+  it('disables Move Scene Earlier at the first scene, Later at the last, and both when unsure', async () => {
     await electron.invoke('menu:state', { choices: chapters, enabled: ['book.newChapter'] })
     const moves = async (...at: unknown[]): Promise<boolean[]> =>
       (await electron.invoke<MenuNode[]>('menu:popup', 'scene', '4:abc', 0, 0, ...at))
@@ -445,9 +445,9 @@ describe('menu IPC', () => {
     expect(await moves('last')).toEqual([true, false])
     expect(await moves('only')).toEqual([false, false])
     expect(await moves('middle')).toEqual([true, true])
-    // Unknown or missing: on, and the page ignores a move past either end.
+    // Unknown or missing: off, so no item offers a move that may not be possible.
     for (const odd of [[], ['top'], [{ toString: () => 'first' }], [1]]) {
-      expect(await moves(...odd)).toEqual([true, true])
+      expect(await moves(...odd)).toEqual([false, false])
     }
   })
 
