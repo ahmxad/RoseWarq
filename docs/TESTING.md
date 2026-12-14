@@ -185,6 +185,7 @@ prints the median. Compare only runs on the same machine, with the same build ty
 | After M13, same machine, median of 3 (290 293 293 / 235 287 286; book in `/tmp`) | 118.3 MiB | 95.6 MiB | 293 MiB | 286 MiB |
 | After the Compile Studio, same machine, median of 3 (182 274 274 / 287 287 289; book in `/tmp`) | 118.3 MiB | 95.7 MiB | 274 MiB | 287 MiB |
 | After the Book Navigator, scenes and references, same machine, median of 3 (246 245 271 / 288 289 288; book in `/tmp`) | 118.3 MiB | 95.7 MiB | 246 MiB | 288 MiB |
+| After the stabilization work, alternating with `67c2c13`, both builds and the book in `/tmp`, median of 3 (267 267 268 / 283 284 280; `67c2c13`: 268 267 265 / 280 284 276) | 118.3 MiB | 95.7 MiB | 267 MiB | 283 MiB |
 
 A 155,000-word book of 200 chapters with 8 scenes each (`make-test-book.mjs <folder> 160000 200 8`)
 measures 300 MiB (301 300 299).
@@ -192,7 +193,8 @@ measures 300 MiB (301 300 299).
 The M12 rise against the M11 row is the machine, not the code: the commit before M12, measured
 alternately with M12 on the same day and from the same disk, uses as much or more. The same build
 also measures about 30 MiB less when it runs from tmpfs (`/tmp`) than from the encrypted `/home`
-disk, so compare runs from the same folder.
+disk, so compare runs from the same folder. Measured from `/home`, the stabilization build was
+about 16 MiB above `67c2c13` run from `/tmp` (289 / 301); with both in `/tmp` they are the same.
 
 Stress and app timings are artifacts of the nightly run. Thresholds come later, once repeated runs
 show how much they vary; shared CI runners are too noisy for small memory differences.
