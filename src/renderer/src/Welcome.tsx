@@ -289,7 +289,7 @@ function Welcome(props: Props): React.JSX.Element {
           </section>
         </div>
         {/* Where the app's content ends: a quiet line, not a frame. */}
-        <hr className="mt-10 border-border-subtle" />
+        <hr className="mt-10 border-border" />
       </div>
 
       <Dialog open={help} title={t.helpTitle} onClose={() => setHelp(false)}>
