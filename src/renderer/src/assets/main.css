@@ -193,6 +193,10 @@ body,
   user-select: none;
   -webkit-app-region: drag;
 }
+.titlebar-title {
+  color: var(--ink);
+  font-weight: 600;
+}
 /* Menus, the title centered in the space between, and the buttons. */
 .titlebar-area {
   display: grid;
@@ -209,9 +213,31 @@ body,
 .titlebar :is(button, input, a, [role='menubar']) {
   -webkit-app-region: no-drag;
 }
-.titlebar .icon-btn {
+:is(.titlebar, .workspace-bar) .icon-btn {
   width: 1.75rem;
   height: 1.75rem;
+}
+/* Under the title bar: panel toggles, where the writer is, and the book's actions. */
+.workspace-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding-inline: 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--sidebar);
+  color: var(--ink-muted);
+  font-size: 13px;
+  user-select: none;
+}
+.workspace-place {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 6px;
+  overflow: hidden;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .titlebar-logo {
   margin-inline-end: 6px;

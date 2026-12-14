@@ -1,5 +1,6 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import { createBook, editor, expect, test } from './fixtures'
+import { createTestBook } from '../tests/support/factories'
 
 // The title bar the page draws, with the system's window buttons over its far corner. Playwright
 // cannot press those buttons or drag the window (both happen outside the page), so these tests
@@ -85,10 +86,11 @@ test.describe('Title bar', () => {
     expect(await labels(menu)).toEqual(expect.arrayContaining(['New Book', 'Open Book…', 'Export']))
     await expect(menu.getByRole('menuitem', { name: 'Open Book…' })).toContainText('Ctrl+O')
     const button = (await file.boundingBox())!
-    const banner = (await page.getByRole('banner').boundingBox())!
+    // Under the menu bar itself, over the workspace toolbar.
+    const menuBar = (await page.locator('.titlebar').boundingBox())!
     const box = (await menu.boundingBox())!
     expect(box.x).toBeCloseTo(button.x, 0)
-    expect(box.y).toBeCloseTo(banner.y + banner.height, 0)
+    expect(box.y).toBeCloseTo(menuBar.y + menuBar.height, 0)
     // The same button closes it, and the focus is still in the text.
     await file.click()
     await expect(menu).toBeHidden()
@@ -305,8 +307,9 @@ test.describe('Title bar', () => {
     const launched = await launch()
     const { page } = launched
     await createBook(launched, work, { title: 'My Novel' })
-    const banner = page.getByRole('banner')
-    await expect(banner).toContainText('My Novel — Chapter 1')
+    // The book's title in the bar, the chapter in the workspace toolbar under it.
+    await expect(page.locator('.titlebar-title')).toHaveText('My Novel')
+    await expect(page.getByRole('toolbar', { name: 'Workspace' })).toContainText('Chapter 1')
     const regions = await page.evaluate(() => {
       const region = (el: Element): string =>
         getComputedStyle(el).getPropertyValue('-webkit-app-region') ||
@@ -373,5 +376,101 @@ test.describe('Title bar', () => {
     await resize(app, 1280, 720)
     await expect(page.getByRole('menuitem', { name: 'فائل' })).toBeVisible()
     await clearOfWindowButtons(page)
+  })
+})
+
+test.describe('Workspace toolbar', () => {
+  test('Given an open book, its toolbar under the menus runs each action and fits every width in English and Urdu', async ({
+    launch,
+    work
+  }) => {
+    await createTestBook(work, {
+      lang: 'en',
+      title: 'Toolbar',
+      chapters: [
+        {
+          title:
+            'A chapter title long enough to be cut short in a narrow window, as it goes on and on past every button in the row',
+          lang: 'en',
+          dir: 'ltr',
+          body: 'Text'
+        }
+      ]
+    })
+    const { app, page } = await launch(`--book=${work}`)
+    const bar = page.getByRole('toolbar', { name: 'Workspace' })
+    const pressed = (name: RegExp): ReturnType<Page['locator']> => bar.getByRole('button', { name })
+    await expect(bar).toContainText('A chapter title long enough')
+
+    await pressed(/^Hide Book Navigator/).click()
+    await expect(page.getByRole('complementary', { name: 'Book Navigator' })).toBeHidden()
+    await pressed(/^Show Book Navigator/).click()
+    await expect(page.getByRole('complementary', { name: 'Book Navigator' })).toBeVisible()
+    await pressed(/^Show corkboard/).click()
+    await expect(bar).toContainText('Corkboard')
+    await pressed(/^Back to the manuscript/).click()
+    await pressed(/^Show inspector/).click()
+    await expect(pressed(/^Hide inspector/)).toHaveAttribute('aria-pressed', 'true')
+    await pressed(/^Hide inspector/).click()
+    await pressed(/^Settings/).click()
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await pressed(/^Export/).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await pressed(/^Focus mode/).click()
+    await expect(bar).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(bar).toBeVisible()
+
+    for (const lang of ['English', 'اردو']) {
+      if (lang === 'اردو') {
+        await page.keyboard.press('ControlOrMeta+Comma')
+        await page.getByRole('dialog').getByText('اردو', { exact: true }).first().click()
+        await page.keyboard.press('Escape')
+      }
+      for (const width of [1920, 1366, 1024, 900, 760, 720]) {
+        await app.evaluate(
+          ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 700),
+          width
+        )
+        await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width)
+        const at = `${lang}, ${width}px`
+        // Every button inside the window, none over another; the place is cut, never pushing them out.
+        const boxes = await page
+          .locator('.workspace-bar button, .editor-toolbar :is(button, [role=combobox])')
+          .evaluateAll((els) =>
+            els.map((el) => {
+              const r = el.getBoundingClientRect()
+              return {
+                left: r.left,
+                right: r.right,
+                top: r.top,
+                bottom: r.bottom,
+                row: el.closest('[role=toolbar]')!.className
+              }
+            })
+          )
+        expect(boxes.length, at).toBeGreaterThan(10)
+        for (const [i, box] of boxes.entries()) {
+          expect(box.left >= 0 && box.right <= width, `${at}, button ${i}`).toBe(true)
+          for (const other of boxes.slice(i + 1)) {
+            const apart =
+              box.right <= other.left ||
+              other.right <= box.left ||
+              box.bottom <= other.top ||
+              other.bottom <= box.top
+            expect(apart, `${at}, buttons overlap`).toBe(true)
+          }
+        }
+        const place = page.locator('.workspace-place')
+        const cut = await place.evaluate((el) => el.scrollWidth > el.clientWidth)
+        if (width === 720 || width === 1920) expect(cut, at).toBe(width === 720)
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+          at
+        ).toBe(0)
+      }
+    }
   })
 })
