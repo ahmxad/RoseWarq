@@ -130,3 +130,16 @@ then `scripts/measure.sh` → report **installer size** and **total RAM (PSS, al
 - [x] Deps: none.
 - [x] Accept: snapshots never in chapters, counts, search or exports; restore is reversible; import never overwrites.
 - [x] Risk: snapshot folders growing large (no automatic pruning).
+
+## M14 — CI recovery and test infrastructure
+- [x] Goal: CI green on the configured gates again, E2E that does not take the desktop's keyboard, and the small
+  reliability fixes left from earlier reviews; no new features, no version change.
+- [x] Files: `vitest.config.mts` `dom` project (headless Chromium) with `compose`, `flow` and `menus` tests;
+  `references/store.ts` (save queue out of its hook); `scripts/e2e-headless.sh` (`test:e2e:headless`, Xvfb);
+  `recent-books`, `navigator` and `titlebar` test fixes; welcome preview fonts; references conflict focus; scene moves
+  off for an unknown position.
+- [x] Deps: `@vitest/browser-playwright@5.1.2` (dev; Playwright's Chromium for tests only).
+- [ ] Accept: `npm run test:coverage` passes the unchanged thresholds; CI `test` on 3 OSes, `e2e` and `smoke` pass after
+  the push; three full headless E2E runs in a row pass; Linux build size and memory reported.
+- [x] Risk: layout tests in Playwright's Chromium, not Electron's; Xvfb needed for headless E2E; real Urdu input
+  methods are still checked by hand.
