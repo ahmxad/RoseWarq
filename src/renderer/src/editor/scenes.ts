@@ -154,6 +154,19 @@ export const scenesPlugin = (): Plugin =>
         return tr !== null
       },
       handleDOMEvents: {
+        // An input method replaces the selection as one change, which the guard refuses. The text
+        // goes first, so the composition starts at an empty caret where the selection began.
+        compositionstart(view) {
+          const tr = clearSelection(view.state)
+          // The composition's own id, so history keeps both as one Undo step.
+          // shortcut: ProseMirror's internal `input.compositionID` (prosemirror-view 1.x); without
+          // it Undo takes two steps, the composed text and then the selection.
+          const id = (view as unknown as { input?: { compositionID?: unknown } }).input
+            ?.compositionID
+          if (tr && typeof id === 'number') tr.setMeta('composition', id)
+          if (tr) view.dispatch(tr)
+          return false
+        },
         // The editor copies, then its own delete is refused; the text goes right after.
         cut(view) {
           queueMicrotask(() => {
