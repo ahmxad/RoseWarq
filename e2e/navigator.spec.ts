@@ -34,6 +34,15 @@ test('Given an existing book, the writer splits a chapter into scenes, names, mo
   const nav = navigator(page)
   const rows = nav.getByRole('tree', { name: 'Manuscript' }).getByRole('treeitem')
   await expect(rows).toHaveText(['The Village', 'دریا کے کنارے', /A very long/])
+  // A long title is cut short in its row, and the tree does not scroll sideways.
+  expect(
+    await rows
+      .nth(2)
+      .locator('span.truncate')
+      .evaluate((el) => el.scrollWidth > el.clientWidth)
+  ).toBe(true)
+  const tree = nav.getByRole('tree', { name: 'Manuscript' })
+  expect(await tree.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
   // Opening an old book writes nothing.
   expect(await readFile(join(work, 'chapters', '0001.md'), 'utf8')).toBe(before)
   expect(JSON.parse(await readFile(join(work, 'book.json'), 'utf8')).formatVersion).toBe(1)
