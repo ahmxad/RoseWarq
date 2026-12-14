@@ -23,18 +23,25 @@ describe('strings', () => {
     expect(ur.deleteSceneExplain(3, 1)).toContain('1 حوالے سے اس کے ربط سمیت')
   })
 
+  // Every label at any depth (the Studio's labels are grouped), by its path.
+  const labels = (value: unknown, path = ''): [string, unknown][] =>
+    typeof value === 'object' && value !== null
+      ? Object.entries(value).flatMap(([key, each]) => labels(each, path ? `${path}.${key}` : key))
+      : [[path, value]]
+
   it('has every label in Urdu that it has in English, of the same kind', () => {
-    const { en, ur } = strings
-    expect(Object.keys(ur).sort()).toEqual(Object.keys(en).sort())
-    for (const key of Object.keys(en) as (keyof typeof en)[]) {
-      expect(typeof ur[key], key).toBe(typeof en[key])
-      if (typeof en[key] === 'string') expect(ur[key], key).not.toBe('')
+    const en = new Map(labels(strings.en))
+    const ur = new Map(labels(strings.ur))
+    expect([...ur.keys()].sort()).toEqual([...en.keys()].sort())
+    for (const [path, value] of en) {
+      expect(typeof ur.get(path), path).toBe(typeof value)
+      if (typeof value === 'string') expect(ur.get(path), path).not.toBe('')
     }
   })
 
   it('puts every value a label is given into its text, in both languages', () => {
     for (const lang of ['en', 'ur'] as const) {
-      for (const [key, value] of Object.entries(strings[lang])) {
+      for (const [key, value] of labels(strings[lang])) {
         if (typeof value !== 'function') continue
         // Numbers 7 and 1 (one and many), or two names.
         for (const args of value.length === 2
