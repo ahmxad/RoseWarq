@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
 import { newSceneId, type Place, placeKey, placeOf, scenesIn } from '../../shared/scenes'
-import type { Reference, ReferenceKind } from '../../shared/references'
+import { newReferenceId, type Reference, type ReferenceKind } from '../../shared/references'
 import {
   defaults,
   type InspectorTab,
@@ -859,7 +859,7 @@ function App(): React.JSX.Element {
   }
 
   const addReference = (kind: ReferenceKind): void => {
-    const id = newSceneId()
+    const id = newReferenceId()
     const fresh: Reference = { id, kind, name: t.refKinds[kind].unnamed, aliases: [], links: [] }
     refs.change((file) => ({ ...file, references: [...file.references, fresh] }))
     showReferences({ kind, id })

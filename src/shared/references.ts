@@ -45,11 +45,21 @@ function isLink(value: unknown): value is Link {
   )
 }
 
+// A reference's id names its notes file (notes/references/<id>.md), so it must be a safe file
+// name. Kept apart from scene ids, so either can change alone.
+const REFERENCE_ID = /^[a-z0-9]{1,16}$/
+export const isReferenceId = (value: unknown): value is string =>
+  typeof value === 'string' && REFERENCE_ID.test(value)
+export const newReferenceId = (): string =>
+  Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('')
+
 function isReference(value: unknown): value is Reference {
   if (typeof value !== 'object' || value === null) return false
   const { id, kind, name, aliases, links } = value as Record<string, unknown>
   return (
-    isSceneId(id) &&
+    isReferenceId(id) &&
     referenceKinds.includes(kind as ReferenceKind) &&
     isText(name, LIMITS.name) &&
     name.trim() !== '' &&
