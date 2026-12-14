@@ -6,6 +6,21 @@
 
 <p align="center">A quiet place to write books in Urdu and English.</p>
 
+<p align="center">
+  <a href="https://ahmxad.github.io/RoseWarq/">Website</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/ahmxad/RoseWarq/releases/latest">Download</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/ahmxad/RoseWarq/issues">Report an Issue</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey" alt="Cross-platform" />
+  <img src="https://img.shields.io/badge/Language-English%20%7C%20Urdu-blue" alt="Languages" />
+  <img src="https://img.shields.io/badge/License-Apache%202.0-green" alt="Apache 2.0 License" />
+  <img src="https://img.shields.io/badge/Status-Beta-orange" alt="Beta" />
+</p>
+
 RoseWarq is a free writing app for books and novels. Urdu is set in beautiful Nastaliq, and you
 can mix Urdu and English in the same book. It works completely offline: your writing never leaves
 your computer.
