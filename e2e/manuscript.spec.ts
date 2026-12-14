@@ -1,5 +1,6 @@
 import { readFile } from 'fs/promises'
 import { join } from 'path'
+import { createTestBook } from '../tests/support/factories'
 import { createBook, editor, expect, savedChapter, test } from './fixtures'
 
 test.describe('Writing', () => {
@@ -94,7 +95,8 @@ test.describe('Writing', () => {
     )
     await page.keyboard.press('Enter')
     await page.keyboard.type('A heading')
-    await toolbar.getByLabel('Text style').selectOption({ label: 'Heading 2' })
+    await toolbar.getByRole('combobox', { name: 'Text style' }).click()
+    await page.getByRole('option', { name: 'Heading 2' }).click()
     await expect(editor(page).locator('h2')).toHaveText('A heading')
     await expect(editor(page)).toBeFocused()
 
@@ -138,5 +140,109 @@ test.describe('Writing', () => {
     expect(file).toContain('## A heading')
     expect(file).toContain('- an item')
     expect(file).toContain('> <!-- rw lang=ur dir=rtl -->\n> quoted still')
+  })
+})
+
+test.describe('Text style drop-down', () => {
+  test('Given the formatting toolbar, the text style list works by keyboard and mouse and keeps the shortcuts', async ({
+    launch,
+    work
+  }) => {
+    await createTestBook(work, {
+      lang: 'en',
+      chapters: [{ body: 'First line', lang: 'en', dir: 'ltr' }]
+    })
+    const { app, page } = await launch(`--book=${work}`)
+    const style = page.getByRole('toolbar', { name: 'Formatting' }).getByRole('combobox', {
+      name: 'Text style'
+    })
+    const list = page.getByRole('listbox', { name: 'Text style' })
+    const lit = async (): Promise<string | null> => {
+      const id = await style.getAttribute('aria-activedescendant')
+      return id && page.locator(`[id="${id}"]`).textContent()
+    }
+    await editor(page).click()
+    await expect(style).toHaveText('Paragraph')
+
+    // Every style is offered, the current one checked.
+    await style.click()
+    await expect(list.getByRole('option')).toHaveText([
+      'Paragraph',
+      'Heading 1',
+      'Heading 2',
+      'Heading 3'
+    ])
+    await expect(list.getByRole('option', { selected: true })).toHaveText('Paragraph')
+    // Inside the window, under its button.
+    const button = (await style.boundingBox())!
+    const box = (await list.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(button.y + button.height)
+    expect(box.x).toBeCloseTo(button.x, 0)
+    // Escape closes it and leaves the focus on the button.
+    await page.keyboard.press('Escape')
+    await expect(list).toBeHidden()
+    await expect(style).toBeFocused()
+
+    // ↓ opens on the current style; ↓ End Home move; type-to-select; Enter applies and goes back to the text.
+    await page.keyboard.press('ArrowDown')
+    await expect(list).toBeVisible()
+    expect(await lit()).toBe('Paragraph')
+    await page.keyboard.press('ArrowDown')
+    expect(await lit()).toBe('Heading 1')
+    await page.keyboard.press('End')
+    expect(await lit()).toBe('Heading 3')
+    await page.keyboard.press('Home')
+    expect(await lit()).toBe('Paragraph')
+    await page.keyboard.press('h')
+    expect(await lit()).toBe('Heading 1')
+    await page.keyboard.press('h')
+    expect(await lit()).toBe('Heading 2')
+    await page.keyboard.press('Enter')
+    await expect(editor(page).locator('h2')).toHaveText('First line')
+    await expect(editor(page)).toBeFocused()
+    await expect(style).toHaveText('Heading 2')
+
+    // Each style by mouse, and back to a paragraph.
+    for (const [name, tag] of [
+      ['Heading 1', 'h1'],
+      ['Heading 3', 'h3'],
+      ['Paragraph', 'p']
+    ]) {
+      await style.click()
+      await list.getByRole('option', { name }).click()
+      await expect(editor(page).locator(tag).first()).toHaveText('First line')
+      await expect(list).toBeHidden()
+    }
+    // A click outside closes it without a change.
+    await style.click()
+    await editor(page).click()
+    await expect(list).toBeHidden()
+    await expect(style).toHaveText('Paragraph')
+
+    // The shortcuts are unchanged and the button follows them.
+    await page.keyboard.press('ControlOrMeta+Alt+2')
+    await expect(style).toHaveText('Heading 2')
+    await page.keyboard.press('ControlOrMeta+Alt+0')
+    await expect(style).toHaveText('Paragraph')
+
+    // In Urdu the list opens under its button and stays in a narrow window.
+    await page.keyboard.press('ControlOrMeta+,')
+    await page.getByRole('dialog').getByText('اردو', { exact: true }).first().click()
+    await page.keyboard.press('Escape')
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].setContentSize(720, 600)
+    )
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(720)
+    // Narrow, the navigator lies over the page: put it away.
+    await page.keyboard.press('Shift+F8')
+    const urdu = page.getByRole('combobox', { name: 'متن کا انداز' })
+    await urdu.click()
+    const options = page.getByRole('listbox').getByRole('option')
+    await expect(options).toHaveText(['پیراگراف', 'سرخی 1', 'سرخی 2', 'سرخی 3'])
+    const at = (await urdu.boundingBox())!
+    const shown = (await page.getByRole('listbox').boundingBox())!
+    expect(shown.x).toBeGreaterThanOrEqual(0)
+    expect(shown.x + shown.width).toBeLessThanOrEqual(720)
+    expect(shown.x + shown.width).toBeCloseTo(at.x + at.width, 0)
   })
 })

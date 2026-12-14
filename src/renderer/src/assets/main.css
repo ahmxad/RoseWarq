@@ -326,6 +326,7 @@ body,
   min-height: 30px;
 }
 .menu-item:focus,
+.menu-item[data-active],
 .menu-item[aria-expanded='true'] {
   background: var(--accent-soft);
 }
@@ -929,6 +930,26 @@ body,
     background: var(--elevated);
     color: var(--ink);
     font-size: 13px;
+  }
+  /* A drop-down's button (ui/Select.tsx): the value, then an arrow at the end. */
+  .select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.375rem;
+    padding-inline-end: 0.375rem;
+    text-align: start;
+  }
+  .select:hover:not(:disabled),
+  .select[aria-expanded='true'] {
+    border-color: color-mix(in srgb, var(--border) 60%, var(--ink-faint));
+  }
+  .select-chevron {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    rotate: 90deg;
+    color: var(--ink-muted);
   }
   .label {
     color: var(--ink-muted);
