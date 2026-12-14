@@ -212,6 +212,17 @@ test('Given a selection across scene dividers, an input method composes over it 
   await page.keyboard.press('ControlOrMeta+z')
   await expect(paragraphs).toHaveText(['صبح ہوئی۔', 'Amina walked to the river.', 'رات آئی۔'])
 
+  // Right after a selection made by keyboard, before the editor has read it from the page, and
+  // after a cancelled one (this failed about one time in three).
+  for (let i = 0; i < 10; i++) {
+    await selectAcross()
+    await compose('ب')
+    await commit('ب')
+    await expect(paragraphs).toHaveText(['صبح ہوئی۔ب', '', ''])
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(paragraphs).toHaveText(['صبح ہوئی۔', 'Amina walked to the river.', 'رات آئی۔'])
+  }
+
   // Kept across a restart.
   await selectAcross()
   await compose('شام')
