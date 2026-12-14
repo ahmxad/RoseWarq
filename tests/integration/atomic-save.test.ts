@@ -1,7 +1,7 @@
 // A failed write must leave the previous file whole. The disk fails on purpose here: the real
 // fs/promises, with one step made to throw.
 import type { FileHandle } from 'fs/promises'
-import { readdir, readFile } from 'fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openBook, setChapters, writeChapter } from '../../src/main/bookFiles'
@@ -66,6 +66,39 @@ describe('atomic saves', () => {
       expect(await readFile(join(root, chapterFile(1)), 'utf8')).toBe('later text')
     })
   }
+
+  it('keeps a scene, and its links live, when saving the chapter without it fails', async () => {
+    const root = await tempDir()
+    const scene = (id: string, text: string): string =>
+      `<!-- rw scene id=${id} title="T" -->\n\n${text}`
+    await createTestBook(root, {
+      chapters: [{ body: `${scene('aaa', 'One')}\n\n${scene('bbb', 'Two')}` }]
+    })
+    const links = JSON.stringify({
+      formatVersion: 1,
+      references: [
+        {
+          id: 'amina',
+          kind: 'character',
+          name: 'A',
+          aliases: [],
+          links: [{ chapter: 1, scene: 'bbb' }]
+        }
+      ]
+    })
+    await mkdir(join(root, 'notes'))
+    await writeFile(join(root, 'notes', 'references.json'), links)
+    const before = await readFile(join(root, chapterFile(1)), 'utf8')
+    const deleted = before.replace(/\n\n<!-- rw scene id=bbb[\s\S]*$/, '\n')
+    expect(deleted).not.toContain('id=bbb')
+    for (const step of ['write', 'sync', 'rename'] as const) {
+      await failOnce(step, () => writeChapter(root, 1, deleted))
+    }
+    expect(await readFile(join(root, chapterFile(1)), 'utf8')).toBe(before)
+    expect(await readFile(join(root, 'notes', 'references.json'), 'utf8')).toBe(links)
+    // Opened again, the scene is there, so the link to it is live and kept.
+    expect((await openBook(root)).scenes[1].map((s) => s.id)).toEqual(['aaa', 'bbb'])
+  })
 
   it('keeps book.json and its order when writing it fails', async () => {
     const root = await tempDir()
