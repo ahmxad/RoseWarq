@@ -219,7 +219,8 @@ test('Given a selection across scene dividers, an input method composes over it 
   saved = await savedChapter(work, 1, 'شام')
   await launched.app.close()
   const again = await launch(`--book=${work}`)
-  await expect(editor(again.page).locator('p').first()).toHaveText('صبح ہوئی۔شام')
+  // Each emptied scene still has a line to write in.
+  await expect(editor(again.page).locator('p')).toHaveText(['صبح ہوئی۔شام', '', ''])
   await expect(editor(again.page).locator('.scene-divider')).toHaveText([
     'Morning',
     'River',
