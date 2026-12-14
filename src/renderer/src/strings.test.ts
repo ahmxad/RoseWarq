@@ -9,6 +9,20 @@ describe('strings', () => {
     expect(menus).not.toContain(strings.ur.sceneWord)
   })
 
+  it('mentions links in a delete question only when there are some', () => {
+    const { en, ur } = strings
+    expect(en.deleteSceneExplain(1, 0)).toBe('The scene and its 1 word leave the chapter.')
+    expect(en.deleteSceneExplain(5, 2)).toBe(
+      'The scene and its 5 words leave the chapter, with its links to 2 references.'
+    )
+    expect(en.deleteRefExplain(0)).toBe('Its notes are deleted. This cannot be undone.')
+    expect(en.deleteRefExplain(1)).toContain('unlinked from 1 chapter or scene.')
+    for (const text of [ur.deleteSceneExplain(3, 0), ur.deleteRefExplain(0)]) {
+      expect(text).not.toMatch(/ربط|الگ/)
+    }
+    expect(ur.deleteSceneExplain(3, 1)).toContain('1 حوالے سے اس کے ربط سمیت')
+  })
+
   it('has every label in Urdu that it has in English, of the same kind', () => {
     const { en, ur } = strings
     expect(Object.keys(ur).sort()).toEqual(Object.keys(en).sort())
