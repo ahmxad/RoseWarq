@@ -11,8 +11,15 @@ lines written in the text; RoseWarq keeps the prose free of syntax.
 `notes/references.json` holds each reference's id, kind, name, aliases and links
 (`{ chapter, scene? }` by id). It is checked whole: a damaged or newer file is shown and never
 written. Each reference's notes are `notes/references/<id>.md`, read and written like book notes,
-so the same editor gives each paragraph its own direction. Saving the index drops links whose
-chapter or scene is gone and removes the note files of deleted references.
+so the same editor gives each paragraph its own direction. Saving the index removes the note files
+of deleted references.
+
+The manuscript decides which links count. A link whose scene (or chapter) is not in the manuscript
+is **dormant**: it stays in the file but is not shown, listed or counted. Deleting a scene is then
+one write, of its chapter file, and Undo, Redo or a snapshot restore of the scene, which keeps its
+id, makes its links count again at once; no second file has to be written or rolled back. Dormant
+links are dropped when the book is opened, as no Undo can bring the scene back then; opening writes
+nothing, so they leave the file at the next save of the references.
 
 ## Considered options
 - **One Markdown file per reference with links in its front matter**: readable in other editors,
