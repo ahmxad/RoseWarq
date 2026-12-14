@@ -356,8 +356,6 @@ The IPC sender check follows Electron's security checklist. The page is the `fil
 - Scene breaks are the only way scenes appear in the compiled book (no titles, no setting).
 - The status bar's word count for the caret's scene follows typing after a short pause, like the
   chapter's count, not at every key.
-- After Reload from disk on a references conflict, the focus is not put back anywhere (the banner's
-  button is gone); a click or Tab is needed before Escape leaves the page.
 - Two rare E2E failures were each seen once or twice and not again in many repeats: the first
   composition after launch committed twice (about 1 in 15 runs of a probe, 0 in 48 with logging),
   and the command palette opened with a stray letter already in its field (once in about 180 runs;

@@ -83,10 +83,25 @@ function References(props: Props): React.JSX.Element {
       {refs.conflict && (
         <p role="alert" className="flex shrink-0 items-center gap-2 px-4 py-2 text-[12px]">
           <span className="flex-1">{t.refsConflict}</span>
-          <button type="button" className="btn h-7" onClick={() => void refs.load()}>
+          {/* The banner goes with its buttons, so the focus stays on this page. */}
+          <button
+            type="button"
+            className="btn h-7"
+            onClick={() => {
+              section.current?.focus()
+              void refs.load()
+            }}
+          >
             {t.reload}
           </button>
-          <button type="button" className="btn h-7" onClick={refs.keepMine}>
+          <button
+            type="button"
+            className="btn h-7"
+            onClick={() => {
+              section.current?.focus()
+              refs.keepMine()
+            }}
+          >
             {t.keepMine}
           </button>
         </p>
