@@ -50,10 +50,14 @@ function Select<T extends string>(props: Props<T>): React.JSX.Element {
     }
     const closeNow = (): void => setActive(-1)
     window.addEventListener('pointerdown', close, true)
+    // The list is placed once: a wheel scrolling something else would leave it behind its button.
+    // Not `scroll`, which also fires when the button is scrolled into view just before it opens.
+    window.addEventListener('wheel', close, { capture: true, passive: true })
     window.addEventListener('resize', closeNow)
     window.addEventListener('blur', closeNow)
     return () => {
       window.removeEventListener('pointerdown', close, true)
+      window.removeEventListener('wheel', close, { capture: true })
       window.removeEventListener('resize', closeNow)
       window.removeEventListener('blur', closeNow)
     }

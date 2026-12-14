@@ -92,6 +92,12 @@ test('Given an open book, the writer changes its writing language and English fo
 
   const font = section.getByRole('combobox', { name: 'Font for English text' })
   await expect(font).toHaveText('Lora')
+  // Scrolling the dialog would leave the open list behind its button, so the wheel closes it.
+  await font.click()
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await page.mouse.move(500, 200)
+  await page.mouse.wheel(0, -100)
+  await expect(page.getByRole('listbox')).toBeHidden()
   await font.click()
   await page.getByRole('option', { name: 'Noto Nastaliq Urdu' }).click()
   await expect(font).toHaveText('Noto Nastaliq Urdu')
