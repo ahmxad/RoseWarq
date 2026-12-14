@@ -435,7 +435,7 @@ function App(): React.JSX.Element {
       setView('editor')
       setCardEdit(null)
       await loadPlan()
-      await refs.load()
+      await refs.load(opened.scenes)
       setRefPage({ kind: 'character' })
       setOpenCount((count) => count + 1)
       session.current.clear()

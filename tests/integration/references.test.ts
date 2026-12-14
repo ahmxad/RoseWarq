@@ -30,7 +30,7 @@ describe('Given a book', () => {
     expect(await readdir(root)).toEqual(['book.json', 'chapters'])
   })
 
-  it('keeps references and their links after a reorder, without touching the book', async () => {
+  it('keeps references and their links, also to a scene not in the book (dormant), after a reorder, without touching the book', async () => {
     const root = await tempDir()
     await createTestBook(root, { chapters: [{}, {}] })
     const book = await readFile(join(root, 'book.json'), 'utf8')
