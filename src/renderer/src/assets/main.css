@@ -821,6 +821,26 @@ body,
   background-color: color-mix(in srgb, var(--ink) 38%, transparent);
 }
 
+/* What a click acts on shows a pointer; text that can be typed in keeps the I-beam. Menus keep
+   the arrow, as system menus do. No specificity: a control's own cursor wins. Navigator rows are
+   not text to select. */
+:where(
+  button,
+  summary,
+  [role='treeitem'],
+  [role='tab'],
+  [role='option'],
+  label:has(> input[type='radio'])
+):where(:not(:disabled, [aria-disabled='true'], .titlebar-menu)) {
+  cursor: pointer;
+}
+.tree-row {
+  user-select: none;
+}
+.tree-row input {
+  cursor: text;
+}
+
 /* One visible focus ring for every control. */
 :focus-visible {
   outline: 2px solid var(--accent);
