@@ -1,0 +1,185 @@
+/* Colors copied from the app's themes (src/renderer/src/assets/main.css). */
+:root {
+  color-scheme: light;
+  --canvas: #ecebe5;
+  --surface: #faf9f5;
+  --ink: #252822;
+  --ink-muted: #5f635b;
+  --border: #ddded6;
+  --accent: #336b62;
+  --accent-soft: #e4efeb;
+}
+[data-theme='sepia'] {
+  --canvas: #e9e0d0;
+  --surface: #f8f1e3;
+  --ink: #302a21;
+  --ink-muted: #65594a;
+  --border: #ded2be;
+  --accent: #3d675c;
+  --accent-soft: #e5ece2;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #171b1a;
+  --surface: #202624;
+  --ink: #e9eee9;
+  --ink-muted: #a9b2ac;
+  --border: #343d38;
+  --accent: #82b7a9;
+  --accent-soft: #263c36;
+}
+[data-theme='blush'] {
+  --canvas: #f3eaee;
+  --surface: #fcf8f9;
+  --ink: #3a2c33;
+  --ink-muted: #6e5a64;
+  --border: #e4d3da;
+  --accent: #8f5068;
+  --accent-soft: #f3e4ea;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+  color: var(--ink);
+  font:
+    16px/1.6 system-ui,
+    'Segoe UI',
+    'Noto Sans',
+    sans-serif;
+}
+a {
+  color: var(--accent);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+header,
+main,
+footer {
+  width: 100%;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: auto;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+nav {
+  display: flex;
+  gap: 1rem;
+}
+nav a {
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+nav a:hover,
+nav a[aria-current='page'] {
+  color: var(--ink);
+}
+select {
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.2rem 0.4rem;
+}
+
+main {
+  flex: 1;
+  padding-top: 1.5rem;
+  padding-bottom: 2rem;
+}
+h1 {
+  font-size: 2rem;
+  line-height: 1.25;
+  margin: 0 0 0.75rem;
+}
+h2 {
+  font-size: 1.125rem;
+  margin: 0 0 0.5rem;
+}
+p {
+  margin: 0 0 1rem;
+}
+.muted {
+  color: var(--ink-muted);
+}
+.hero {
+  text-align: center;
+  padding-top: 3rem;
+}
+.lead {
+  font-size: 1.125rem;
+  color: var(--ink-muted);
+  max-width: 32rem;
+  margin: 0 auto 1.75rem;
+}
+.button {
+  display: inline-block;
+  padding: 0.55rem 1.1rem;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+  text-decoration: none;
+}
+.button.soft {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 0.75rem;
+}
+.card .button {
+  margin: 0 0.5rem 0.5rem 0;
+}
+.card p:last-child {
+  margin-bottom: 0;
+}
+.small {
+  font-size: 0.875rem;
+}
+code {
+  overflow-wrap: anywhere;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  padding-bottom: 1.25rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
