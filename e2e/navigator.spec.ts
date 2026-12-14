@@ -665,7 +665,8 @@ test('Given a scene and a reference to delete, the app asks in its own dialog, C
   // What goes, and how it comes back; Cancel has the focus, so Enter keeps the scene.
   await ask()
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
-  await expect(dialog).toContainText('صبح')
+  // The scene, and its chapter.
+  await expect(dialog.locator('bdi')).toHaveText(['صبح', 'گاؤں'])
   await expect(dialog).toContainText(
     /its \d+ words leave the chapter, with its links to 1 reference\./
   )
@@ -704,7 +705,7 @@ test('Given a scene and a reference to delete, the app asks in its own dialog, C
   await remove.click()
   const sure = urdu.getByRole('dialog', { name: 'حوالہ حذف کریں؟' })
   await expect(sure.getByRole('button', { name: 'منسوخ' })).toBeFocused()
-  await expect(sure).toContainText('Karim')
+  await expect(sure.locator('bdi')).toHaveText(['Karim', 'کردار'])
   await expect(sure).toContainText('1 باب یا منظر سے الگ ہو جائے گا')
   await expect(sure).toContainText('یہ واپس نہیں ہو سکتا')
   expect(await sure.evaluate((el) => getComputedStyle(el).direction)).toBe('rtl')
