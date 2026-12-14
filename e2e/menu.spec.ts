@@ -149,8 +149,9 @@ test.describe('Application menu', () => {
     await editor(page).click()
     await page.keyboard.type('پہلا منظر')
     await clickMenu(app, 'insert.sceneBreak')
-    await page.keyboard.type('Second scene')
+    // The menu click reaches the renderer over IPC: typing before the break lands would race it.
     await expect(editor(page).locator('hr')).toHaveCount(1)
+    await page.keyboard.type('Second scene')
     const text = await savedChapter(folder, 1, 'Second scene')
     expect(text).toMatch(/پہلا منظر\n\n---\n\n<!-- rw lang=en dir=ltr -->\nSecond scene\n$/)
   })
