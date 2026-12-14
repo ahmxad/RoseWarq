@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
 import type { Transaction } from '@tiptap/pm/state'
 import { type Editor as TipTap, useEditorState } from '@tiptap/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
 import { newSceneId, type Place, placeOf, scenesIn } from '../../shared/scenes'
@@ -141,19 +141,19 @@ function App(): React.JSX.Element {
   const [preview, setPreview] = useState(0)
   // The open chapter's word count, from the editor.
   const [words, setWords] = useState(0)
-  // The scene the caret is in, with its words, for the navigator and the status bar.
-  const caret = useEditorState({
-    editor,
-    selector: ({ editor: e }) => {
-      const span = e && sceneAt(e.state.doc, e.state.selection.from)
-      if (!e || !span) return undefined
-      return {
-        id: span.id,
-        words: countWords(e.state.doc.textBetween(span.pos, span.end, '\n', ' '))
-      }
-    },
-    equalityFn: (a, b) => a?.id === b?.id && a?.words === b?.words
-  })
+  // The scene the caret is in, for the navigator and the status bar.
+  const caret =
+    useEditorState({
+      editor,
+      selector: ({ editor: e }) => e && sceneAt(e.state.doc, e.state.selection.from)?.id
+    }) ?? undefined
+  // The open chapter as last counted, after a pause in typing; the caret scene's words come from it,
+  // so typing never counts (and never renders the whole app) on each word.
+  const [counted, setCounted] = useState<Node | null>(null)
+  const sceneWords = useMemo(() => {
+    const span = caret ? counted && scenesOf(counted).find((s) => s.id === caret) : undefined
+    return span ? countWords(counted!.textBetween(span.pos, span.end, '\n', ' ')) : 0
+  }, [counted, caret])
   // Where a compile lays out its pages, and where pages go while they print.
   const composeHost = useRef<HTMLDivElement>(null)
   const printView = useRef<HTMLDivElement>(null)
@@ -802,8 +802,9 @@ function App(): React.JSX.Element {
     )
   }
 
-  const onWords = (id: number, count: number): void => {
+  const onWords = (id: number, count: number, doc: Node): void => {
     setWords(count)
+    setCounted(doc)
     record(session.current, id, count)
     setSessionWords(net(session.current))
   }
@@ -970,7 +971,7 @@ function App(): React.JSX.Element {
   // The scene a command names ("chapter:scene"), else the one the caret is in.
   const scenePlace = (arg: unknown): Required<Place> | undefined => {
     const place =
-      typeof arg === 'string' ? placeOf(arg) : chapter && { id: chapter.id, scene: caret?.id }
+      typeof arg === 'string' ? placeOf(arg) : chapter && { id: chapter.id, scene: caret }
     if (!place?.scene || !library?.scenes[place.id]?.some((s) => s.id === place.scene)) return
     return place as Required<Place>
   }
@@ -1328,7 +1329,7 @@ function App(): React.JSX.Element {
                     view === 'corkboard'
                       ? t.corkboard
                       : caret && chapter
-                        ? `${chapterName} › ${sceneName({ id: chapter.id, scene: caret.id })}`
+                        ? `${chapterName} › ${sceneName({ id: chapter.id, scene: caret })}`
                         : chapterName,
                   binderOpen,
                   corkboard: view === 'corkboard',
@@ -1375,7 +1376,7 @@ function App(): React.JSX.Element {
                   chapters={book.chapters}
                   titles={library.titles}
                   scenes={library.scenes}
-                  active={chapter ? { id: chapter.id, scene: caret?.id } : undefined}
+                  active={chapter ? { id: chapter.id, scene: caret } : undefined}
                   renaming={renaming}
                   onRenamed={renamed}
                   onOpen={openPlace}
@@ -1526,7 +1527,7 @@ function App(): React.JSX.Element {
                       readOnly={chapter.locked || conflict}
                       autofocus={chapter.autofocus}
                       onChange={onChange}
-                      onWords={(count) => onWords(chapter.id, count)}
+                      onWords={(count, doc) => onWords(chapter.id, count, doc)}
                       focus={focus}
                       onEditor={onEditor}
                       onFormat={setFormat}
@@ -1547,8 +1548,8 @@ function App(): React.JSX.Element {
                     scene={
                       caret && chapter
                         ? {
-                            name: sceneName({ id: chapter.id, scene: caret.id }),
-                            words: caret.words
+                            name: sceneName({ id: chapter.id, scene: caret }),
+                            words: sceneWords
                           }
                         : undefined
                     }
@@ -1640,9 +1641,9 @@ function App(): React.JSX.Element {
                     <Links
                       refs={refs}
                       chapter={chapter.id}
-                      scene={caret?.id}
+                      scene={caret}
                       chapterName={chapterName}
-                      sceneName={caret ? sceneName({ id: chapter.id, scene: caret.id }) : undefined}
+                      sceneName={caret ? sceneName({ id: chapter.id, scene: caret }) : undefined}
                       onShow={showReferences}
                     />
                   )}
