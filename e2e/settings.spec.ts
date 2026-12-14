@@ -113,3 +113,27 @@ test('Given an open book, the writer changes its writing language and English fo
     'Noto Nastaliq Urdu'
   )
 })
+
+test('Given the Blush theme chosen, it is kept after a restart and the window opens in its colors', async ({
+  launch,
+  work,
+  profile
+}) => {
+  await createTestBook(work)
+  const first = await launch(`--book=${work}`)
+  await expect(editor(first.page)).toBeVisible()
+  await first.page.keyboard.press('ControlOrMeta+Comma')
+  await first.page.getByRole('dialog', { name: 'Settings' }).getByText('Blush').click()
+  await expect(first.page.locator('html')).toHaveAttribute('data-theme', 'blush')
+  await expect
+    .poll(async () => JSON.parse(await readFile(join(profile, 'settings.json'), 'utf8')).theme)
+    .toBe('blush')
+  await first.app.close()
+
+  const { app, page } = await launch(`--book=${work}`)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'blush')
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(243, 234, 238)')
+  expect(
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor())
+  ).toMatch(/^#(ff)?f3eaee$/i)
+})
