@@ -603,6 +603,33 @@ test('Given a scene with links, deleting it hides its links at once and Undo, Re
   await expect.poll(linksOf).toEqual({ amina: [], river: [{ chapter: 1 }], tea: [] })
 })
 
+test('Given an Urdu scene name, the status bar shows the scene count after the name in either interface', async ({
+  launch,
+  profile,
+  work
+}) => {
+  await storyBook(work)
+  for (const uiLang of ['en', 'ur'] as const) {
+    await writeFile(join(profile, 'settings.json'), JSON.stringify({ uiLang }))
+    const { app, page } = await launch(`--book=${work}`)
+    const scene = page.locator('.statusbar bdi', { hasText: 'صبح' })
+    await expect(scene).toBeVisible()
+    // The name, and the count after it: left of it in English, right of it in Urdu.
+    const boxes = await scene.evaluate((name) => {
+      const count = document.createRange()
+      count.selectNodeContents(name.parentElement!)
+      count.setStartAfter(name)
+      const { left, right } = name.getBoundingClientRect()
+      const after = count.getBoundingClientRect()
+      return { name: [left, right], count: [after.left, after.right], text: count.toString() }
+    })
+    expect(boxes.text).toMatch(uiLang === 'en' ? /^: \d+ words$/ : /^: \S+ الفاظ$/)
+    if (uiLang === 'en') expect(boxes.count[0]).toBeGreaterThanOrEqual(boxes.name[1] - 1)
+    else expect(boxes.count[1]).toBeLessThanOrEqual(boxes.name[0] + 1)
+    await app.close()
+  }
+})
+
 // A book with scenes and references, for the screenshots and the automated accessibility checks.
 async function storyBook(work: string): Promise<void> {
   const scenes = (...parts: [string, string, string][]): string =>
