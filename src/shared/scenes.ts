@@ -75,6 +75,8 @@ export interface Place {
   scene?: string
 }
 
+export const placeKey = ({ id, scene }: Place): string => (scene ? `${id}:${scene}` : String(id))
+
 export const placeOf = (key: string): Place => {
   const [id, scene] = key.split(':')
   return { id: Number(id), ...(scene ? { scene } : {}) }

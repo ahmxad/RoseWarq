@@ -1,12 +1,10 @@
 import { useState } from 'react'
-import { type Place, placeOf } from '../../../shared/scenes'
+import { type Place, placeKey, placeOf } from '../../../shared/scenes'
 import type { SceneInfo } from '../../../shared/types'
 import { useStrings } from '../strings'
 import Icon from '../ui/Icon'
 import Resizer from '../ui/Resizer'
 import Tree, { type TreeItem } from '../ui/Tree'
-
-const placeKey = ({ id, scene }: Place): string => (scene ? `${id}:${scene}` : String(id))
 
 interface Props {
   chapters: number[]

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { type Reference, type ReferenceKind } from '../../../shared/references'
-import type { Place } from '../../../shared/scenes'
+import { type Place, placeKey } from '../../../shared/scenes'
 import type { Book } from '../../../shared/types'
 import type { Saver } from '../book/saver'
 import { NoteFile } from '../inspector/Notes'
@@ -227,7 +227,7 @@ function Profile(props: Props & { reference: Reference }): React.JSX.Element {
       {links.length ? (
         <ul className="flex flex-col">
           {links.map(({ link, label }) => (
-            <li key={`${link.chapter}:${link.scene ?? ''}`}>
+            <li key={placeKey({ id: link.chapter, scene: link.scene })}>
               <button
                 type="button"
                 className="flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-start text-[13px] hover:bg-hover"

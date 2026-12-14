@@ -1,6 +1,6 @@
 // References: characters, locations and notes, linked to chapters and scenes by id
 // (docs/adr/0004). The index is notes/references.json; each one's notes are a note file.
-import { isSceneId } from './scenes'
+import { isSceneId, placeKey } from './scenes'
 import type { SceneInfo } from './types'
 
 export const referenceKinds = ['character', 'location', 'note'] as const
@@ -32,7 +32,7 @@ const LIMITS = { references: 5000, name: 200, aliases: 50, links: 5000 }
 const isText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.length <= max
 
-const linkKey = ({ chapter, scene }: Link): string => `${chapter}:${scene ?? ''}`
+const linkKey = ({ chapter, scene }: Link): string => placeKey({ id: chapter, scene })
 
 function isLink(value: unknown): value is Link {
   if (typeof value !== 'object' || value === null) return false
