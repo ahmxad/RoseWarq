@@ -51,6 +51,26 @@
   --warning: #85560a;
   --danger: #9b1c13;
 }
+:root[data-theme='blush'],
+[data-preview='blush'] {
+  /* Sepia's calm with a rose tint: dusty-rose accent, darkened from #b77d91 to read as text. */
+  --canvas: #f3eaee;
+  --surface: #fcf8f9;
+  --sidebar: #f7f0f3;
+  --elevated: #fffcfd;
+  --ink: #3a2c33;
+  --ink-muted: #6e5a64;
+  --ink-faint: #a08e97;
+  --border: #e4d3da;
+  --border-subtle: #ecdfe4;
+  --hover: #efe3e8;
+  --accent: #8f5068;
+  --accent-soft: #f3e4ea;
+  --success: #3f6b45;
+  --warning: #83560e;
+  --danger: #a3243a;
+  --shadow: 0 1px 2px rgb(73 40 55 / 0.06), 0 8px 24px rgb(73 40 55 / 0.1);
+}
 :root[data-theme='dark'],
 [data-preview='dark'] {
   color-scheme: dark;
