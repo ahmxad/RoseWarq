@@ -186,6 +186,7 @@ prints the median. Compare only runs on the same machine, with the same build ty
 | After the Compile Studio, same machine, median of 3 (182 274 274 / 287 287 289; book in `/tmp`) | 118.3 MiB | 95.7 MiB | 274 MiB | 287 MiB |
 | After the Book Navigator, scenes and references, same machine, median of 3 (246 245 271 / 288 289 288; book in `/tmp`) | 118.3 MiB | 95.7 MiB | 246 MiB | 288 MiB |
 | After the stabilization work, alternating with `67c2c13`, both builds and the book in `/tmp`, median of 3 (267 267 268 / 283 284 280; `67c2c13`: 268 267 265 / 280 284 276) | 118.3 MiB | 95.7 MiB | 267 MiB | 283 MiB |
+| After the UI refinement (toolbar rows, Blush), app run from `/home`, book in `/tmp`, median of 3 (270 283 283 / 298 296 293) | 118.4 MiB | 95.7 MiB | 283 MiB | 296 MiB |
 
 A 155,000-word book of 200 chapters with 8 scenes each (`make-test-book.mjs <folder> 160000 200 8`)
 measures 300 MiB (301 300 299).
