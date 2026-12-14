@@ -29,6 +29,7 @@
     "verify": "npm run format:check && npm run typecheck && npm run lint && npm test",
     "test:coverage": "vitest run --project unit --project integration --project contract --project security --coverage",
     "test:e2e": "electron-vite build && playwright test --project e2e",
+    "test:e2e:headless": "scripts/e2e-headless.sh",
     "test:smoke": "electron-vite build && playwright test --project e2e --grep @smoke",
     "test:performance": "electron-vite build && playwright test --project perf",
     "test:ci": "npm run test:coverage && npm run test:e2e",
