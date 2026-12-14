@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { groups } from '../../shared/commands'
 import { strings } from './strings'
 
 describe('strings', () => {
+  it('names each menu in Urdu apart from the others and from a scene', () => {
+    const menus = Object.values(groups).map((group) => group.ur)
+    expect(new Set(menus).size).toBe(menus.length)
+    expect(menus).not.toContain(strings.ur.sceneWord)
+  })
+
   it('has every label in Urdu that it has in English, of the same kind', () => {
     const { en, ur } = strings
     expect(Object.keys(ur).sort()).toEqual(Object.keys(en).sort())

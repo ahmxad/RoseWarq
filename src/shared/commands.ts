@@ -5,7 +5,7 @@ import type { UiLang } from './settings'
 export const groups = {
   file: { en: '&File', ur: 'فائل' },
   edit: { en: '&Edit', ur: 'ترمیم' },
-  view: { en: '&View', ur: 'منظر' },
+  view: { en: '&View', ur: 'دیکھیں' },
   insert: { en: '&Insert', ur: 'داخل کریں' },
   format: { en: 'F&ormat', ur: 'فارمیٹ' },
   book: { en: '&Book', ur: 'کتاب' },
