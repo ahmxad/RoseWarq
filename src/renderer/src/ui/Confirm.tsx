@@ -4,8 +4,9 @@ import Dialog from './Dialog'
 interface Props {
   open: boolean
   title: string
-  // What is deleted, shown apart from the sentences around it.
+  // What is deleted, shown apart from the sentences around it, and where or what it is.
   name: string
+  detail?: string
   confirm: string
   onConfirm: () => void
   // Also on Escape and a click outside.
@@ -20,8 +21,9 @@ function Confirm(props: Props): React.JSX.Element {
   return (
     <Dialog open={props.open} title={props.title} onClose={props.onCancel}>
       <div className="grid gap-3 text-[14px] leading-relaxed">
-        <p className="rounded-[6px] bg-canvas px-3 py-2 font-semibold break-words">
-          <bdi>{props.name}</bdi>
+        <p className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-[6px] bg-canvas px-3 py-2 break-words">
+          <bdi className="font-semibold">{props.name}</bdi>
+          {props.detail && <bdi className="text-[13px] text-ink-muted">{props.detail}</bdi>}
         </p>
         {props.children}
         <div className="flex flex-wrap justify-end gap-2 pt-2">

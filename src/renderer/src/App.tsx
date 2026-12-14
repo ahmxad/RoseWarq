@@ -142,7 +142,7 @@ function App(): React.JSX.Element {
   // A scene or reference waiting for the writer to confirm its deletion.
   const [confirming, setConfirming] = useState<
     | { kind: 'scene'; place: Required<Place>; words: number; links: number }
-    | { kind: 'reference'; id: string; name: string; links: number }
+    | { kind: 'reference'; id: string; name: string; type: ReferenceKind; links: number }
     | null
   >(null)
   // A scene command waiting for its chapter's editor (the chapter is being opened).
@@ -874,7 +874,10 @@ function App(): React.JSX.Element {
 
   const askRemoveReference = (id: string): void => {
     const gone = refs.file.references.find((each) => each.id === id)
-    if (gone) setConfirming({ kind: 'reference', id, name: gone.name, links: gone.links.length })
+    if (gone) {
+      const { name, kind: type, links } = gone
+      setConfirming({ kind: 'reference', id, name, type, links: links.length })
+    }
   }
 
   const removeReference = async (id: string): Promise<void> => {
@@ -1734,6 +1737,14 @@ function App(): React.JSX.Element {
               : confirming?.kind === 'reference'
                 ? confirming.name
                 : ''
+          }
+          detail={
+            confirming?.kind === 'scene'
+              ? library?.titles[confirming.place.id] ||
+                t.chapter((book?.chapters.indexOf(confirming.place.id) ?? 0) + 1)
+              : confirming?.kind === 'reference'
+                ? t.refKinds[confirming.type].one
+                : undefined
           }
           confirm={t.confirmDelete}
           onConfirm={confirmDelete}
