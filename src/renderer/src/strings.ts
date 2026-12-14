@@ -79,8 +79,11 @@ const en = {
   refEmpty: 'Nothing here yet.',
   refNoMatch: 'Nothing matches.',
   refDelete: 'Delete',
-  deleteReference: (name: string): string =>
-    `Delete “${name}” and its notes? This cannot be undone.`,
+  deleteRefTitle: 'Delete reference?',
+  deleteRefExplain: (links: number): string =>
+    links
+      ? `Its notes are deleted, and it is unlinked from ${links} ${links === 1 ? 'chapter or scene' : 'chapters and scenes'}. This cannot be undone.`
+      : 'Its notes are deleted. This cannot be undone.',
   refsUnreadable: (text: string): string => `References cannot be changed: ${text}`,
   refsConflict: 'Another program changed the references on disk.',
   addReference: 'Add reference',
@@ -90,8 +93,13 @@ const en = {
   moreActions: 'More actions',
   finalPreview: 'Final Preview',
   finalPreviewHint: 'See the finished book in the Compile Studio',
-  deleteScene: (name: string, words: number): string =>
-    `Delete “${name}” and its ${words} ${words === 1 ? 'word' : 'words'}? Edit › Undo brings it back.`,
+  deleteSceneTitle: 'Delete scene?',
+  deleteSceneExplain: (words: number, links: number): string =>
+    `The scene and its ${words} ${words === 1 ? 'word' : 'words'} leave the chapter` +
+    (links ? `, with its links to ${links} ${links === 1 ? 'reference' : 'references'}.` : '.'),
+  deleteSceneRestore:
+    'Edit › Undo brings it back, with its text and links, while the book is open. After the book is closed, only a snapshot of the chapter can bring back its text, without its links.',
+  confirmDelete: 'Delete',
   chapterTitle: (n: number): string => `Chapter ${n} title`,
   chapterCount: (n: number): string => `${n} ${n === 1 ? 'chapter' : 'chapters'}`,
   moveUp: 'Move chapter up',
@@ -650,7 +658,11 @@ const ur: Strings = {
   refEmpty: 'ابھی یہاں کچھ نہیں۔',
   refNoMatch: 'کچھ نہیں ملا۔',
   refDelete: 'حذف کریں',
-  deleteReference: (name) => `«${name}» اور اس کے نوٹس حذف کریں؟ یہ واپس نہیں ہو سکتا۔`,
+  deleteRefTitle: 'حوالہ حذف کریں؟',
+  deleteRefExplain: (links) =>
+    links
+      ? `اس کے نوٹس حذف ہو جائیں گے، اور یہ ${links} ${links === 1 ? 'باب یا منظر' : 'ابواب اور مناظر'} سے الگ ہو جائے گا۔ یہ واپس نہیں ہو سکتا۔`
+      : 'اس کے نوٹس حذف ہو جائیں گے۔ یہ واپس نہیں ہو سکتا۔',
   refsUnreadable: (text) => `حوالہ جات بدلے نہیں جا سکتے: ${text}`,
   refsConflict: 'کسی اور پروگرام نے ڈسک پر حوالہ جات بدل دیے۔',
   addReference: 'حوالہ جوڑیں',
@@ -660,8 +672,13 @@ const ur: Strings = {
   moreActions: 'مزید',
   finalPreview: 'حتمی جائزہ',
   finalPreviewHint: 'مکمل کتاب ترتیبِ کتاب میں دیکھیں',
-  deleteScene: (name, words) =>
-    `«${name}» اور اس کے ${words} ${words === 1 ? 'لفظ' : 'الفاظ'} حذف کریں؟ ترمیم › واپس کریں سے یہ لوٹ آئے گا۔`,
+  deleteSceneTitle: 'منظر حذف کریں؟',
+  deleteSceneExplain: (words, links) =>
+    `منظر اور اس کے ${words} ${words === 1 ? 'لفظ' : 'الفاظ'} باب سے نکل جائیں گے` +
+    (links ? `، ${links} ${links === 1 ? 'حوالے' : 'حوالوں'} سے اس کے ربط سمیت۔` : '۔'),
+  deleteSceneRestore:
+    'جب تک کتاب کھلی ہے، ترمیم › واپس کریں سے یہ اپنے متن اور ربط سمیت لوٹ آئے گا۔ کتاب بند ہونے کے بعد صرف باب کا محفوظ نسخہ اس کا متن واپس لا سکتا ہے، ربط نہیں۔',
+  confirmDelete: 'حذف کریں',
   chapterTitle: (n) => `باب ${n} کا عنوان`,
   chapterCount: (n) => `${n} ${n === 1 ? 'باب' : 'ابواب'}`,
   moveUp: 'باب اوپر لے جائیں',
