@@ -146,6 +146,35 @@ describe('scenes in the editor', () => {
     expect(clearSelection(inside)).toBeNull()
   })
 
+  it('clears a selection across scenes when an input method starts composing, as one Undo step', () => {
+    const start = scenesPlugin().props.handleDOMEvents!.compositionstart!
+    const state = stateOf(scene('a'), para('12'), scene('b'), para('34'))
+    const across = state.apply(
+      state.tr.setSelection(TextSelection.create(state.doc, 3, state.doc.content.size - 2))
+    )
+    const sent: Transaction[] = []
+    const order: string[] = []
+    // A stand-in for the view: its state, what it dispatches, and ProseMirror's composition hooks.
+    const view = (current: EditorState): object => ({
+      state: current,
+      dispatch: (tr: Transaction) => sent.push(tr) && order.push('dispatch'),
+      domObserver: { flush: () => order.push('flush') },
+      input: { compositionID: 7 }
+    })
+    const call = (current: EditorState): boolean | void =>
+      start.call(undefined as never, view(current) as never, new Event('compositionstart') as never)
+    // The browser composes as usual (false), into the cleared text; the dividers stay.
+    expect(call(across)).toBe(false)
+    expect(order).toEqual(['flush', 'dispatch'])
+    expect(shape(apply(across, sent[0]).doc)).toEqual(['#a:', '1', '#b:', '4'])
+    // Tagged with the composition, so history joins the clear and the typed text.
+    expect(sent[0].getMeta('composition')).toBe(7)
+    // A selection inside one scene, or none, is left to the editor.
+    call(state.apply(state.tr.setSelection(TextSelection.create(state.doc, 2, 4))))
+    call(state)
+    expect(sent).toHaveLength(1)
+  })
+
   it('never pastes a scene divider', () => {
     const props = scenesPlugin().props
     const pasted = new Slice(
