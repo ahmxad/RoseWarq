@@ -19,6 +19,7 @@ import {
   isCommandId,
   label
 } from '../shared/commands'
+import { isSceneId, placeKey, placeOf } from '../shared/scenes'
 import { themes, type UiLang, uiLangs } from '../shared/settings'
 import type { MenuChoice, MenuNode, MenuState } from '../shared/types'
 import { readBook } from './bookFiles'
@@ -549,11 +550,15 @@ export function registerMenuHandlers(platform: NodeJS.Platform = process.platfor
         return
       }
       const chapters = state.choices['navigate.goto']?.items.map((c) => c.value) ?? []
-      const scene = typeof id === 'string' ? /^(\d+):[a-z0-9]{1,16}$/.exec(id) : null
+      const place = typeof id === 'string' ? placeOf(id) : undefined
       const known =
         kind === 'editor' ||
         (kind === 'chapter' && chapters.includes(id as number)) ||
-        (kind === 'scene' && scene !== null && chapters.includes(Number(scene[1]))) ||
+        (kind === 'scene' &&
+          place !== undefined &&
+          isSceneId(place.scene) &&
+          placeKey(place) === id &&
+          chapters.includes(place.id)) ||
         (kind === 'reference' && typeof id === 'string' && /^[a-z0-9]{1,16}$/.test(id))
       if (!known) throw new Error('Unknown context menu')
       const template = contextTemplate(state, kind, id as number | string, send, at)

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { isSceneId, joinScenes, newSceneId, placeOf, scenesIn, splitScenes } from './scenes'
+import {
+  isSceneId,
+  joinScenes,
+  newSceneId,
+  placeKey,
+  placeOf,
+  scenesIn,
+  splitScenes
+} from './scenes'
 
 describe('scene markers', () => {
   it('reads a body without markers as a plain chapter, unchanged', () => {
@@ -73,5 +81,13 @@ describe('scene markers', () => {
     expect(scenesIn(file)).toEqual([{ id: 'abc', title: 'T' }])
     expect(placeOf('3:abc')).toEqual({ id: 3, scene: 'abc' })
     expect(placeOf('3')).toEqual({ id: 3 })
+  })
+
+  it('writes a place as menus and commands name it, and reads it back', () => {
+    expect(placeKey({ id: 3, scene: 'abc' })).toBe('3:abc')
+    expect(placeKey({ id: 3 })).toBe('3')
+    for (const place of [{ id: 12, scene: 'k3f9a2b1' }, { id: 1 }]) {
+      expect(placeOf(placeKey(place))).toEqual(place)
+    }
   })
 })

@@ -5,7 +5,7 @@ import { type Editor as TipTap, useEditorState } from '@tiptap/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import languages from '../../shared/languages.json'
-import { newSceneId, type Place, placeOf, scenesIn } from '../../shared/scenes'
+import { newSceneId, type Place, placeKey, placeOf, scenesIn } from '../../shared/scenes'
 import type { Reference, ReferenceKind } from '../../shared/references'
 import {
   defaults,
@@ -1007,7 +1007,7 @@ function App(): React.JSX.Element {
         newSceneId(),
         after ?? sceneAt(state.doc, state.selection.from)?.id
       )
-      if (tr) setRenaming((fresh.current = `${id}:${scene}`))
+      if (tr) setRenaming((fresh.current = placeKey({ id, scene })))
       return tr
     })
   }
@@ -1037,7 +1037,7 @@ function App(): React.JSX.Element {
 
   // The title typed in the navigator; a new scene then gets the caret.
   const renamed = (place: Place, title: string | null): void => {
-    const key = place.scene ? `${place.id}:${place.scene}` : String(place.id)
+    const key = placeKey(place)
     if (renaming !== key) return
     setRenaming(null)
     if (!place.scene) {
@@ -1231,7 +1231,7 @@ function App(): React.JSX.Element {
         if (!place) return
         setFocus(false)
         setBinderOpen(true)
-        withChapter(place.id, () => setRenaming(`${place.id}:${place.scene}`))
+        withChapter(place.id, () => setRenaming(placeKey(place)))
       },
       enabled: writable && caret !== undefined
     },
@@ -1402,7 +1402,7 @@ function App(): React.JSX.Element {
                   onOpen={openPlace}
                   onStartRename={(place) =>
                     place.scene
-                      ? runCommand(actions, 'scene.rename', `${place.id}:${place.scene}`)
+                      ? runCommand(actions, 'scene.rename', placeKey(place))
                       : startRename(place.id)
                   }
                   onMove={(place, offset) =>
@@ -1410,7 +1410,7 @@ function App(): React.JSX.Element {
                       ? runCommand(
                           actions,
                           offset < 0 ? 'scene.moveUp' : 'scene.moveDown',
-                          `${place.id}:${place.scene}`
+                          placeKey(place)
                         )
                       : moveChapter(place.id, offset)
                   }
@@ -1420,7 +1420,7 @@ function App(): React.JSX.Element {
                     void (place.scene
                       ? contextMenu(
                           'scene',
-                          `${place.id}:${place.scene}`,
+                          placeKey(place),
                           at,
                           keyboard,
                           undefined,
