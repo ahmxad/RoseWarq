@@ -852,6 +852,8 @@ test('Given a book with scenes and references, the navigator and its pages in En
   profile,
   work
 }, testInfo) => {
+  // Eight launches, each checked by axe.
+  test.setTimeout(120_000)
   await storyBook(work)
   const looks = [
     ['light', 'en'],
@@ -859,7 +861,9 @@ test('Given a book with scenes and references, the navigator and its pages in En
     ['sepia', 'en'],
     ['sepia', 'ur'],
     ['dark', 'en'],
-    ['dark', 'ur']
+    ['dark', 'ur'],
+    ['blush', 'en'],
+    ['blush', 'ur']
   ] as const
   for (const [theme, uiLang] of looks) {
     await writeFile(join(profile, 'settings.json'), JSON.stringify({ theme, uiLang }))

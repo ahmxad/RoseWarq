@@ -35,7 +35,7 @@ test.describe('Accessibility @a11y', () => {
     const recent = [join(work, 'کتاب'), join(work, 'Rain'), join(work, 'Gone')]
     await createTestBook(recent[0])
     await createTestBook(recent[1], { lang: 'en', title: 'Rain' })
-    for (const theme of ['light', 'sepia', 'dark']) {
+    for (const theme of ['light', 'sepia', 'dark', 'blush']) {
       await writeFile(join(profile, 'settings.json'), JSON.stringify({ theme, recent }))
       const { app, page } = await launch()
       for (const lang of ['English', 'اردو']) {
@@ -58,15 +58,24 @@ test.describe('Accessibility @a11y', () => {
     await createTestBook(work, { chapters: [{ body: mixed }, { title: 'دوسرا' }] })
     const { page } = await launch(`--book=${work}`)
     await expect(editor(page)).toBeVisible()
-    for (const theme of ['Paper', 'Sepia', 'Midnight']) {
+    for (const theme of ['Paper', 'Sepia', 'Midnight', 'Blush']) {
       await page.keyboard.press('ControlOrMeta+Comma')
       const settings = page.getByRole('dialog', { name: 'Settings' })
       await settings.getByText(theme, { exact: true }).click()
       expect(await violations(page), `settings, ${theme}`).toEqual([])
+      // The book's font list, open over the dialog.
+      await settings.getByRole('combobox', { name: 'Font for English text' }).click()
+      await expect(page.getByRole('listbox')).toBeVisible()
+      expect(await violations(page), `settings font list, ${theme}`).toEqual([])
+      await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
       await expect(settings).toBeHidden()
 
       expect(await violations(page), `workspace, ${theme}`).toEqual([])
+      await page.getByRole('combobox', { name: 'Text style' }).click()
+      await expect(page.getByRole('listbox')).toBeVisible()
+      expect(await violations(page), `text style list, ${theme}`).toEqual([])
+      await page.keyboard.press('Escape')
       await page.keyboard.press('ControlOrMeta+Shift+H')
       await page.getByLabel('Search the book').fill('village')
       await expect(page.getByRole('list', { name: 'Search' }).getByRole('listitem')).toHaveCount(1)
@@ -195,7 +204,7 @@ test.describe('Accessibility @a11y', () => {
       })
     )
     for (const uiLang of ['en', 'ur']) {
-      for (const theme of ['light', 'sepia', 'dark']) {
+      for (const theme of ['light', 'sepia', 'dark', 'blush']) {
         await writeFile(join(profile, 'settings.json'), JSON.stringify({ theme, uiLang }))
         const { app, page } = await launch(`--book=${work}`)
         await expect(page.locator('.ProseMirror')).toBeVisible()
