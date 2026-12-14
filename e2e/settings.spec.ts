@@ -62,7 +62,12 @@ test('Given an open book, the writer changes its writing language and English fo
   const first = await launch(`--book=${work}`)
   const { page } = first
   await expect(editor(page).locator('p').first()).toHaveAttribute('dir', 'rtl')
-  // Book › Language and Typography… opens the Settings dialog at the book's section.
+  // Book › Language and Typography… opens the Settings dialog at the book's section, also when
+  // the window is too short to show the whole dialog.
+  await first.app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setContentSize(1000, 520)
+  )
+  await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(520)
   await first.app.evaluate(({ Menu }) =>
     Menu.getApplicationMenu()!
       .items.flatMap((group) => group.submenu?.items ?? [])
@@ -72,6 +77,7 @@ test('Given an open book, the writer changes its writing language and English fo
   const dialog = page.getByRole('dialog', { name: 'Settings' })
   const section = dialog.getByRole('region', { name: /This book/ })
   await expect(section).toContainText('کتاب')
+  await expect(section.getByRole('group', { name: 'Writing language' })).toBeInViewport()
   const language = section.getByRole('group', { name: 'Writing language' })
   await expect(language.getByRole('radio', { name: 'Urdu' })).toBeChecked()
   await language.getByText('English').click()
@@ -99,6 +105,7 @@ test('Given an open book, the writer changes its writing language and English fo
   await first.app.close()
 
   const second = await launch(`--book=${work}`)
+  await expect(editor(second.page)).toBeVisible()
   await second.page.keyboard.press('ControlOrMeta+Comma')
   const again = second.page.getByRole('dialog', { name: 'Settings' })
   await expect(again.getByRole('radio', { name: 'English', exact: true }).last()).toBeChecked()
