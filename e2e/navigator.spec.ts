@@ -474,6 +474,8 @@ test('Given references, the writer links them to a scene and a chapter, and the 
   await inspector.getByRole('button', { name: 'River' }).click()
   await expect(page.getByRole('banner')).toContainText('Opening › River')
   await rows.filter({ hasText: 'Later' }).click()
+  // Commands do nothing while a chapter opens, so the key waits until it has.
+  await expect(page.getByRole('banner')).toContainText('Later')
   await page.keyboard.press('ControlOrMeta+Shift+H')
   await page.getByLabel('Search the book').fill('walked')
   const result = page.getByRole('list', { name: 'Search' }).getByRole('listitem')
