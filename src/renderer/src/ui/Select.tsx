@@ -85,6 +85,8 @@ function Select<T extends string>(props: Props<T>): React.JSX.Element {
     const key = event.key
     const last = options.length - 1
     if (!open) {
+      // Each opening starts a new type-ahead.
+      typed.current = { text: '', at: 0 }
       if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(key)) setActive(selected)
       else if (key === 'Home' || key === 'End') setActive(key === 'Home' ? 0 : last)
       else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -94,6 +96,9 @@ function Select<T extends string>(props: Props<T>): React.JSX.Element {
       setActive(Math.min(last, Math.max(0, active + (key === 'ArrowDown' ? 1 : -1))))
     } else if (key === 'Home' || key === 'End') {
       setActive(key === 'Home' ? 0 : last)
+    } else if (key === ' ' && typed.current.text && Date.now() - typed.current.at < 500) {
+      // Inside a name being typed, a space is a letter.
+      setActive(find(key, active))
     } else if (key === 'Enter' || key === ' ') {
       choose(active)
     } else if (key === 'Escape') {

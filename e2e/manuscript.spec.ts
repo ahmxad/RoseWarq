@@ -197,6 +197,16 @@ test.describe('Text style drop-down', () => {
     expect(await lit()).toBe('Heading 1')
     await page.keyboard.press('h')
     expect(await lit()).toBe('Heading 2')
+    // Opened again, typing starts afresh; a space inside a typed name is part of it, not a choice.
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.type('heading 3')
+    await expect(list).toBeVisible()
+    expect(await lit()).toBe('Heading 3')
+    // Typed on the closed button, the name opens the list at its option.
+    await page.keyboard.press('Escape')
+    await page.keyboard.type('heading 2')
+    expect(await lit()).toBe('Heading 2')
     await page.keyboard.press('Enter')
     await expect(editor(page).locator('h2')).toHaveText('First line')
     await expect(editor(page)).toBeFocused()
