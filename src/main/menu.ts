@@ -341,14 +341,14 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
 }
 
 // The menu for a right click in the text, on chapter `id` in the navigator or the corkboard, on
-// scene `id` ("chapter:scene") or on reference `id` in the navigator. `at`: where the scene is in
+// scene `id` ("chapter:scene") or on reference `id` in the navigator. `position`: where the scene is in
 // its chapter, which only the page knows.
 export function contextTemplate(
   state: MenuState,
   kind: 'editor' | 'chapter' | 'scene' | 'reference',
   id: number | string | undefined,
   send: Send,
-  at?: unknown
+  position?: unknown
 ): Item[] {
   const { item, word, editRoles, direction } = builder(state, send)
   if (kind === 'editor') {
@@ -374,14 +374,14 @@ export function contextTemplate(
       enabled: state.enabled.includes('book.newChapter') && also,
       click: () => send({ id: command, arg: id })
     })
-  // An unknown `at` leaves both Move items on; the page ignores a move past either end.
+  // An unknown `position` leaves both Move items on; the page ignores a move past either end.
   if (kind === 'scene') {
     return [
       { ...on('navigate.goto'), label: word('openScene') },
       separator,
       on('scene.rename'),
-      on('scene.moveUp', at !== 'first' && at !== 'only'),
-      on('scene.moveDown', at !== 'last' && at !== 'only'),
+      on('scene.moveUp', position !== 'first' && position !== 'only'),
+      on('scene.moveDown', position !== 'last' && position !== 'only'),
       separator,
       on('book.newScene'),
       separator,
@@ -508,7 +508,7 @@ export function registerMenuHandlers(platform: NodeJS.Platform = process.platfor
   })
   ipc.handle(
     'menu:popup',
-    async (event, kind: unknown, id: unknown, x: unknown, y: unknown, at?: unknown) => {
+    async (event, kind: unknown, id: unknown, x: unknown, y: unknown, position?: unknown) => {
       const window = BrowserWindow.fromWebContents(event.sender) ?? undefined
       const send = commandSender(event.sender)
       if (kind === 'bar') {
@@ -562,7 +562,7 @@ export function registerMenuHandlers(platform: NodeJS.Platform = process.platfor
           chapters.includes(place.id)) ||
         (kind === 'reference' && isReferenceId(id))
       if (!known) throw new Error('Unknown context menu')
-      const template = contextTemplate(state, kind, id as number | string, send, at)
+      const template = contextTemplate(state, kind, id as number | string, send, position)
       if (!mac) {
         open = template
         return toNodes(template, platform)
