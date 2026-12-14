@@ -307,8 +307,12 @@ The IPC sender check follows Electron's security checklist. The page is the `fil
 - Scene breaks are the only way scenes appear in the compiled book (no titles, no setting).
 - Scene Move Earlier/Later in the context menu are always enabled; at the first or last scene they
   do nothing.
-- A selection across scene dividers loses its text, never the dividers, on Backspace, Delete, Cut
-  or typing; an input method's composition over such a selection is refused.
+- A selection across scene dividers loses its text, never the dividers, on Backspace, Delete, Cut,
+  typing or an input method's composition (the text goes when the composition starts, so a cancelled
+  composition leaves it cleared; one Undo brings it back). E2E drives the composition through
+  Chromium's IME path (CDP `Input.imeSetComposition`), not a real input method; through CDP, composing
+  into an empty paragraph doubles its first letter in any chapter, so real input methods are in the
+  UAT list.
 - Screenshots at 1280×720, 1366×768, 1920×1080, 1024 and 760 px wide are attached to the
   layout test for people to look at; they are not compared, as fonts render differently per OS.
 
@@ -364,6 +368,7 @@ reviewed by a native speaker.
 | Direction override sticks while typing | | | | | |
 | Caret and selection move as expected with the arrow keys in RTL | | | | | |
 | Urdu keyboard layout and IME: shortcuts still work | | | | | |
+| IME composition over a selection across scene dividers, and into an empty paragraph | | | | | |
 | **Persistence** | | | | | |
 | Add, rename and reorder chapters | | | | | |
 | Save, close, reopen: nothing lost | | | | | |

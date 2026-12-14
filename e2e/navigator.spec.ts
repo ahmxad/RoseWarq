@@ -134,6 +134,100 @@ test('Given an existing book, the writer splits a chapter into scenes, names, mo
   await expect(editor(page).locator('.scene-divider')).toHaveCount(2)
 })
 
+test('Given a selection across scene dividers, an input method composes over it in Urdu and English and the dividers stay', async ({
+  launch,
+  work
+}) => {
+  const body = [
+    '<!-- rw scene id=aaa title="Morning" -->',
+    'صبح ہوئی۔',
+    '<!-- rw scene id=bbb title="River" -->',
+    'Amina walked to the river.',
+    '<!-- rw scene id=ccc title="Night" -->',
+    'رات آئی۔'
+  ].join('\n\n')
+  await createTestBook(work, { title: 'IME', chapters: [{ title: 'Opening', body }] })
+  const launched = await launch(`--book=${work}`)
+  const { page } = launched
+  const text = editor(page)
+  const dividers = text.locator('.scene-divider')
+  // Chromium's own input method path (as an IME drives it), not synthetic DOM events.
+  const cdp = await page.context().newCDPSession(page)
+  const compose = async (...steps: string[]): Promise<void> => {
+    for (const step of steps) {
+      await cdp.send('Input.imeSetComposition', {
+        text: step,
+        selectionStart: step.length,
+        selectionEnd: step.length
+      })
+    }
+  }
+  const commit = (value: string): Promise<unknown> => cdp.send('Input.insertText', { text: value })
+  // From inside the first scene's text to the end: two dividers inside the selection.
+  const selectAcross = async (): Promise<void> => {
+    await text.getByText('صبح ہوئی').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('ControlOrMeta+Shift+End')
+  }
+  const paragraphs = text.locator('p')
+
+  await selectAcross()
+  await compose('س', 'سل', 'سلا', 'سلام')
+  await expect(dividers).toHaveText(['Morning', 'River', 'Night'])
+  await commit('سلام')
+  await expect(dividers).toHaveText(['Morning', 'River', 'Night'])
+  await expect(paragraphs).toHaveText(['صبح ہوئی۔سلام', '', ''])
+  let saved = await savedChapter(work, 1, 'سلام')
+  expect(saved.match(/صبح ہوئی۔سلام/g)).toHaveLength(1)
+  expect(saved).toMatch(/id=aaa[\s\S]*id=bbb[\s\S]*id=ccc/)
+  expect(saved).not.toContain('Amina')
+
+  // One Undo brings the selected text back, Redo the composed word.
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(paragraphs).toHaveText(['صبح ہوئی۔', 'Amina walked to the river.', 'رات آئی۔'])
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(paragraphs).toHaveText(['صبح ہوئی۔سلام', '', ''])
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(paragraphs).toHaveText(['صبح ہوئی۔', 'Amina walked to the river.', 'رات آئی۔'])
+
+  // English and mixed text, from the end of one scene's text over the next one's, by Shift+click.
+  // (Not from a paragraph's start: composing into an empty paragraph through CDP doubles the first
+  // letter in any chapter, with scenes or without; real input methods are checked by hand.)
+  await text.getByText('Amina walked').click()
+  await page.keyboard.press('End')
+  await text.getByText('رات آئی').click({ modifiers: ['Shift'] })
+  await compose('h', 'he', 'hello')
+  await commit('hello دنیا')
+  await expect(dividers).toHaveText(['Morning', 'River', 'Night'])
+  await expect(paragraphs).toHaveText(['صبح ہوئی۔', 'Amina walked to the river.hello دنیا', ''])
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(paragraphs).toHaveText(['صبح ہوئی۔', 'Amina walked to the river.', 'رات آئی۔'])
+
+  // Cancelled: nothing is typed, the selected text goes as with Delete, and Undo brings it back.
+  await selectAcross()
+  await compose('س', 'سل')
+  await compose('')
+  await expect(dividers).toHaveText(['Morning', 'River', 'Night'])
+  await expect(paragraphs).toHaveText(['صبح ہوئی۔', '', ''])
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(paragraphs).toHaveText(['صبح ہوئی۔', 'Amina walked to the river.', 'رات آئی۔'])
+
+  // Kept across a restart.
+  await selectAcross()
+  await compose('شام')
+  await commit('شام')
+  saved = await savedChapter(work, 1, 'شام')
+  await launched.app.close()
+  const again = await launch(`--book=${work}`)
+  await expect(editor(again.page).locator('p').first()).toHaveText('صبح ہوئی۔شام')
+  await expect(editor(again.page).locator('.scene-divider')).toHaveText([
+    'Morning',
+    'River',
+    'Night'
+  ])
+  expect(await readFile(join(work, 'chapters', '0001.md'), 'utf8')).toBe(saved)
+})
+
 test('Given a book with scenes, Final Preview shows the finished pages with scene breaks and no scene titles', async ({
   launch,
   work
