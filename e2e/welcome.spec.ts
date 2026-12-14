@@ -117,11 +117,16 @@ test.describe('New book', () => {
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
     await page.getByRole('radiogroup').getByText('English', { exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr')
+    // The preview shows each script in the font the new book gets.
+    const previewFont = (lang: string): Promise<string> =>
+      form.locator(`p[lang=${lang}]`).evaluate((line) => getComputedStyle(line).fontFamily)
+    const preview = { en: await previewFont('en'), ur: await previewFont('ur') }
     const folder = await createBook(launched, work, { title: 'Default', lang: 'Urdu' })
-    expect(JSON.parse(await readFile(join(folder, 'book.json'), 'utf8'))).toMatchObject({
-      lang: 'ur',
-      dir: 'rtl',
-      font: 'Lora Variable'
+    const book = JSON.parse(await readFile(join(folder, 'book.json'), 'utf8'))
+    expect(book).toMatchObject({ lang: 'ur', dir: 'rtl', font: 'Lora Variable' })
+    expect(preview).toEqual({
+      en: `"${book.font}", "Noto Nastaliq Urdu"`,
+      ur: '"Noto Nastaliq Urdu"'
     })
     expect(await readFile(join(folder, 'chapters', '0001.md'), 'utf8')).toContain('lang: ur')
   })

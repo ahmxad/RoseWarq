@@ -185,19 +185,22 @@ function Welcome(props: Props): React.JSX.Element {
 
             <div className="grid gap-1.5">
               <p className="label">{t.preview}</p>
-              {/* The book's two scripts as they will look, in the default English font. */}
+              {/* The book's two scripts as they will look: the fonts a new book gets (--font-ur
+                  and --font-en, set by App from languages.json). */}
               <div aria-hidden="true" className="rounded-[8px] bg-canvas/60 px-5 py-2.5">
                 <p
                   lang="ur"
                   dir="rtl"
-                  className="font-['Noto_Nastaliq_Urdu'] text-[21px] leading-[2.1]"
+                  className="text-[21px] leading-[2.1]"
+                  style={{ fontFamily: 'var(--font-ur)' }}
                 >
                   شام کو سب برگد کے نیچے بیٹھ کر کہانیاں سناتے۔
                 </p>
                 <p
                   lang="en"
                   dir="ltr"
-                  className="font-['Lora_Variable','Noto_Nastaliq_Urdu'] text-[17px] leading-[1.8]"
+                  className="text-[17px] leading-[1.8]"
+                  style={{ fontFamily: 'var(--font-en), var(--font-ur)' }}
                 >
                   In the evening they sat under the old tree and told stories.
                 </p>
