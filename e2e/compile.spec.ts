@@ -239,6 +239,30 @@ test.describe('Compile Studio', () => {
     expect(errors).toEqual([])
   })
 
+  test('Given any interface theme, the Final Preview pages stay black on white and the book files are untouched', async ({
+    launch,
+    profile,
+    work
+  }) => {
+    await riverBook(work)
+    const files = async (): Promise<string[]> =>
+      Promise.all(['book.json', 'chapters/0001.md'].map((f) => readFile(join(work, f), 'utf8')))
+    const before = await files()
+    const compile = await savedCompile(work)
+    for (const theme of ['light', 'sepia', 'dark', 'blush']) {
+      await writeFile(join(profile, 'settings.json'), JSON.stringify({ theme }))
+      const launched = await launch(`--book=${work}`)
+      await openStudio(launched)
+      await tab(launched, 'Preview')
+      const page = launched.page.locator('.preview-page > .book-page').first()
+      await expect(page).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+      await expect(page).toHaveCSS('color', 'rgb(0, 0, 0)')
+      await launched.app.close()
+    }
+    expect(await files()).toEqual(before)
+    expect(await savedCompile(work)).toBe(compile)
+  })
+
   test('Given the Studio, when the page size changes, then the preview follows and the setting survives leaving the Studio and a restart', async ({
     launch,
     work
