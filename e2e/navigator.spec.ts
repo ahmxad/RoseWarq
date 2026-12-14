@@ -1,6 +1,6 @@
 // The book navigator: chapters with their scenes, references, and Final Preview. Screenshots are
 // attached and saved in the test's output folder for people to look at, not compared.
-import { mkdir, readdir, readFile, writeFile } from 'fs/promises'
+import { mkdir, readdir, readFile, utimes, writeFile } from 'fs/promises'
 import { join } from 'path'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page, TestInfo } from '@playwright/test'
@@ -587,14 +587,63 @@ test('Given a scene with links, deleting it hides its links at once and Undo, Re
   const restored = await savedChapter(work, 1, 'Amina walked')
   expect(restored).toMatch(/id=aaa[\s\S]*id=bbb title="River" -->\n\nAmina walked[\s\S]*id=ccc/)
 
-  // Redo deletes it again, Undo brings it back again.
+  // Redo deletes it again.
   await editor(page).click()
   await page.keyboard.press('ControlOrMeta+Shift+z')
   await expect(rows()).toHaveText(['Opening', 'Morning', 'Night'])
   await expect(chapter().getByRole('listitem')).toHaveText([/The river/, /Tea/])
+
+  // Another program changes the references while the links are dormant: Keep mine writes them
+  // back, and Reload keeps them, dormant, from the other program's file.
+  const otherProgram = async (name: string): Promise<void> => {
+    const theirs = JSON.parse(await readFile(file, 'utf8'))
+    theirs.references.push({ id: name, kind: 'note', name, aliases: [], links: [] })
+    await writeFile(file, JSON.stringify(theirs))
+    await utimes(file, new Date(), new Date(Date.now() + 5000))
+  }
+  const conflict = page.getByRole('alert').filter({ hasText: 'Another program changed' })
+  const editAmina = async (alias: string): Promise<void> => {
+    await navigator(page).getByRole('treeitem', { name: 'Characters' }).click()
+    await page
+      .getByRole('list', { name: 'Characters' })
+      .getByRole('button', { name: /Amina/ })
+      .click()
+    await page.getByLabel('Other names').fill(alias)
+    await expect(conflict).toBeVisible()
+  }
+  await otherProgram('ink')
+  await editAmina('Ami')
+  await conflict.getByRole('button', { name: 'Keep mine' }).click()
+  await expect(conflict).toBeHidden()
+  await expect.poll(linksOf).toMatchObject({ amina: [{ chapter: 1, scene: 'bbb' }] })
+  await otherProgram('paper')
+  await editAmina('Amu')
+  await conflict.getByRole('button', { name: 'Reload from disk' }).click()
+  await expect(conflict).toBeHidden()
+  await expect(page.getByLabel('Other names')).toHaveValue('Ami')
+  await page.getByLabel('Other names').focus()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+
+  // Undo brings it back again, with its links in the Inspector and on the profile.
+  await editor(page).click()
   await page.keyboard.press('ControlOrMeta+z')
   await expect(rows()).toHaveText(['Opening', 'Morning', 'River', 'Night'])
   await savedChapter(work, 1, 'Amina walked')
+  await editor(page).getByText('Amina walked').click()
+  await expect(inspector().getByRole('region', { name: 'River' }).getByRole('listitem')).toHaveText(
+    [/Amina/, /The river/]
+  )
+  await navigator(page).getByRole('treeitem', { name: 'Characters' }).click()
+  await page
+    .getByRole('list', { name: 'Characters' })
+    .getByRole('button', { name: /Amina/ })
+    .click()
+  await expect(page.getByRole('main').getByRole('button', { name: /River/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  // Keep mine wrote over the other program's "ink"; Reload took its "paper".
+  expect(Object.keys(await linksOf())).toEqual(['amina', 'river', 'tea', 'paper'])
   await first.app.close()
 
   // After a restart the scene and its links are there.
@@ -621,7 +670,7 @@ test('Given a scene with links, deleting it hides its links at once and Undo, Re
   await editor(page).getByText('Stars came out').click()
   await expect(chapter().getByRole('listitem')).toHaveText([/The river/, /Tea/])
   await chapter().getByRole('button', { name: 'Unlink Tea' }).click()
-  await expect.poll(linksOf).toEqual({ amina: [], river: [{ chapter: 1 }], tea: [] })
+  await expect.poll(linksOf).toEqual({ amina: [], river: [{ chapter: 1 }], tea: [], paper: [] })
 })
 
 test('Given an Urdu scene name, the status bar shows the scene count after the name in either interface', async ({

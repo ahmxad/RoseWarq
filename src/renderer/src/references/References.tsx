@@ -167,6 +167,14 @@ function Profile(props: Props & { reference: Reference }): React.JSX.Element {
     if (name.trim() !== reference.name) setName(reference.name)
   }
   const [aliases, setAliases] = useState(reference.aliases.join('، '))
+  // Changed elsewhere (reloaded from disk): the field follows, unless it already says the same.
+  const [seenAliases, setSeenAliases] = useState(reference.aliases)
+  if (reference.aliases !== seenAliases) {
+    setSeenAliases(reference.aliases)
+    if (aliasesOf(aliases).join('\n') !== reference.aliases.join('\n')) {
+      setAliases(reference.aliases.join('، '))
+    }
+  }
   const readOnly = refs.error !== ''
   const update = (change: Partial<Reference>, now: boolean): void =>
     refs.change(
