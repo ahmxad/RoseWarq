@@ -56,7 +56,12 @@ describe('references', () => {
       { ...file, references: [{ ...amina, links: [{ chapter: '1' }] }] },
       { ...file, references: [{ ...amina, links: [{ chapter: 1, scene: 'A B' }] }] },
       { ...file, references: [{ ...amina, links: [{ chapter: 1 }, { chapter: 1 }] }] },
-      { formatVersion: 1, references: {} }
+      { formatVersion: 1, references: {} },
+      // Not objects where objects belong: a damaged file, never a crash.
+      { ...file, references: [{ ...amina, links: [null] }] },
+      { ...file, references: [amina, 'river'] },
+      null,
+      'references'
     ]
     for (const each of variants) expect(isReferences(each)).toBe(false)
   })
