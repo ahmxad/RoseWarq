@@ -339,12 +339,14 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
 }
 
 // The menu for a right click in the text, on chapter `id` in the navigator or the corkboard, on
-// scene `id` ("chapter:scene") or on reference `id` in the navigator.
+// scene `id` ("chapter:scene") or on reference `id` in the navigator. `at`: where the scene is in
+// its chapter, which only the page knows.
 export function contextTemplate(
   state: MenuState,
   kind: 'editor' | 'chapter' | 'scene' | 'reference',
   id: number | string | undefined,
-  send: Send
+  send: Send,
+  at?: unknown
 ): Item[] {
   const { item, word, editRoles, direction } = builder(state, send)
   if (kind === 'editor') {
@@ -370,15 +372,14 @@ export function contextTemplate(
       enabled: state.enabled.includes('book.newChapter') && also,
       click: () => send({ id: command, arg: id })
     })
-  // shortcut: a scene's Move items are always on (main does not know the scene order); the page
-  // ignores a move past either end.
+  // An unknown `at` leaves both Move items on; the page ignores a move past either end.
   if (kind === 'scene') {
     return [
       { ...on('navigate.goto'), label: word('openScene') },
       separator,
       on('scene.rename'),
-      on('scene.moveUp'),
-      on('scene.moveDown'),
+      on('scene.moveUp', at !== 'first' && at !== 'only'),
+      on('scene.moveDown', at !== 'last' && at !== 'only'),
       separator,
       on('book.newScene'),
       separator,
@@ -503,64 +504,67 @@ export function registerMenuHandlers(platform: NodeJS.Platform = process.platfor
     // After each rebuild, which puts the bar back; hidden later, it would resize the page.
     if (!mac) window?.setMenuBarVisibility(false)
   })
-  ipc.handle('menu:popup', async (event, kind: unknown, id: unknown, x: unknown, y: unknown) => {
-    const window = BrowserWindow.fromWebContents(event.sender) ?? undefined
-    const send = commandSender(event.sender)
-    if (kind === 'bar') {
-      // A title bar button: its group of the menu bar ('all' for every group), below the button.
-      const template = menuTemplate(state, mac, send)
-      const index = Object.keys(groups).indexOf(id as string)
-      const submenu =
-        id === 'all' ? template : index >= 0 && template[index + (mac ? 1 : 0)].submenu
-      const at = (value: unknown): number =>
-        typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.round(value)) : NaN
-      if (!Array.isArray(submenu) || Number.isNaN(at(x)) || Number.isNaN(at(y))) {
-        throw new Error('Unknown menu')
+  ipc.handle(
+    'menu:popup',
+    async (event, kind: unknown, id: unknown, x: unknown, y: unknown, at?: unknown) => {
+      const window = BrowserWindow.fromWebContents(event.sender) ?? undefined
+      const send = commandSender(event.sender)
+      if (kind === 'bar') {
+        // A title bar button: its group of the menu bar ('all' for every group), below the button.
+        const template = menuTemplate(state, mac, send)
+        const index = Object.keys(groups).indexOf(id as string)
+        const submenu =
+          id === 'all' ? template : index >= 0 && template[index + (mac ? 1 : 0)].submenu
+        const at = (value: unknown): number =>
+          typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.round(value)) : NaN
+        if (!Array.isArray(submenu) || Number.isNaN(at(x)) || Number.isNaN(at(y))) {
+          throw new Error('Unknown menu')
+        }
+        if (!mac) {
+          open = submenu
+          return toNodes(submenu, platform)
+        }
+        Menu.buildFromTemplate(submenu).popup({ window, x: at(x), y: at(y) })
+        return
       }
-      if (!mac) {
-        open = submenu
-        return toNodes(submenu, platform)
+      if (kind === 'recent') {
+        if (typeof id !== 'string' || !(await getSettings()).recent.includes(id)) {
+          throw new Error('Unknown context menu')
+        }
+        const book = await readBook(id).then(
+          () => true,
+          () => false
+        )
+        const template = recentTemplate(state, id, { found: existsSync(id), book }, send)
+        if (!mac) {
+          open = template
+          return toNodes(template, platform)
+        }
+        // Under the button that opened it.
+        const at = (value: unknown): number | undefined =>
+          typeof value === 'number' && Number.isFinite(value)
+            ? Math.max(0, Math.round(value))
+            : undefined
+        Menu.buildFromTemplate(template).popup({ window, x: at(x), y: at(y) })
+        return
       }
-      Menu.buildFromTemplate(submenu).popup({ window, x: at(x), y: at(y) })
-      return
-    }
-    if (kind === 'recent') {
-      if (typeof id !== 'string' || !(await getSettings()).recent.includes(id)) {
-        throw new Error('Unknown context menu')
-      }
-      const book = await readBook(id).then(
-        () => true,
-        () => false
-      )
-      const template = recentTemplate(state, id, { found: existsSync(id), book }, send)
+      const chapters = state.choices['navigate.goto']?.items.map((c) => c.value) ?? []
+      const scene = typeof id === 'string' ? /^(\d+):[a-z0-9]{1,16}$/.exec(id) : null
+      const known =
+        kind === 'editor' ||
+        (kind === 'chapter' && chapters.includes(id as number)) ||
+        (kind === 'scene' && scene !== null && chapters.includes(Number(scene[1]))) ||
+        (kind === 'reference' && typeof id === 'string' && /^[a-z0-9]{1,16}$/.test(id))
+      if (!known) throw new Error('Unknown context menu')
+      const template = contextTemplate(state, kind, id as number | string, send, at)
       if (!mac) {
         open = template
         return toNodes(template, platform)
       }
-      // Under the button that opened it.
-      const at = (value: unknown): number | undefined =>
-        typeof value === 'number' && Number.isFinite(value)
-          ? Math.max(0, Math.round(value))
-          : undefined
-      Menu.buildFromTemplate(template).popup({ window, x: at(x), y: at(y) })
+      Menu.buildFromTemplate(template).popup({ window })
       return
     }
-    const chapters = state.choices['navigate.goto']?.items.map((c) => c.value) ?? []
-    const scene = typeof id === 'string' ? /^(\d+):[a-z0-9]{1,16}$/.exec(id) : null
-    const known =
-      kind === 'editor' ||
-      (kind === 'chapter' && chapters.includes(id as number)) ||
-      (kind === 'scene' && scene !== null && chapters.includes(Number(scene[1]))) ||
-      (kind === 'reference' && typeof id === 'string' && /^[a-z0-9]{1,16}$/.test(id))
-    if (!known) throw new Error('Unknown context menu')
-    const template = contextTemplate(state, kind, id as number | string, send)
-    if (!mac) {
-      open = template
-      return toNodes(template, platform)
-    }
-    Menu.buildFromTemplate(template).popup({ window })
-    return
-  })
+  )
   // A pick in the page's menu: `path` is the item's index in the menu, then in each submenu.
   ipc.handle('menu:click', (event, path: unknown) => {
     const items = open
