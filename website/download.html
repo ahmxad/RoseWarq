@@ -57,10 +57,28 @@
           href="https://github.com/ahmxad/RoseWarq/releases/download/v1.0.0-beta.2/rosewarq_1.0.0-beta.2_amd64.deb"
           >deb</a
         >
-        <p class="small muted">
-          AppImage: allow it to run as a program in its Properties. The deb installs with a
-          double-click.
-        </p>
+        <details>
+          <summary>How to install</summary>
+          <p><strong>AppImage</strong> (any Linux)</p>
+          <ol>
+            <li>Download the AppImage.</li>
+            <li>
+              Right-click it, open Properties, and allow it to run as a program. Or run
+              <code>chmod +x rosewarq-1.0.0-beta.2.AppImage</code> in a terminal.
+            </li>
+            <li>Double-click it to open RoseWarq.</li>
+          </ol>
+          <p><strong>deb</strong> (Ubuntu, Debian, Linux Mint)</p>
+          <ol>
+            <li>Download the deb.</li>
+            <li>
+              Double-click it and choose Install. Or run
+              <code>sudo apt install ./rosewarq_1.0.0-beta.2_amd64.deb</code> in the folder you
+              downloaded it to.
+            </li>
+            <li>Open RoseWarq from your app menu.</li>
+          </ol>
+        </details>
       </section>
       <section class="card">
         <h2>Windows</h2>
@@ -69,9 +87,14 @@
           href="https://github.com/ahmxad/RoseWarq/releases/download/v1.0.0-beta.2/rosewarq-1.0.0-beta.2-setup.exe"
           >Installer</a
         >
-        <p class="small muted">
-          If you see “Windows protected your PC”, click More info, then Run anyway.
-        </p>
+        <details>
+          <summary>How to install</summary>
+          <ol>
+            <li>Download the installer and double-click it.</li>
+            <li>If you see “Windows protected your PC”, click More info, then Run anyway.</li>
+            <li>When it finishes, open RoseWarq from the Start menu or the desktop shortcut.</li>
+          </ol>
+        </details>
       </section>
       <section class="card">
         <h2>macOS</h2>
@@ -85,11 +108,24 @@
           href="https://github.com/ahmxad/RoseWarq/releases/download/v1.0.0-beta.2/rosewarq-1.0.0-beta.2-x64.dmg"
           >Intel</a
         >
-        <p class="small muted">
-          When macOS stops it, open System Settings → Privacy &amp; Security and click Open Anyway.
-          If it says the app is damaged, run
-          <code>xattr -d com.apple.quarantine /Applications/RoseWarq.app</code> in Terminal.
-        </p>
+        <details>
+          <summary>How to install</summary>
+          <ol>
+            <li>
+              Pick your Mac's chip: Apple menu → About This Mac shows it. Apple M1 or later is Apple
+              Silicon; Intel is Intel.
+            </li>
+            <li>Open the downloaded file and drag RoseWarq into the Applications folder.</li>
+            <li>
+              Open RoseWarq. When macOS stops it, open System Settings → Privacy &amp; Security and
+              click Open Anyway.
+            </li>
+            <li>
+              If macOS says the app is damaged, run
+              <code>xattr -d com.apple.quarantine /Applications/RoseWarq.app</code> in Terminal.
+            </li>
+          </ol>
+        </details>
       </section>
     </main>
     <footer>
