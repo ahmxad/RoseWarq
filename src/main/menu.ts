@@ -375,14 +375,14 @@ export function contextTemplate(
       enabled: state.enabled.includes('book.newChapter') && also,
       click: () => send({ id: command, arg: id })
     })
-  // An unknown `position` leaves both Move items on; the page ignores a move past either end.
+  // An unknown `position` turns both Move items off: neither move is known to be possible.
   if (kind === 'scene') {
     return [
       { ...on('navigate.goto'), label: word('openScene') },
       separator,
       on('scene.rename'),
-      on('scene.moveUp', position !== 'first' && position !== 'only'),
-      on('scene.moveDown', position !== 'last' && position !== 'only'),
+      on('scene.moveUp', position === 'middle' || position === 'last'),
+      on('scene.moveDown', position === 'middle' || position === 'first'),
       separator,
       on('book.newScene'),
       separator,
