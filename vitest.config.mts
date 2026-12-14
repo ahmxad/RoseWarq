@@ -1,6 +1,8 @@
+import tailwindcss from '@tailwindcss/vite'
+import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
 
-// One runner, five groups. `npm test` runs all but stress, which is on demand and nightly.
+// One runner, six groups. `npm test` runs all but stress, which is on demand and nightly.
 export default defineConfig({
   test: {
     // Tests never share a temporary folder or a module's state.
@@ -28,7 +30,27 @@ export default defineConfig({
       }
     },
     projects: [
-      { extends: true, test: { name: 'unit', include: ['src/**/*.test.ts'] } },
+      {
+        extends: true,
+        test: { name: 'unit', include: ['src/**/*.test.ts'], exclude: ['src/**/*.dom.test.ts'] }
+      },
+      // Code that measures laid-out text (the compile's pages, menus, editor views), in headless
+      // Chromium with the app's CSS and fonts. Needs `npx playwright install chromium` once.
+      {
+        extends: true,
+        plugins: [tailwindcss()],
+        test: {
+          name: 'dom',
+          include: ['src/**/*.dom.test.ts'],
+          setupFiles: ['tests/support/dom.ts'],
+          browser: {
+            enabled: true,
+            provider: playwright(),
+            headless: true,
+            instances: [{ browser: 'chromium' }]
+          }
+        }
+      },
       { extends: true, test: { name: 'integration', include: ['tests/integration/**/*.test.ts'] } },
       { extends: true, test: { name: 'contract', include: ['tests/contract/**/*.test.ts'] } },
       { extends: true, test: { name: 'security', include: ['tests/security/**/*.test.ts'] } },
