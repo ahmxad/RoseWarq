@@ -8,6 +8,7 @@ platform-only failure cannot reach a release unnoticed. The writer's files come 
 | Layer | Where | Runner | What it proves |
 |---|---|---|---|
 | Unit | `src/**/*.test.ts`, next to the code | Vitest `unit` | Pure logic: direction, word count, search folding, Markdown, front matter, settings, autosave queue. Includes the original `bookFiles.test.ts` (real temp folders). |
+| DOM | `src/**/*.dom.test.ts`, next to the code | Vitest `dom` (headless Chromium) | Code that measures laid-out text, with the app's CSS and fonts: the compile's page flow (cuts, two lines a page, headings kept with their text, lists numbered on, Urdu), composing pages (matter, contents, frames, warnings) and menu placement and focus. |
 | Integration | `tests/integration/` | Vitest `integration` | Main-process modules on real temp folders and a real SQLite index, through their IPC handlers: book lifecycle, atomic saves under injected disk failures, settings files, search index, export writes, removing a recent book and moving a book to the Trash. |
 | Contract | `tests/contract/` | Vitest `contract` | Promises that must not change by accident: `book.json` v1, chapter files and the `<!-- rw lang=xx dir=… -->` marker (a golden book compared byte for byte), the preload API equal to main's IPC handlers, DOCX and EPUB contents. |
 | Security | `tests/security/` | Vitest `security` | Hostile paths and symlinks, hostile IPC arguments, odd Unicode and malformed files, and the config lines (fuses, CSP, sandbox) that must stay. |
@@ -35,15 +36,23 @@ Rules for new tests:
   or for an element. The one exception proves that a navigation does *not* happen.
 - Every test gets its own temp folders and app profile; never a real userData or book folder.
 - A confirmed bug gets a test that fails before the fix, in the fix's own commit.
+- Paths: tests compare book-relative paths with forward slashes on every OS (`readdir` gives
+  Windows' backslashes there: split on `path.sep` and join with `/`). Main never lists a book
+  recursively; its own paths stay native.
+- Wait for what the writer would see before the next step, never a timer. Commands do nothing while
+  a chapter or book opens (`busy`), so after a click that opens one, wait for the banner to show it
+  before pressing a shortcut. Measure a menu's box after its opening animation (`settled()` in
+  `e2e/fixtures.ts`).
 
 ## Commands
 
 | Command | Runs | Needs a build |
 |---|---|---|
-| `npm test` | unit + integration + contract + security, 449 tests (about 15 s) | no |
-| `npm run test:unit` / `test:integration` / `test:contract` | one Vitest group | no |
+| `npm test` | unit + dom + integration + contract + security, 492 tests (about 25 s) | no |
+| `npm run test:unit` / `test:dom` / `test:integration` / `test:contract` | one Vitest group | no |
 | `npm run test:coverage` | `npm test` with V8 coverage → `coverage/` (text, HTML, LCOV); fails under the thresholds | no |
-| `npm run test:e2e` | every E2E test except performance, 110 tests (about 5 min) | builds `out/` |
+| `npm run test:e2e` | every E2E test except performance, 112 tests (about 9 min), windows on the desktop | builds `out/` |
+| `npm run test:e2e:headless` | the same on a virtual display (Xvfb), Linux; extra arguments go to Playwright | builds `out/` |
 | `npm run test:smoke` | E2E `@smoke` only | builds `out/` |
 | `npm run test:security` | Vitest security + E2E `@security` | builds `out/` |
 | `npm run test:accessibility` | E2E `@a11y` | builds `out/` |
@@ -56,17 +65,37 @@ Rules for new tests:
 Sanity check after changing one subsystem: `npm test -- direction` (or `markdown`, `searchText`,
 `saver`, `export`): Vitest runs only files whose path contains the word.
 
-On Linux without a desktop, prefix E2E commands with `xvfb-run -a`. On Ubuntu 24.04 Electron's
-sandbox also needs `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+The `dom` tests need Playwright's Chromium once: `npx playwright install chromium` (about 130 MiB,
+in `~/.cache/ms-playwright`; CI installs it in the `test` job). It is a test tool only; the app
+never uses it.
+
+On Ubuntu 24.04 Electron's sandbox also needs
+`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+
+### Headless E2E
+
+`npm run test:e2e:headless` (`scripts/e2e-headless.sh`) runs the E2E tests on Xvfb at 2560×1600, so
+no test window shows on the desktop or takes its keyboard. A key typed elsewhere during a run used to
+land in a test's field as a stray letter. It needs `xvfb-run`
+(Fedora: `sudo dnf install xorg-x11-server-Xvfb`; Debian and Ubuntu: `sudo apt-get install xvfb`)
+and stops with that message when it is missing; it never falls back to showing windows. Traces and
+failure screenshots go to `test-results/` as in `test:e2e`. CI's `e2e` job runs it too.
+
+- Plain `xvfb-run` is not enough in a Wayland session: Electron still opens its windows on the
+  desktop's compositor. The script unsets `WAYLAND_DISPLAY` and sets `XDG_SESSION_TYPE=x11`.
+- The screen must be larger than the largest window a test asks for (1920×1080 in
+  `layout.spec.ts`); Xvfb's default (640×480) is far too small, so the script asks for 2560×1600.
+- Chromium's own headless platform (`--ozone-platform=headless`) needs no package, but Electron 45
+  crashes there on a window with a title bar overlay, which RoseWarq's is.
 
 ### Where each suite runs
 
 | | Local | CI (each PR and push to main) | Nightly | Release (tag `v*`) |
 |---|---|---|---|---|
 | format, typecheck, lint | `verify` | `quality` | | yes |
-| Vitest unit…security | `npm test` | `test` on Linux, Windows, macOS; coverage on Linux | | 3 OSes |
+| Vitest unit, dom…security | `npm test` | `test` on Linux, Windows, macOS; coverage on Linux | | 3 OSes |
 | npm audit | | `security` (high and above), dependency review on PRs | `audit` (any level) | |
-| E2E | `test:e2e` | `e2e`, Linux | `e2e`, 3 OSes | |
+| E2E | `test:e2e`, `test:e2e:headless` | `e2e`, Linux (`test:e2e:headless`) | `e2e`, 3 OSes | |
 | Smoke | `test:smoke` | `smoke`, Windows and macOS | (in E2E) | 3 OSes |
 | Packaged app (fonts, licenses, IPC, stays up) | `scripts/check-package.sh` | `package`, Linux unpacked | `package`, all installers | all installers + Linux launch check |
 | EPUBCheck 5.4.0 | by hand | | `epubcheck` | |
@@ -132,13 +161,14 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 ## Coverage
 
 Measured by `npm run test:coverage` over `src/**`, without the React components, `src/main/index.ts`
-(window wiring) and type declarations. Coverage is a diagnostic: a gap is a question, not a reason
+(window wiring) and type declarations. The `dom` tests count too: V8 measures them in Chromium and
+Vitest merges them into the same report. Coverage is a diagnostic: a gap is a question, not a reason
 for an empty assertion.
 
 Two different things are called coverage here, and they do not add up:
 
 - **Code coverage** (the percentages below) comes only from Vitest: V8 counts the lines and branches
-  the unit, integration, contract and security tests run. Nothing else feeds it.
+  the unit, dom, integration, contract and security tests run. Nothing else feeds it.
 - **Behavioural coverage** comes from the Playwright E2E tests: they prove workflows in the real
   app (the components, `index.ts`, the editor plugin, IPC from the real page) but are **not
   instrumented**, so they add nothing to the percentages. "E2E covers it" below means a workflow test
@@ -154,18 +184,32 @@ Two different things are called coverage here, and they do not add up:
 | After M13, snapshots and import (291 tests) | 93.8 % | 87.5 % |
 | Before the stabilization milestone, at `67c2c13` (440 tests) | 80.6 % | 80.5 % |
 | After the stabilization milestone (448 tests) | 80.6 % | 80.7 % |
+| After M14, CI recovery (492 tests) | 94.9 % | 90.6 % |
 
-Since M13 the global thresholds are not met, and `npm run test:coverage` fails at `67c2c13` as it
-does now: the Compile Studio's `compose.ts` and `flow.ts` (0 %, run only by E2E `compile.spec.ts`),
-`useReferences.ts` and `ui/menus.ts` (page hooks, run by E2E) came without unit tests, and
-`src/shared/references.ts` misses 3 of 48 branches. The thresholds were left as they are.
+From the Compile Studio until M14 the global thresholds were not met. CI at `1794062` failed
+`test (ubuntu-latest)` with 80.12 % statements, 79.84 % branches, 80.56 % functions and 80.25 %
+lines, and `src/shared/*.ts` at 98.95 / 98.68. The Compile Studio's `compose.ts` and `flow.ts` (0 %)
+measure laid-out text, which Node cannot. `useReferences.ts` and `ui/menus.ts` had no unit tests, and
+`src/shared/references.ts` missed 3 branches. M14 left the thresholds as they were and added
+tests: the `dom` project for the layout code, `references/store.ts` (the save queue, moved out of its
+hook), nested labels in `strings.ts` and the missing branches. It now measures 94.94 % statements,
+90.57 % branches, 92.94 % functions and 95.8 % lines, with `src/shared/*.ts` at 100 %. Writing those
+tests found three bugs, each fixed with its test:
+- An empty `{author}` on the title page stopped the whole compile.
+- The "frame reaches past the page" warning never showed.
+- A font that failed to load stopped the compile instead of warning.
+
+How to read the thresholds: the global four are for all of `src/**` (minus the exclusions in
+`vitest.config.mts`); a file pattern with its own numbers must meet those as well. A failure names
+the metric and the pattern. Find the files with `coverage/index.html` and add tests there.
 
 Thresholds are the measured floor (93 / 87 / 92 functions / 94 lines), with stricter gates for
 `bookFiles.ts` (≥ 99 / 98), `snapshots.ts` (97 / 94), `importFiles.ts` (94 / 90: the branch for a
 file that cannot be removed after a failed import is not reached by a test), `searchText.ts`, `markdown.ts`/`saver.ts`/`wordCount.ts` and
 `src/shared/*.ts` (100). Raise them when coverage grows; never lower them to pass. Known gaps:
-`direction.ts` (24 %: its TipTap plugin needs a DOM; the E2E writing tests exercise it),
-the `typewriter.ts` and `find.ts` plugin views (E2E `writing.spec.ts`, `find.spec.ts`), and the `useCommands` hook body and `zoom.ts` (React and the page; the
+the plugin views of `direction.ts`, `typewriter.ts` and `find.ts` (E2E `writing.spec.ts`,
+`find.spec.ts`; they could be `dom` tests next), the `useReferences` and `useCommands` hook bodies and
+`zoom.ts` (React and the page; the
 pure parts, `menuState`, `runCommand`, `commandForKey` and `formatOf`, are unit tested and E2E
 `menu.spec.ts` runs the rest). Excluded files are listed in `vitest.config.mts`.
 
@@ -356,11 +400,20 @@ The IPC sender check follows Electron's security checklist. The page is the `fil
 - Scene breaks are the only way scenes appear in the compiled book (no titles, no setting).
 - The status bar's word count for the caret's scene follows typing after a short pause, like the
   chapter's count, not at every key.
-- Two rare E2E failures were each seen once or twice and not again in many repeats: the first
-  composition after launch committed twice (about 1 in 15 runs of a probe, 0 in 48 with logging),
-  and the command palette opened with a stray letter already in its field (once in about 180 runs;
-  the trace shows it there before the test typed). Neither has a known cause; both are watched in the
-  full runs.
+- Two rare E2E failures were each seen once or twice before M14. The first composition after launch
+  committed twice (about 1 in 15 runs of a probe, 0 in 48 with logging). The command palette opened
+  with a stray letter already in its field (once in about 180 runs; the trace shows it there before
+  the test typed). M14 found that in a Wayland session even `xvfb-run` left the test windows on the
+  desktop, where they took keys typed elsewhere: the likely cause of the stray letters, and possibly
+  of the double composition. On Xvfb (`test:e2e:headless`) the composition test passed 40 of 40
+  runs; it checks that the first composition commits once, on screen and in the saved file. No
+  change to the input-method code was made without a failure to reproduce. Chromium's IME path is
+  not a real input method, so real Urdu input methods stay in the UAT list.
+- Commands (menu, keys, palette) do nothing while a chapter or book is opening; a shortcut pressed
+  in that moment is dropped, not queued. A test must wait for the chapter to show first (CI at
+  `1794062` failed `navigator.spec.ts` this way).
+- M14's full runs (three in a row on Xvfb) found one more race, now fixed: Book › Language and
+  Typography… sometimes opened Settings at the top, not at the book's section.
 - A selection across scene dividers loses its text, never the dividers, on Backspace, Delete, Cut,
   typing or an input method's composition (the text goes when the composition starts, so a cancelled
   composition leaves it cleared; one Undo brings it back). E2E drives the composition through
