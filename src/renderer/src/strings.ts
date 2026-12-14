@@ -10,7 +10,6 @@ const en = {
   newBook: 'New book',
   bookTitle: 'Title',
   titleHint: 'Also the name of the book’s folder',
-  bookLanguage: 'Language',
   thisBook: 'This book',
   writingLanguage: 'Writing language',
   writingLanguageNote: 'For new chapters and the finished book. Chapters with text keep their own.',
@@ -21,7 +20,7 @@ const en = {
   openBook: 'Open book…',
   helpTitle: 'How books work',
   helpSteps: [
-    'Give the book a title, choose its language and the font for English text.',
+    'Give the book a title. Its writing language and English font can be changed in Settings once it is open.',
     'Click Create book and choose where to keep it, such as your Documents folder. RoseWarq makes a folder with the book’s title there.',
     'That folder is the book: book.json holds its details, and each chapter is a plain text file in its chapters folder. Back it up or copy it like any other folder.',
     'To return to a book, pick it under Recent books, or click Open book and choose its folder.',
@@ -605,7 +604,6 @@ const ur: Strings = {
   newBook: 'نئی کتاب',
   bookTitle: 'عنوان',
   titleHint: 'یہی کتاب کے فولڈر کا نام بھی ہو گا',
-  bookLanguage: 'زبان',
   thisBook: 'یہ کتاب',
   writingLanguage: 'تحریر کی زبان',
   writingLanguageNote:
@@ -617,7 +615,7 @@ const ur: Strings = {
   openBook: 'کتاب کھولیں…',
   helpTitle: 'کتابیں کیسے کام کرتی ہیں',
   helpSteps: [
-    'کتاب کا عنوان لکھیں، اس کی زبان اور انگریزی متن کا فونٹ چنیں۔',
+    'کتاب کا عنوان لکھیں۔ کتاب کھلنے کے بعد اس کی تحریر کی زبان اور انگریزی فونٹ ترتیبات میں بدلے جا سکتے ہیں۔',
     'کتاب بنائیں پر کلک کریں اور چنیں کہ اسے کہاں رکھنا ہے، جیسے Documents فولڈر۔ RoseWarq وہاں کتاب کے عنوان کا فولڈر بنا دے گا۔',
     'وہی فولڈر آپ کی کتاب ہے: book.json میں اس کی تفصیل ہے، اور ہر باب chapters فولڈر میں ایک سادہ متن فائل ہے۔ اس کا بیک اپ یا نقل کسی بھی فولڈر کی طرح بنائیں۔',
     'کتاب دوبارہ کھولنے کے لیے اسے حالیہ کتابوں میں سے چنیں، یا کتاب کھولیں پر کلک کر کے اس کا فولڈر چنیں۔',

@@ -98,33 +98,65 @@ async function openActions(page: Page, title: string): Promise<Locator> {
 }
 
 test.describe('New book', () => {
-  test('Given nothing changed under Typography, when a book is created, then it keeps the default English font', async ({
-    launch,
-    work
-  }) => {
-    const launched = await launch()
-    await expect(launched.page.locator('summary')).toHaveText(/Typography\s*Lora/)
-    const folder = await createBook(launched, work, { title: 'Default' })
-    expect(JSON.parse(await readFile(join(folder, 'book.json'), 'utf8')).font).toBe('Lora Variable')
-  })
-
-  test('Given another English font chosen under Typography, then the preview uses it and the book keeps it', async ({
+  test('Given the New Book form, it asks only for a title; the book is Urdu in Lora until changed in Settings', async ({
     launch,
     work
   }) => {
     const launched = await launch()
     const { page } = launched
-    await expect(page.getByLabel('Font for English text')).toBeHidden()
-    await page.getByText('Typography').click()
-    await page.getByLabel('Font for English text').selectOption('Noto Nastaliq Urdu')
-    await expect(page.locator('[data-preview-font]')).toHaveCSS(
-      'font-family',
-      /^"Noto Nastaliq Urdu"/
-    )
-    const folder = await createBook(launched, work, { title: 'Custom' })
-    expect(JSON.parse(await readFile(join(folder, 'book.json'), 'utf8')).font).toBe(
-      'Noto Nastaliq Urdu'
-    )
+    const form = page.getByRole('form', { name: 'New book' })
+    await expect(form.getByRole('textbox')).toHaveCount(1)
+    await expect(form.getByRole('radio')).toHaveCount(0)
+    await expect(form.getByRole('combobox')).toHaveCount(0)
+    await expect(form.locator('select, summary')).toHaveCount(0)
+    await expect(form).toContainText('Also the name of the book’s folder')
+    // No editor tools on the welcome screen.
+    await expect(page.getByRole('toolbar')).toHaveCount(0)
+    // The interface language is not the book's: switching it changes the labels only.
+    await page.getByRole('radiogroup', { name: 'Interface language' }).getByText('اردو').click()
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+    await page.getByRole('radiogroup').getByText('English', { exact: true }).click()
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr')
+    const folder = await createBook(launched, work, { title: 'Default', lang: 'Urdu' })
+    expect(JSON.parse(await readFile(join(folder, 'book.json'), 'utf8'))).toMatchObject({
+      lang: 'ur',
+      dir: 'rtl',
+      font: 'Lora Variable'
+    })
+    expect(await readFile(join(folder, 'chapters', '0001.md'), 'utf8')).toContain('lang: ur')
+  })
+
+  test('Given a window of any height, the welcome screen scrolls only when it must, inside the app', async ({
+    launch
+  }) => {
+    const { app, page } = await launch()
+    const scroller = page.locator('.welcome')
+    const size = async (width: number, height: number): Promise<void> => {
+      await app.evaluate(
+        ({ BrowserWindow }, [width, height]) =>
+          BrowserWindow.getAllWindows()[0].setContentSize(width, height),
+        [width, height]
+      )
+      await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(height)
+    }
+    const overflow = (): Promise<{ down: number; sideways: number; page: number }> =>
+      scroller.evaluate((el) => ({
+        down: el.scrollHeight - el.clientHeight,
+        sideways: el.scrollWidth - el.clientWidth,
+        page: document.documentElement.scrollHeight - window.innerHeight
+      }))
+    await size(1280, 800)
+    expect(await overflow()).toEqual({ down: 0, sideways: 0, page: 0 })
+    await size(720, 500)
+    const short = await overflow()
+    expect(short.down).toBeGreaterThan(0)
+    expect([short.sideways, short.page]).toEqual([0, 0])
+    // Every control can still be reached; the content ends at its quiet line.
+    const create = page.getByRole('button', { name: 'Create book…' })
+    await create.scrollIntoViewIfNeeded()
+    await expect(create).toBeInViewport()
+    await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    await expect(page.locator('.welcome hr')).toBeInViewport()
   })
 })
 
