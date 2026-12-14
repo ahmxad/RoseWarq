@@ -93,15 +93,19 @@ export function parseReferences(text: string): ReferenceFile {
   return file
 }
 
-// Without the links whose chapter or scene is gone; `scenes` has every chapter of the book.
-// The same file when every link is kept.
+// A link is live while its chapter, and its scene if it names one, are in the manuscript; `scenes`
+// has every chapter of the book. A deleted scene's links stay in the file, dormant, so Undo brings
+// them back with the scene (docs/adr/0004).
+const isLive = ({ chapter, scene }: Link, scenes: Record<number, SceneInfo[]>): boolean =>
+  Object.hasOwn(scenes, chapter) &&
+  (scene === undefined || scenes[chapter].some((s) => s.id === scene))
+
+// Without the links that are not live. The same file when every link is.
 export function pruneLinks(
   file: ReferenceFile,
   scenes: Record<number, SceneInfo[]>
 ): ReferenceFile {
-  const kept = (link: Link): boolean =>
-    Object.hasOwn(scenes, link.chapter) &&
-    (link.scene === undefined || scenes[link.chapter].some((s) => s.id === link.scene))
+  const kept = (link: Link): boolean => isLive(link, scenes)
   if (file.references.every((each) => each.links.every(kept))) return file
   return {
     ...file,

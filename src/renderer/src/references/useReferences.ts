@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { pruneLinks, type ReferenceFile } from '../../../shared/references'
 import type { SceneInfo } from '../../../shared/types'
 import { createSaver, type Saver } from '../book/saver'
@@ -7,17 +7,19 @@ import { errorText } from '../errors'
 const empty: ReferenceFile = { formatVersion: 1, references: [] }
 
 export interface References {
+  // Only the live links: a deleted scene's links are kept in the file but not shown or counted.
   file: ReferenceFile
   // Why the file could not be read; it is then never written.
   error: string
   save: 'saved' | 'saving' | 'failed'
   // Another program changed the file since it was read.
   conflict: boolean
-  // A change of `update`; links to chapters or scenes not in the outline are dropped. A name is
-  // saved after a pause in typing, anything else at once.
+  // A change of `update`, on the file with its dormant links. A name is saved after a pause in
+  // typing, anything else at once.
   change: (update: (file: ReferenceFile) => ReferenceFile, now?: boolean) => void
-  // Reads the open book's references; what was not saved is dropped.
-  load: () => Promise<void>
+  // Reads the open book's references; what was not saved is dropped. Given the book's scenes (as
+  // it opens, when no Undo can bring a scene back), dormant links are dropped too, at the next save.
+  load: (scenes?: Record<number, SceneInfo[]>) => Promise<void>
   keepMine: () => void
   pending: () => boolean
   // Saves now; false if that failed (the change stays unsaved).
@@ -26,9 +28,11 @@ export interface References {
   discard: () => void
 }
 
-// The open book's references (docs/adr/0004), saved in their own queue like planning.
+// The open book's references (docs/adr/0004), saved in their own queue like planning. `scenes`:
+// the outline as the editor has it, which decides the live links.
 export function useReferences(scenes: Record<number, SceneInfo[]> | undefined): References {
   const [file, setFile] = useState(empty)
+  const live = useMemo(() => (scenes ? pruneLinks(file, scenes) : file), [file, scenes])
   const [error, setError] = useState('')
   const [save, setSave] = useState<References['save']>('saved')
   const [conflict, setConflict] = useState(false)
@@ -56,25 +60,26 @@ export function useReferences(scenes: Record<number, SceneInfo[]> | undefined): 
   }
 
   return {
-    file,
+    file: live,
     error,
     save,
     conflict,
     change(update, now = true) {
       if (error || !scenes) return
-      disk.file = pruneLinks(update(disk.file), scenes)
+      disk.file = update(disk.file)
       disk.unsaved = true
       setFile(disk.file)
       setSave('saving')
       if (now) void saver.run(write)
       else saver.edit(write)
     },
-    async load() {
+    async load(opened) {
       saver.discard()
       disk.unsaved = false
       try {
         const read = await window.api.book.readReferences()
         disk.file = read.file ?? empty
+        if (opened) disk.file = pruneLinks(disk.file, opened)
         disk.mtime = read.mtime
         setError('')
       } catch (e) {

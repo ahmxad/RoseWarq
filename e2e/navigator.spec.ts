@@ -361,6 +361,142 @@ test('Given references, the writer links them to a scene and a chapter, and the 
   await expect(page.getByRole('banner')).toContainText('Opening › River')
 })
 
+test('Given a scene with links, deleting it hides its links at once and Undo, Redo and a restart keep them right', async ({
+  launch,
+  work
+}) => {
+  const body = [
+    '<!-- rw scene id=aaa title="Morning" -->',
+    'The village woke.',
+    '<!-- rw scene id=bbb title="River" -->',
+    'Amina walked to the river.',
+    '<!-- rw scene id=ccc title="Night" -->',
+    'Stars came out.'
+  ].join('\n\n')
+  await createTestBook(work, {
+    lang: 'en',
+    title: 'Links',
+    chapters: [{ title: 'Opening', body, lang: 'en', dir: 'ltr' }]
+  })
+  const file = join(work, 'notes', 'references.json')
+  const linksOf = async (): Promise<Record<string, object[]>> =>
+    Object.fromEntries(
+      JSON.parse(await readFile(file, 'utf8')).references.map(
+        (r: { id: string; links: object[] }) => [r.id, r.links]
+      )
+    )
+  await mkdir(join(work, 'notes'))
+  await writeFile(
+    file,
+    JSON.stringify({
+      formatVersion: 1,
+      references: [
+        {
+          id: 'amina',
+          kind: 'character',
+          name: 'Amina',
+          aliases: [],
+          links: [{ chapter: 1, scene: 'bbb' }]
+        },
+        {
+          id: 'river',
+          kind: 'location',
+          name: 'The river',
+          aliases: [],
+          links: [{ chapter: 1, scene: 'bbb' }, { chapter: 1 }]
+        },
+        { id: 'tea', kind: 'note', name: 'Tea', aliases: [], links: [] }
+      ]
+    })
+  )
+  const first = await launch(`--book=${work}`)
+  let page = first.page
+  const inspector = (): ReturnType<Page['getByRole']> =>
+    page.getByRole('complementary', { name: 'Inspector' })
+  const chapter = (): ReturnType<Page['getByRole']> =>
+    inspector().getByRole('region', { name: 'Opening' })
+  const rows = (): ReturnType<Page['getByRole']> =>
+    navigator(page).getByRole('tree', { name: 'Manuscript' }).getByRole('treeitem')
+  const characters = async (): Promise<string | null> => {
+    await navigator(page).getByRole('treeitem', { name: 'Characters' }).click()
+    const text = await page.getByRole('list', { name: 'Characters' }).textContent()
+    await page.keyboard.press('Escape')
+    return text
+  }
+  await editor(page).getByText('Amina walked').click()
+  await page.keyboard.press('ControlOrMeta+Alt+I')
+  await inspector().getByRole('tab', { name: 'References' }).click()
+  await expect(inspector().getByRole('region', { name: 'River' }).getByRole('listitem')).toHaveText(
+    [/Amina/, /The river/]
+  )
+  await expect(chapter().getByRole('listitem')).toHaveText([/Amina/, /The river/])
+
+  // Deleted: its links leave the chapter's list and the counts at once.
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page.keyboard.press('ControlOrMeta+Shift+P')
+  await page.keyboard.type('Delete Scene')
+  await page.keyboard.press('Enter')
+  await expect(rows()).toHaveText(['Opening', 'Morning', 'Night'])
+  await expect(chapter().getByRole('listitem')).toHaveText([/The river/])
+  expect(await characters()).toContain('0 links')
+  await savedChapter(work, 1, 'id=ccc')
+
+  // Another change saves the references; the deleted scene's links stay in the file.
+  await chapter().getByRole('button', { name: 'Add reference' }).click()
+  await chapter().getByRole('option', { name: /Tea/ }).click()
+  await expect.poll(linksOf).toEqual({
+    amina: [{ chapter: 1, scene: 'bbb' }],
+    river: [{ chapter: 1, scene: 'bbb' }, { chapter: 1 }],
+    tea: [{ chapter: 1 }]
+  })
+
+  // Undo: the same scene, in its place, with every link.
+  await editor(page).click()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(rows()).toHaveText(['Opening', 'Morning', 'River', 'Night'])
+  await editor(page).getByText('Amina walked').click()
+  await expect(inspector().getByRole('region', { name: 'River' }).getByRole('listitem')).toHaveText(
+    [/Amina/, /The river/]
+  )
+  await expect(chapter().getByRole('listitem')).toHaveText([/Amina/, /The river/, /Tea/])
+  expect(await characters()).toContain('1 link')
+  const restored = await savedChapter(work, 1, 'Amina walked')
+  expect(restored).toMatch(/id=aaa[\s\S]*id=bbb title="River" -->\n\nAmina walked[\s\S]*id=ccc/)
+
+  // Redo deletes it again, Undo brings it back again.
+  await editor(page).click()
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(rows()).toHaveText(['Opening', 'Morning', 'Night'])
+  await expect(chapter().getByRole('listitem')).toHaveText([/The river/, /Tea/])
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(rows()).toHaveText(['Opening', 'Morning', 'River', 'Night'])
+  await savedChapter(work, 1, 'Amina walked')
+  await first.app.close()
+
+  // After a restart the scene and its links are there.
+  const second = await launch(`--book=${work}`)
+  page = second.page
+  await editor(page).getByText('Amina walked').click()
+  await expect(inspector().getByRole('region', { name: 'River' }).getByRole('listitem')).toHaveText(
+    [/Amina/, /The river/]
+  )
+
+  // Deleted and the book reopened: Undo is gone, so the links are dropped at the next save.
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page.keyboard.press('ControlOrMeta+Shift+P')
+  await page.keyboard.type('Delete Scene')
+  await page.keyboard.press('Enter')
+  await expect(rows()).toHaveText(['Opening', 'Morning', 'Night'])
+  await savedChapter(work, 1, 'id=ccc')
+  expect(await linksOf()).toMatchObject({ amina: [{ chapter: 1, scene: 'bbb' }] })
+  await second.app.close()
+  page = (await launch(`--book=${work}`)).page
+  await editor(page).getByText('Stars came out').click()
+  await expect(chapter().getByRole('listitem')).toHaveText([/The river/, /Tea/])
+  await chapter().getByRole('button', { name: 'Unlink Tea' }).click()
+  await expect.poll(linksOf).toEqual({ amina: [], river: [{ chapter: 1 }], tea: [] })
+})
+
 // A book with scenes and references, for the screenshots and the automated accessibility checks.
 async function storyBook(work: string): Promise<void> {
   const scenes = (...parts: [string, string, string][]): string =>
