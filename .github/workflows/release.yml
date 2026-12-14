@@ -35,6 +35,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
+      # Headless Chromium for the `dom` tests; on Linux also the libraries it needs.
+      - run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
       - run: npm test
       # Ubuntu 24.04 blocks the user namespaces Electron's sandbox uses.
       - if: runner.os == 'Linux'
