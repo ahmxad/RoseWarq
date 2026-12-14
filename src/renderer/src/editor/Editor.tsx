@@ -19,7 +19,8 @@ interface Props {
   readOnly: boolean
   autofocus: boolean
   onChange: (doc: Node) => void
-  onWords: (words: number) => void
+  // With the document counted.
+  onWords: (words: number, doc: Node) => void
   // Focus mode: the manuscript alone, without the toolbar.
   focus: boolean
   // The editor, for the menu commands; null once it is gone.
@@ -37,7 +38,7 @@ function Editor(props: Props): React.JSX.Element {
   const { lang, dir, content, readOnly, onChange, onWords } = props
   const t = useStrings()
   const timer = useRef<number>(undefined)
-  const count = (doc: Node): void => onWords(docWords(doc))
+  const count = (doc: Node): void => onWords(docWords(doc), doc)
 
   const editor = useEditor({
     extensions: [...bookExtensions(lang), Find, Typewriter],
