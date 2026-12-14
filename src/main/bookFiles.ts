@@ -5,7 +5,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'pat
 import { setTimeout as sleep } from 'timers/promises'
 import { frontMatter, readTitle, withTitle } from '../shared/frontMatter'
 import languages from '../shared/languages.json'
-import { isSceneId, scenesIn } from '../shared/scenes'
+import { isReferenceId } from '../shared/references'
+import { scenesIn } from '../shared/scenes'
 import type { Book, ChapterFile, Dir, NoteTarget, OpenedBook } from '../shared/types'
 
 // True when `rel`, a relative path, goes outside the folder it is relative to.
@@ -324,7 +325,7 @@ async function notePath(root: string, target: unknown): Promise<string> {
   if (target === 'book') return join('notes', 'book.md')
   if (typeof target === 'string' && target.startsWith('ref:')) {
     const id = target.slice(4)
-    if (!isSceneId(id)) throw new Error('Not a reference')
+    if (!isReferenceId(id)) throw new Error('Not a reference')
     return referenceNote(id)
   }
   await bookWith(root, target as number)

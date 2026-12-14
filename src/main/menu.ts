@@ -19,6 +19,7 @@ import {
   isCommandId,
   label
 } from '../shared/commands'
+import { isReferenceId } from '../shared/references'
 import { isSceneId, placeKey, placeOf } from '../shared/scenes'
 import { themes, type UiLang, uiLangs } from '../shared/settings'
 import type { MenuChoice, MenuNode, MenuState } from '../shared/types'
@@ -559,7 +560,7 @@ export function registerMenuHandlers(platform: NodeJS.Platform = process.platfor
           isSceneId(place.scene) &&
           placeKey(place) === id &&
           chapters.includes(place.id)) ||
-        (kind === 'reference' && typeof id === 'string' && /^[a-z0-9]{1,16}$/.test(id))
+        (kind === 'reference' && isReferenceId(id))
       if (!known) throw new Error('Unknown context menu')
       const template = contextTemplate(state, kind, id as number | string, send, at)
       if (!mac) {

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { isReferences, parseReferences, pruneLinks, type ReferenceFile } from './references'
+import {
+  isReferenceId,
+  isReferences,
+  newReferenceId,
+  parseReferences,
+  pruneLinks,
+  type ReferenceFile
+} from './references'
 
 const file: ReferenceFile = {
   formatVersion: 1,
@@ -16,6 +23,17 @@ const file: ReferenceFile = {
 }
 
 describe('references', () => {
+  it('makes reference ids that are different and safe as file names, and refuses others', () => {
+    const ids = new Set(Array.from({ length: 50 }, newReferenceId))
+    expect(ids.size).toBe(50)
+    expect([...ids].every(isReferenceId)).toBe(true)
+    // Ids written by earlier versions stay valid.
+    expect(isReferenceId('amina')).toBe(true)
+    for (const bad of ['', '../x', 'A', 'a b', 'x'.repeat(17), 7, null]) {
+      expect(isReferenceId(bad), String(bad)).toBe(false)
+    }
+  })
+
   it('reads a file it wrote', () => {
     expect(parseReferences(JSON.stringify(file))).toEqual(file)
   })
