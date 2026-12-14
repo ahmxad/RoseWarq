@@ -13,7 +13,7 @@ import {
   writeFile
 } from 'fs/promises'
 import { tmpdir } from 'os'
-import { join } from 'path'
+import { join, sep } from 'path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerBookHandlers } from '../../src/main/book'
 import { registerSearchHandlers } from '../../src/main/search'
@@ -62,8 +62,11 @@ async function fullBook(): Promise<string> {
   return folder
 }
 
+// Book-relative paths with forward slashes on every OS: readdir gives Windows' backslashes there.
 const tree = async (folder: string): Promise<string[]> =>
-  (await readdir(folder, { recursive: true })).map(String).sort()
+  (await readdir(folder, { recursive: true }))
+    .map((path) => String(path).split(sep).join('/'))
+    .sort()
 
 describe('Given a recent book', () => {
   it('when it is removed from recent books, then only the entry goes and every file stays', async () => {
