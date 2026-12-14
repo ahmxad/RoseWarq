@@ -65,6 +65,7 @@ import Search, { type ReplacePreview } from './inspector/Search'
 import Snapshots from './inspector/Snapshots'
 import Statistics from './inspector/Statistics'
 import Palette from './Palette'
+import Confirm from './ui/Confirm'
 import Titlebar from './Titlebar'
 import Menus from './ui/Menu'
 import { contextMenu } from './ui/menus'
@@ -138,6 +139,12 @@ function App(): React.JSX.Element {
   const [statusBar, setStatusBar] = useState(true)
   // The navigator row whose title is being edited ("3" or "3:scene").
   const [renaming, setRenaming] = useState<string | null>(null)
+  // A scene or reference waiting for the writer to confirm its deletion.
+  const [confirming, setConfirming] = useState<
+    | { kind: 'scene'; place: Required<Place>; words: number; links: number }
+    | { kind: 'reference'; id: string; name: string; links: number }
+    | null
+  >(null)
   // A scene command waiting for its chapter's editor (the chapter is being opened).
   const pending = useRef<((editor: TipTap) => void) | null>(null)
   // A scene just added: once its title is typed, the caret goes into it.
@@ -865,9 +872,14 @@ function App(): React.JSX.Element {
     showReferences({ kind, id })
   }
 
+  const askRemoveReference = (id: string): void => {
+    const gone = refs.file.references.find((each) => each.id === id)
+    if (gone) setConfirming({ kind: 'reference', id, name: gone.name, links: gone.links.length })
+  }
+
   const removeReference = async (id: string): Promise<void> => {
     const gone = refs.file.references.find((each) => each.id === id)
-    if (!gone || !window.confirm(t.deleteReference(gone.name))) return
+    if (!gone) return
     // Its notes close and save first: a note saved after the index would bring its file back.
     if (refPage.id === id) setRefPage({ kind: gone.kind })
     await notesSaver.flush()
@@ -1030,10 +1042,25 @@ function App(): React.JSX.Element {
       const span = scenesOf(state.doc).find((s) => s.id === place.scene)
       if (!span) return null
       const words = countWords(state.doc.textBetween(span.pos, span.end, '\n', ' '))
-      return words === 0 || window.confirm(t.deleteScene(sceneName(place), words))
-        ? deleteScene(state, place.scene)
-        : null
+      const links = refs.file.references.filter((each) =>
+        each.links.some((link) => link.chapter === place.id && link.scene === place.scene)
+      ).length
+      // Nothing to lose: no question.
+      if (words === 0 && links === 0) return deleteScene(state, place.scene)
+      setConfirming({ kind: 'scene', place, words, links })
+      return null
     })
+
+  const confirmDelete = (): void => {
+    const what = confirming
+    // Closed first, so the focus is back where it was before the deletion moves it.
+    flushSync(() => setConfirming(null))
+    if (what?.kind === 'scene') {
+      const { id, scene } = what.place
+      editScene(id, (state) => deleteScene(state, scene))
+    }
+    if (what?.kind === 'reference') void removeReference(what.id)
+  }
 
   // The title typed in the navigator; a new scene then gets the caret.
   const renamed = (place: Place, title: string | null): void => {
@@ -1125,7 +1152,7 @@ function App(): React.JSX.Element {
       enabled: false
     },
     'reference.delete': {
-      run: (arg) => typeof arg === 'string' && void removeReference(arg),
+      run: (arg) => typeof arg === 'string' && askRemoveReference(arg),
       enabled: false
     },
     'view.corkboard': {
@@ -1506,7 +1533,7 @@ function App(): React.JSX.Element {
                     notesSaver={notesSaver}
                     onPage={setRefPage}
                     onAdd={addReference}
-                    onDelete={(id) => void removeReference(id)}
+                    onDelete={askRemoveReference}
                     onOpen={openPlace}
                     onBack={showEditor}
                   />
@@ -1698,6 +1725,28 @@ function App(): React.JSX.Element {
           onOpenChapter={goTo}
           onClose={() => setPalette(null)}
         />
+        <Confirm
+          open={confirming !== null}
+          title={confirming?.kind === 'reference' ? t.deleteRefTitle : t.deleteSceneTitle}
+          name={
+            confirming?.kind === 'scene'
+              ? sceneName(confirming.place)
+              : confirming?.kind === 'reference'
+                ? confirming.name
+                : ''
+          }
+          confirm={t.confirmDelete}
+          onConfirm={confirmDelete}
+          onCancel={() => setConfirming(null)}
+        >
+          {confirming?.kind === 'scene' && (
+            <>
+              <p>{t.deleteSceneExplain(confirming.words, confirming.links)}</p>
+              <p className="text-ink-muted">{t.deleteSceneRestore}</p>
+            </>
+          )}
+          {confirming?.kind === 'reference' && <p>{t.deleteRefExplain(confirming.links)}</p>}
+        </Confirm>
         <Settings
           open={settingsOpen}
           settings={settings}

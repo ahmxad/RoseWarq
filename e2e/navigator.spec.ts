@@ -88,11 +88,14 @@ test('Given an existing book, the writer splits a chapter into scenes, names, mo
   await savedChapter(work, 1, 'title="گاؤں میں صبح"')
 
   // Delete asks first, then Undo brings the scene and its text back.
-  page.once('dialog', (dialog) => void dialog.accept())
   await rows.nth(1).click()
   await page.keyboard.press('ControlOrMeta+Shift+P')
   await page.keyboard.type('Delete Scene')
   await page.keyboard.press('Enter')
+  await page
+    .getByRole('dialog', { name: 'Delete scene?' })
+    .getByRole('button', { name: 'Delete', exact: true })
+    .click()
   await expect(rows).toHaveText(['The Village', 'گاؤں میں صبح', 'دریا کے کنارے', /A very/])
   await expect
     .poll(() => readFile(join(work, 'chapters', '0001.md'), 'utf8'))
@@ -341,13 +344,16 @@ test('Given a book, the writer keeps characters, locations and notes with other 
 
   // Delete asks first and takes the notes file too, even one typed a moment before; the book is
   // never touched.
-  page.once('dialog', (dialog) => void dialog.accept())
   await refs.getByRole('treeitem', { name: 'The river' }).click()
   const riverId = JSON.parse(await readFile(join(work, 'notes', 'references.json'), 'utf8'))
     .references[1].id as string
   await page.getByLabel('Notes about The river').click()
   await page.keyboard.type('Wide and slow.')
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Delete reference?' })
+    .getByRole('button', { name: 'Delete', exact: true })
+    .click()
   await expect(refs.getByRole('treeitem', { name: 'The river' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Locations' })).toBeVisible()
   await expect
@@ -538,10 +544,13 @@ test('Given a scene with links, deleting it hides its links at once and Undo, Re
   await expect(chapter().getByRole('listitem')).toHaveText([/Amina/, /The river/])
 
   // Deleted: its links leave the chapter's list and the counts at once.
-  page.once('dialog', (dialog) => void dialog.accept())
   await page.keyboard.press('ControlOrMeta+Shift+P')
   await page.keyboard.type('Delete Scene')
   await page.keyboard.press('Enter')
+  await page
+    .getByRole('dialog', { name: 'Delete scene?' })
+    .getByRole('button', { name: 'Delete', exact: true })
+    .click()
   await expect(rows()).toHaveText(['Opening', 'Morning', 'Night'])
   await expect(chapter().getByRole('listitem')).toHaveText([/The river/])
   expect(await characters()).toContain('0 links')
@@ -588,10 +597,13 @@ test('Given a scene with links, deleting it hides its links at once and Undo, Re
   )
 
   // Deleted and the book reopened: Undo is gone, so the links are dropped at the next save.
-  page.once('dialog', (dialog) => void dialog.accept())
   await page.keyboard.press('ControlOrMeta+Shift+P')
   await page.keyboard.type('Delete Scene')
   await page.keyboard.press('Enter')
+  await page
+    .getByRole('dialog', { name: 'Delete scene?' })
+    .getByRole('button', { name: 'Delete', exact: true })
+    .click()
   await expect(rows()).toHaveText(['Opening', 'Morning', 'Night'])
   await savedChapter(work, 1, 'id=ccc')
   expect(await linksOf()).toMatchObject({ amina: [{ chapter: 1, scene: 'bbb' }] })
@@ -628,6 +640,84 @@ test('Given an Urdu scene name, the status bar shows the scene count after the n
     else expect(boxes.count[1]).toBeLessThanOrEqual(boxes.name[0] + 1)
     await app.close()
   }
+})
+
+test('Given a scene and a reference to delete, the app asks in its own dialog, Cancel is the default and only Delete deletes', async ({
+  launch,
+  profile,
+  work
+}, testInfo) => {
+  await storyBook(work)
+  const { app, page } = await launch(`--book=${work}`)
+  const rows = page
+    .getByRole('complementary', { name: 'Book Navigator' })
+    .getByRole('tree', { name: 'Manuscript' })
+    .getByRole('treeitem')
+  const text = editor(page)
+  await text.locator('p').first().click()
+  const ask = async (): Promise<void> => {
+    await page.keyboard.press('ControlOrMeta+Shift+P')
+    await page.keyboard.type('Delete Scene')
+    await page.keyboard.press('Enter')
+  }
+  const dialog = page.getByRole('dialog', { name: 'Delete scene?' })
+
+  // What goes, and how it comes back; Cancel has the focus, so Enter keeps the scene.
+  await ask()
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await expect(dialog).toContainText('صبح')
+  await expect(dialog).toContainText(
+    /its \d+ words leave the chapter, with its links to 1 reference\./
+  )
+  await expect(dialog).toContainText('Edit › Undo brings it back')
+  await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toHaveClass(
+    /btn-danger/
+  )
+  await shot(page, testInfo, 'delete-scene-en')
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeHidden()
+  await expect(text).toBeFocused()
+  // Escape and a click outside keep it too.
+  await ask()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await ask()
+  await page.mouse.click(4, 300)
+  await expect(dialog).toBeHidden()
+  await expect(rows.filter({ hasText: 'صبح' })).toHaveCount(1)
+  await ask()
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(rows.filter({ hasText: 'صبح' })).toHaveCount(0)
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect(rows.filter({ hasText: 'صبح' })).toHaveCount(1)
+  await app.close()
+
+  // In Urdu, a reference: right to left, and it cannot be undone.
+  await writeFile(join(profile, 'settings.json'), JSON.stringify({ uiLang: 'ur' }))
+  const urdu = (await launch(`--book=${work}`)).page
+  // The text takes the focus once it opens; the tree is used after that.
+  await expect(urdu.locator('.ProseMirror.editor').first()).toBeFocused()
+  const characters = urdu.locator('.binder').getByRole('tree').nth(1)
+  await characters.getByRole('treeitem', { name: 'کردار' }).press('ArrowLeft')
+  await characters.getByRole('treeitem', { name: /Karim/ }).click()
+  const remove = urdu.getByRole('button', { name: 'حذف کریں', exact: true })
+  await remove.click()
+  const sure = urdu.getByRole('dialog', { name: 'حوالہ حذف کریں؟' })
+  await expect(sure.getByRole('button', { name: 'منسوخ' })).toBeFocused()
+  await expect(sure).toContainText('Karim')
+  await expect(sure).toContainText('1 باب یا منظر سے الگ ہو جائے گا')
+  await expect(sure).toContainText('یہ واپس نہیں ہو سکتا')
+  expect(await sure.evaluate((el) => getComputedStyle(el).direction)).toBe('rtl')
+  await shot(urdu, testInfo, 'delete-reference-ur')
+  await urdu.keyboard.press('Escape')
+  await expect(sure).toBeHidden()
+  await expect(remove).toBeFocused()
+  await remove.click()
+  await sure.getByRole('button', { name: 'حذف کریں', exact: true }).click()
+  await expect(urdu.locator('.binder').getByRole('treeitem', { name: /Karim/ })).toHaveCount(0)
+  await expect
+    .poll(() => readFile(join(work, 'notes', 'references.json'), 'utf8'))
+    .not.toContain('karim')
 })
 
 // A book with scenes and references, for the screenshots and the automated accessibility checks.
@@ -743,9 +833,24 @@ test('Given a book with scenes and references, the navigator and its pages in En
     await refRows.nth(4).click()
     expect(await violations(page), `${at} profile`).toEqual([])
     if (theme === 'light') await shot(page, testInfo, `location-profile-${uiLang}`)
+    // Both delete dialogs; Escape keeps what they ask about.
+    const del = uiLang === 'ur' ? 'حذف کریں' : 'Delete'
+    await page.getByRole('button', { name: del, exact: true }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(await violations(page), `${at} delete reference`).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await expect(text).toBeVisible()
+    await text.locator('p').first().click()
+    await page.keyboard.press('ControlOrMeta+Shift+P')
+    await page.keyboard.type('Delete Scene')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(await violations(page), `${at} delete scene`).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
 
     if (theme === 'light' && uiLang === 'en') {
       await app.evaluate(({ BrowserWindow }) =>

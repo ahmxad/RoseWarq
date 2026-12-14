@@ -135,10 +135,13 @@ test('Given a snapshot of a chapter with scenes, restoring it after a scene was 
   await expect(inspector.getByText('Snapshot taken.')).toBeVisible()
 
   await editor(page).getByText('Amina walked').click()
-  page.once('dialog', (dialog) => void dialog.accept())
   await page.keyboard.press('ControlOrMeta+Shift+P')
   await page.keyboard.type('Delete Scene')
   await page.keyboard.press('Enter')
+  await page
+    .getByRole('dialog', { name: 'Delete scene?' })
+    .getByRole('button', { name: 'Delete', exact: true })
+    .click()
   await expect(rows).toHaveText(['Opening', 'Morning'])
   await savedChapter(work, 1, 'The village woke.\n')
 
