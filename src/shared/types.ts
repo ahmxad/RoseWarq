@@ -119,6 +119,9 @@ export interface MenuNode {
 
 export type ExportKind = 'pdf' | 'docx' | 'epub'
 
+// Where a scene is among its chapter's scenes.
+export type ScenePosition = 'first' | 'last' | 'only' | 'middle'
+
 export interface Api {
   book: {
     // The book named on the command line, if any.
@@ -235,12 +238,14 @@ export interface Api {
       (kind: 'bar', group: Group | 'all', x: number, y: number): Promise<MenuNode[] | undefined>
       // The actions for a book of the recent list, under its button at x, y.
       (kind: 'recent', folder: string, x: number, y: number): Promise<MenuNode[] | undefined>
-      // A scene ("chapter:scene") or a reference (its id) in the navigator.
+      // A scene ("chapter:scene", `at` where it is in its chapter) or a reference (its id) in the
+      // navigator.
       (
         kind: 'scene' | 'reference',
         id: string,
         x: number,
-        y: number
+        y: number,
+        at?: ScenePosition
       ): Promise<MenuNode[] | undefined>
     }
     // Runs the item at `path` (indices into the nodes and their submenus) of the last popup.

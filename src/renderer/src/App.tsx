@@ -17,7 +17,14 @@ import {
 } from '../../shared/settings'
 import { type CompileFile, compileDefaults, type Format as BookFormat } from '../../shared/compile'
 import { type ChapterPlan, type ChapterStatus, noPlan } from '../../shared/plan'
-import type { Book, ExportKind, MenuState, OpenedBook, SearchResults } from '../../shared/types'
+import type {
+  Book,
+  ExportKind,
+  MenuState,
+  OpenedBook,
+  ScenePosition,
+  SearchResults
+} from '../../shared/types'
 import { type ChapterMeta, fromMarkdown, isLossless, toMarkdown } from './book/markdown'
 import { replaceInChapter } from './book/replaceBook'
 import { createSaver, type Saver } from './book/saver'
@@ -1000,6 +1007,13 @@ function App(): React.JSX.Element {
     })
   }
 
+  const scenePosition = ({ id, scene }: Required<Place>): ScenePosition => {
+    const list = library?.scenes[id] ?? []
+    const at = list.findIndex((s) => s.id === scene)
+    if (list.length === 1) return 'only'
+    return at === 0 ? 'first' : at === list.length - 1 ? 'last' : 'middle'
+  }
+
   const sceneName = (place: Required<Place>): string => {
     const list = library?.scenes[place.id] ?? []
     const at = list.findIndex((s) => s.id === place.scene)
@@ -1043,6 +1057,7 @@ function App(): React.JSX.Element {
   const step = zooms.indexOf(zoom)
   const writable =
     editor !== null && chapter !== null && !chapter.locked && !conflict && view === 'editor'
+  const caretAt = caret && chapter ? scenePosition({ id: chapter.id, scene: caret }) : undefined
   const studio = book !== undefined
   const edit = (
     run: (chain: ReturnType<TipTap['chain']>) => ReturnType<TipTap['chain']>,
@@ -1220,14 +1235,14 @@ function App(): React.JSX.Element {
         const place = scenePlace(arg)
         if (place) editScene(place.id, (state) => moveScene(state, place.scene, -1))
       },
-      enabled: writable && caret !== undefined
+      enabled: writable && (caretAt === 'last' || caretAt === 'middle')
     },
     'scene.moveDown': {
       run: (arg) => {
         const place = scenePlace(arg)
         if (place) editScene(place.id, (state) => moveScene(state, place.scene, 1))
       },
-      enabled: writable && caret !== undefined
+      enabled: writable && (caretAt === 'first' || caretAt === 'middle')
     },
     'scene.delete': {
       run: (arg) => {
@@ -1398,7 +1413,14 @@ function App(): React.JSX.Element {
                   onAddScene={(id) => newScene(id)}
                   onMenu={(place, at, keyboard) =>
                     void (place.scene
-                      ? contextMenu('scene', `${place.id}:${place.scene}`, at, keyboard)
+                      ? contextMenu(
+                          'scene',
+                          `${place.id}:${place.scene}`,
+                          at,
+                          keyboard,
+                          undefined,
+                          scenePosition(place as Required<Place>)
+                        )
                       : contextMenu('chapter', place.id, at, keyboard))
                   }
                   references={

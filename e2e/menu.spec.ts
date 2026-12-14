@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { ElectronApplication } from '@playwright/test'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
+import { createTestBook } from '../tests/support/factories'
 import { createBook, editor, expect, type Launched, savedChapter, test } from './fixtures'
 
 // Playwright cannot open native menus, so a test clicks the item in the main process: the same
@@ -397,6 +398,60 @@ test.describe('Context menus', () => {
     await expect
       .poll(() => readFile(join(folder, 'chapters', '0001.md'), 'utf8'))
       .toContain('title: "دوسرا باب"')
+  })
+
+  test('Given three scenes, Move Scene Earlier is off at the first and Later at the last, by menu and keys', async ({
+    launch,
+    work
+  }) => {
+    const body = ['aaa', 'bbb', 'ccc']
+      .map((id) => `<!-- rw scene id=${id} title="${id.toUpperCase()}" -->\n\nText ${id}.`)
+      .join('\n\n')
+    await createTestBook(work, {
+      lang: 'en',
+      chapters: [{ title: 'One', body, lang: 'en', dir: 'ltr' }]
+    })
+    const launched = await launch(`--book=${work}`)
+    const { app, page } = launched
+    await recordPopups(app)
+    const rows = page
+      .getByRole('complementary', { name: 'Book Navigator' })
+      .getByRole('tree', { name: 'Manuscript' })
+      .getByRole('treeitem')
+    const moves = async (name: string): Promise<[string, boolean][]> => {
+      await rows.filter({ hasText: name }).click({ button: 'right' })
+      await expect.poll(() => popupItems(launched)).not.toEqual([])
+      const items = (await popupItems(launched)).filter(([label]) => label.startsWith('Move'))
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('menu')).toHaveCount(0)
+      return items
+    }
+    expect(await moves('AAA')).toEqual([
+      ['Move Scene Earlier', false],
+      ['Move Scene Later', true]
+    ])
+    expect(await moves('BBB')).toEqual([
+      ['Move Scene Earlier', true],
+      ['Move Scene Later', true]
+    ])
+    expect(await moves('CCC')).toEqual([
+      ['Move Scene Earlier', true],
+      ['Move Scene Later', false]
+    ])
+    // Alt+↑ at the first scene and Alt+↓ at the last change nothing.
+    const file = join(work, 'chapters', '0001.md')
+    const before = await readFile(file, 'utf8')
+    await rows.filter({ hasText: 'AAA' }).focus()
+    await page.keyboard.press('Alt+ArrowUp')
+    await rows.filter({ hasText: 'CCC' }).focus()
+    await page.keyboard.press('Alt+ArrowDown')
+    await expect(rows).toHaveText(['One', 'AAA', 'BBB', 'CCC'])
+    await rows.filter({ hasText: 'AAA' }).click({ button: 'right' })
+    await expect.poll(() => popupItems(launched)).not.toEqual([])
+    await clickPopup(launched, 'Move Scene Later')
+    await expect(rows).toHaveText(['One', 'BBB', 'AAA', 'CCC'])
+    await expect.poll(() => readFile(file, 'utf8')).not.toBe(before)
+    expect(await readFile(file, 'utf8')).toMatch(/id=bbb[\s\S]*id=aaa[\s\S]*id=ccc/)
   })
 
   test('Given selected text, Copy and Paste from the context menu act on the text', async ({

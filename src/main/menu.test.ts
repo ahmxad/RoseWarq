@@ -432,6 +432,22 @@ describe('menu IPC', () => {
     expect(electron.popups).toHaveLength(0)
   })
 
+  it('disables Move Scene Earlier at the first scene and Later at the last, as the page says', async () => {
+    await electron.invoke('menu:state', { choices: chapters, enabled: ['book.newChapter'] })
+    const moves = async (...at: unknown[]): Promise<boolean[]> =>
+      (await electron.invoke<MenuNode[]>('menu:popup', 'scene', '4:abc', 0, 0, ...at))
+        .filter((node) => node.label.startsWith('Move Scene'))
+        .map((node) => node.enabled)
+    expect(await moves('first')).toEqual([false, true])
+    expect(await moves('last')).toEqual([true, false])
+    expect(await moves('only')).toEqual([false, false])
+    expect(await moves('middle')).toEqual([true, true])
+    // Unknown or missing: on, and the page ignores a move past either end.
+    for (const odd of [[], ['top'], [{ toString: () => 'first' }], [1]]) {
+      expect(await moves(...odd)).toEqual([true, true])
+    }
+  })
+
   it('serves a recent book menu only for a folder of the recent list', async () => {
     const { tempDir } = await import('../../tests/support/tempDir')
     const { updateSettings } = await import('./settings')

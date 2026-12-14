@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { MenuNode } from '../../../shared/types'
+import type { MenuNode, ScenePosition } from '../../../shared/types'
 
 // Which menu the page shows (Windows and Linux): main builds every menu and runs every pick
 // (menu.ts); Menu.tsx draws the one open here.
@@ -54,13 +54,14 @@ export const useOpenMenu = (): Open | null => useSyncExternalStore(subscribe, ()
 
 // Shows main's context menu for the text, a chapter, a scene or a reference at the pointer (a
 // zero-size `anchor`), or for a recent book under its button. `keyboard`: opened with a key, so the
-// first item gets the focus.
+// first item gets the focus. `scene`: where a scene is in its chapter, for its Move items.
 export async function contextMenu(
   kind: 'editor' | 'chapter' | 'recent' | 'scene' | 'reference',
   id: number | string | undefined,
   anchor: DOMRect,
   keyboard = false,
-  label?: string
+  label?: string,
+  scene?: ScenePosition
 ): Promise<void> {
   const { left, bottom } = anchor
   const nodes = await (
@@ -69,7 +70,7 @@ export async function contextMenu(
       : // Two calls, as TypeScript matches each call to one overload.
         kind === 'recent'
         ? window.api.menu.popup(kind, String(id), left, bottom)
-        : window.api.menu.popup(kind, String(id), left, bottom)
+        : window.api.menu.popup(kind, String(id), left, bottom, scene)
   ).catch(() => undefined)
   if (nodes)
     openMenu({ nodes, anchor, keyboard, label, group: kind === 'recent' ? String(id) : undefined })
