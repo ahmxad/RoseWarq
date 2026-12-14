@@ -258,7 +258,7 @@ const Row = memo(function Row({ item, tabbable, canAdd, moreLabel, act }: RowPro
         <span
           aria-hidden="true"
           className={`flex shrink-0 ${
-            item.selected ? '' : 'opacity-0 group-hover:opacity-100 group-focus:opacity-100'
+            item.selected ? '' : 'invisible group-hover:visible group-focus:visible'
           }`}
         >
           {item.add && canAdd && (
