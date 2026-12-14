@@ -11,7 +11,7 @@ platform-only failure cannot reach a release unnoticed. The writer's files come 
 | Integration | `tests/integration/` | Vitest `integration` | Main-process modules on real temp folders and a real SQLite index, through their IPC handlers: book lifecycle, atomic saves under injected disk failures, settings files, search index, export writes, removing a recent book and moving a book to the Trash. |
 | Contract | `tests/contract/` | Vitest `contract` | Promises that must not change by accident: `book.json` v1, chapter files and the `<!-- rw lang=xx dir=… -->` marker (a golden book compared byte for byte), the preload API equal to main's IPC handlers, DOCX and EPUB contents. |
 | Security | `tests/security/` | Vitest `security` | Hostile paths and symlinks, hostile IPC arguments, odd Unicode and malformed files, and the config lines (fuses, CSP, sandbox) that must stay. |
-| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes (also with the inspector open), refusing a too-deep chapter, the application menu (clicked in main), command palette, shortcuts reference and context menus; M12: chapter and book find and replace, notes, outline, inspector tabs and resize, quick open, session goal and typewriter mode; M13: snapshots (take, compare, restore, undo, delete, restart) and import (preview, retitle, reorder, skip, sources unchanged); the welcome screen: default and chosen English font, recent-book menu by mouse and keyboard, Remove from Recent, Delete Book (cancel, Trash, failure, missing folder, the book that was open), themes × languages × narrow width; the corkboard: cards, synopsis and status kept across a restart, drag and Alt+arrow reorder in English and Urdu, the card menu, New Chapter and rename on a card, an order or planning changed by another program, a damaged planning file, widths down to 720 px; the Compile Studio: every tab, settings kept across leaving the Studio and a restart, only the last of two quick changes shown, a damaged `compile.json` kept until Reset, a frame nudged and dragged, running heads exported to PDF with the preview's page count, the export dialog's format notes; compiled PDFs read back with poppler (page size, roman and arabic numbers, odd-page chapters, blank pages, running heads, Urdu digits). |
+| E2E | `e2e/*.spec.ts` | Playwright (Electron) | The real app, built to `out/`, driven by keyboard and mouse with its own profile: writing in Urdu and English, saving, restart, chapters, search, settings, focus mode, PDF/DOCX/EPUB export, layout at common sizes (also with the inspector open), refusing a too-deep chapter, the application menu (clicked in main), command palette, shortcuts reference and context menus; M12: chapter and book find and replace, notes, outline, inspector tabs and resize, quick open, session goal and typewriter mode; M13: snapshots (take, compare, restore, undo, delete, restart) and import (preview, retitle, reorder, skip, sources unchanged); the welcome screen: a New Book form that asks only for a title (the book is Urdu in Lora), scrolling inside the app only when the window is short, recent-book menu by mouse and keyboard, Remove from Recent, Delete Book (cancel, Trash, failure, missing folder, the book that was open), themes × languages × narrow width; the workspace toolbar (each action, no overlap from 1920 to 720 px, English and Urdu); the text style drop-down (mouse, keys, type-ahead, focus, placement in Urdu); a book's writing language and English font changed in Settings and kept; the Blush theme kept across a restart; pointer and text cursors; the corkboard: cards, synopsis and status kept across a restart, drag and Alt+arrow reorder in English and Urdu, the card menu, New Chapter and rename on a card, an order or planning changed by another program, a damaged planning file, widths down to 720 px; the Compile Studio: every tab, settings kept across leaving the Studio and a restart, only the last of two quick changes shown, a damaged `compile.json` kept until Reset, a frame nudged and dragged, running heads exported to PDF with the preview's page count, the export dialog's format notes, pages black on white in every theme; compiled PDFs read back with poppler (page size, roman and arabic numbers, odd-page chapters, blank pages, running heads, Urdu digits). |
 | E2E tags | `@smoke`, `@security`, `@a11y` | Playwright `--grep` | Smoke: launch, write, save, reopen. Security: sandbox, isolation, no Node, CSP, no navigation or network. A11y: axe-core (WCAG 2.2 AA tags) and keyboard focus. |
 | Stress | `tests/stress/` | Vitest `stress` | 200,000-word and 300-chapter books, 200 quick saves, 50 book switches; 300 snapshots, planning for 300 chapters, 50k-word diff and restore, Replace All with snapshots, 5 MiB and 20-file imports. Prints timings, no limits. |
 | Performance | `e2e/perf.spec.ts`, `scripts/measure.sh` | Playwright `perf`, shell | App timings on the 50,000-word book (with the Compile Studio's first layout, a frame change and a page-size change) and the corkboard on a 300-chapter book; installer size and memory (PSS). Reported, not judged. |
@@ -40,10 +40,10 @@ Rules for new tests:
 
 | Command | Runs | Needs a build |
 |---|---|---|
-| `npm test` | unit + integration + contract + security, 338 tests (about 15 s) | no |
+| `npm test` | unit + integration + contract + security, 449 tests (about 15 s) | no |
 | `npm run test:unit` / `test:integration` / `test:contract` | one Vitest group | no |
 | `npm run test:coverage` | `npm test` with V8 coverage → `coverage/` (text, HTML, LCOV); fails under the thresholds | no |
-| `npm run test:e2e` | every E2E test except performance, 80 tests (about 5 min) | builds `out/` |
+| `npm run test:e2e` | every E2E test except performance, 110 tests (about 5 min) | builds `out/` |
 | `npm run test:smoke` | E2E `@smoke` only | builds `out/` |
 | `npm run test:security` | Vitest security + E2E `@security` | builds `out/` |
 | `npm run test:accessibility` | E2E `@a11y` | builds `out/` |
@@ -126,7 +126,7 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 | A scene or reference deleted without asking, or by Enter | E2E `navigator.spec.ts` (Cancel focused, Enter, Escape and a click outside keep it; focus comes back; Urdu right to left; axe in every theme and language) |
 | Move Scene Earlier or Later offered where it cannot move | `menu.test.ts` (first, last, only, unknown), E2E `menu.spec.ts` (context menu and Alt+arrows at both ends) |
 | An Urdu scene name turning the status bar's count around | E2E `navigator.spec.ts` (name and count in order, English and Urdu interface) |
-| Navigator not usable by keyboard or screen reader, or wrong in Urdu | E2E `navigator.spec.ts` (arrows, F2, Alt+arrows, menu key; → or ← by reading direction; axe on the navigator, lists and profiles in Paper, Sepia and Midnight, English and Urdu; 760 px) |
+| Navigator not usable by keyboard or screen reader, or wrong in Urdu | E2E `navigator.spec.ts` (arrows, F2, Alt+arrows, menu key; → or ← by reading direction; axe on the navigator, lists and profiles in Paper, Sepia, Midnight and Blush, English and Urdu; 760 px) |
 | Platform differences | the whole Vitest suite on 3 OSes; smoke on Windows and macOS each PR; full E2E on 3 OSes nightly |
 
 ## Coverage
@@ -448,7 +448,7 @@ reviewed by a native speaker.
 | **Usability and accessibility** | | | | | |
 | Keyboard only: every action reachable, focus always visible | | | | | |
 | Screen reader announces dialogs, save status and search results | | | | | |
-| Paper, Sepia and Midnight themes: Nastaliq readable | | | | | |
+| Paper, Sepia, Midnight and Blush themes: Nastaliq readable | | | | | |
 | English interface | | | | | |
 | Urdu interface: labels natural and mirrored correctly | | | | | |
 | Narrow window (760 px): chapters panel usable | | | | | |
@@ -463,7 +463,7 @@ reviewed by a native speaker.
 | macOS: traffic lights centered in the bar; File, Edit, … in the system menu bar only; full screen | | | | | |
 | GNOME and XFCE: buttons, drag and resize | | | | | |
 | Alt + underlined letter opens a menu; ← → move along the bar (English and Urdu) | | | | | |
-| Windows/Linux menus: themed in Paper, Sepia, Midnight; a screen reader (NVDA, Orca) reads items, checks and submenus | | | | | |
+| Windows/Linux menus: themed in Paper, Sepia, Midnight, Blush; a screen reader (NVDA, Orca) reads items, checks and submenus | | | | | |
 | Delete Book on each OS: the book appears in the system Trash (Recycle Bin, Finder Trash, desktop Trash) and restores intact | | | | | |
 | Error messages say what happened and what to do | | | | | |
 | 200 % text zoom: nothing cut off | | | | | |
