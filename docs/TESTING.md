@@ -121,6 +121,11 @@ after the CI workflow has run once. Turn on Dependabot alerts and the dependency
 | Scene titles printed, or breaks doubled | `markdown.test.ts` (reader breaks), `exports.test.ts` (DOCX and EPUB: two breaks, no titles); E2E `navigator.spec.ts` (Final Preview pages) |
 | Search or counts naming the wrong scene | `searchText.test.ts`, `search.test.ts` (scene of a result; an old index rebuilt), `stats.test.ts` |
 | References lost, overwritten, or leaking into the book | `references.test.ts` shared (validation, pruning) and integration (`notes/references.json` and one note each; reorder keeps links; another program's change, a damaged or newer file refused and left unchanged; a deleted reference's note removed), `paths.test.ts`, `ipc-input.test.ts`, `preload-ipc.test.ts`; E2E `navigator.spec.ts` (`book.json` untouched, restart) |
+| A deleted scene's links lost, or shown while it is gone | `references.test.ts` shared (`pruneLinks`) and integration (a dormant link written and read back); E2E `navigator.spec.ts` (delete, Undo, Redo, restart, links in the Inspector, counts and the file after each step) and `snapshots.spec.ts` (a restored scene and its links shown at once) |
+| An input method's composition across scene dividers duplicating text or losing a divider | E2E `navigator.spec.ts` through Chromium's IME path (Urdu, English, mixed; cancel; one Undo, Redo; restart; a selection made by keyboard just before) |
+| A scene or reference deleted without asking, or by Enter | E2E `navigator.spec.ts` (Cancel focused, Enter, Escape and a click outside keep it; focus comes back; Urdu right to left; axe in every theme and language) |
+| Move Scene Earlier or Later offered where it cannot move | `menu.test.ts` (first, last, only, unknown), E2E `menu.spec.ts` (context menu and Alt+arrows at both ends) |
+| An Urdu scene name turning the status bar's count around | E2E `navigator.spec.ts` (name and count in order, English and Urdu interface) |
 | Navigator not usable by keyboard or screen reader, or wrong in Urdu | E2E `navigator.spec.ts` (arrows, F2, Alt+arrows, menu key; → or ← by reading direction; axe on the navigator, lists and profiles in Paper, Sepia and Midnight, English and Urdu; 760 px) |
 | Platform differences | the whole Vitest suite on 3 OSes; smoke on Windows and macOS each PR; full E2E on 3 OSes nightly |
 
@@ -147,6 +152,13 @@ Two different things are called coverage here, and they do not add up:
 | After M11, menu and commands (195 tests) | 90.5 % | 83.6 % |
 | After M12, writing tools (241 tests) | 92.6 % | 85.7 % |
 | After M13, snapshots and import (291 tests) | 93.8 % | 87.5 % |
+| Before the stabilization milestone, at `67c2c13` (440 tests) | 80.6 % | 80.5 % |
+| After the stabilization milestone (448 tests) | 80.6 % | 80.7 % |
+
+Since M13 the global thresholds are not met, and `npm run test:coverage` fails at `67c2c13` as it
+does now: the Compile Studio's `compose.ts` and `flow.ts` (0 %, run only by E2E `compile.spec.ts`),
+`useReferences.ts` and `ui/menus.ts` (page hooks, run by E2E) came without unit tests, and
+`src/shared/references.ts` misses 3 of 48 branches. The thresholds were left as they are.
 
 Thresholds are the measured floor (93 / 87 / 92 functions / 94 lines), with stricter gates for
 `bookFiles.ts` (≥ 99 / 98), `snapshots.ts` (97 / 94), `importFiles.ts` (94 / 90: the branch for a
@@ -339,8 +351,15 @@ The IPC sender check follows Electron's security checklist. The page is the `fil
   the scene; when the book is opened again they are dropped (at the next save of the references). A
   snapshot restored after that brings the scene back without them.
 - Scene breaks are the only way scenes appear in the compiled book (no titles, no setting).
-- Scene Move Earlier/Later in the context menu are always enabled; at the first or last scene they
-  do nothing.
+- The status bar's word count for the caret's scene follows typing after a short pause, like the
+  chapter's count, not at every key.
+- After Reload from disk on a references conflict, the focus is not put back anywhere (the banner's
+  button is gone); a click or Tab is needed before Escape leaves the page.
+- Two rare E2E failures were each seen once or twice and not again in many repeats: the first
+  composition after launch committed twice (about 1 in 15 runs of a probe, 0 in 48 with logging),
+  and the command palette opened with a stray letter already in its field (once in about 180 runs;
+  the trace shows it there before the test typed). Neither has a known cause; both are watched in the
+  full runs.
 - A selection across scene dividers loses its text, never the dividers, on Backspace, Delete, Cut,
   typing or an input method's composition (the text goes when the composition starts, so a cancelled
   composition leaves it cleared; one Undo brings it back). E2E drives the composition through
