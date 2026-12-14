@@ -132,6 +132,13 @@ export async function answerTrash(app: ElectronApplication, trash: string | null
   }, trash)
 }
 
+// `locator` once its animations end: a menu drops into place as it opens (main.css `menu-in`), so
+// its box is measured where it stays.
+export async function settled(locator: Locator): Promise<Locator> {
+  await locator.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)))
+  return locator
+}
+
 export const editor = (page: Page): Locator => page.getByLabel('Chapter text')
 
 // Creates a book in `parent` through the welcome form, and returns the book's folder. A new book is

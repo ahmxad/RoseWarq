@@ -1,5 +1,5 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test'
-import { createBook, editor, expect, test } from './fixtures'
+import { createBook, editor, expect, settled, test } from './fixtures'
 import { createTestBook } from '../tests/support/factories'
 
 // The title bar the page draws, with the system's window buttons over its far corner. Playwright
@@ -88,7 +88,7 @@ test.describe('Title bar', () => {
     const button = (await file.boundingBox())!
     // Under the menu bar itself, over the workspace toolbar.
     const menuBar = (await page.locator('.titlebar').boundingBox())!
-    const box = (await menu.boundingBox())!
+    const box = (await (await settled(menu)).boundingBox())!
     expect(box.x).toBeCloseTo(button.x, 0)
     expect(box.y).toBeCloseTo(menuBar.y + menuBar.height, 0)
     // The same button closes it, and the focus is still in the text.
@@ -268,8 +268,13 @@ test.describe('Title bar', () => {
     const format = bar.getByRole('menuitem', { name: 'فارمیٹ' })
     await format.click()
     const menu = page.getByRole('menu', { name: 'فارمیٹ' })
-    const [button, box] = [(await format.boundingBox())!, (await menu.boundingBox())!]
+    const [button, box] = [
+      (await format.boundingBox())!,
+      (await (await settled(menu)).boundingBox())!
+    ]
+    const menuBar = (await page.locator('.titlebar').boundingBox())!
     expect(box.x + box.width).toBeCloseTo(button.x + button.width, 0)
+    expect(box.y).toBeCloseTo(menuBar.y + menuBar.height, 0)
     const bold = menu.getByRole('menuitemcheckbox', { name: 'جلی' })
     const keys = (await bold.locator('.menu-keys').boundingBox())!
     const label = (await bold.locator('.menu-label').boundingBox())!
