@@ -38,9 +38,9 @@ your computer.
 
 ## What you can do
 
-- Write in Urdu (Nastaliq) and English, even in the same paragraph or chapter
+- Native Urdu and English support.
 - Organize your book into chapters, and rename or reorder them any time
-- Your work saves itself as you type
+- Auto Save functionality, So you won't have to worry.
 - Search the whole book
 - Export to PDF, Word (DOCX) or EPUB for e-readers
 - Choose a Paper, Sepia, Midnight or Blush theme, and use focus mode to hide everything but your text
@@ -59,24 +59,13 @@ computer:
 | Mac with Intel chip  | `…-x64.dmg`              |
 | Linux                | `.AppImage` or `.deb`    |
 
-### The first time you open it
 
-RoseWarq is free and made by volunteers, so it is not registered with Microsoft or Apple. Your
-computer may warn you the first time. This is normal.
+## Little guide
 
-- **Windows:** if you see "Windows protected your PC", click **More info**, then **Run anyway**.
-- **Mac:** drag RoseWarq into Applications and open it. When macOS stops it, open **System
-  Settings → Privacy & Security**, scroll down and click **Open Anyway**. If macOS says the app is
-  damaged, open Terminal and run:
-  `xattr -d com.apple.quarantine /Applications/RoseWarq.app`
-- **Linux:** for the AppImage, right-click it, open **Properties** and allow it to run as a
-  program. Or double-click the `.deb` to install it.
-
-## Where your books are kept
-
-Each book is a normal folder on your computer, with the book's title as its name. You choose
-where it goes, such as your Documents folder. Inside it, every chapter is a plain text file. To
-back up a book, copy its folder.
+- Open the app.
+- Add your title. 'Create Book'
+- A dialogue will open. Just press again Create book.
+- The folder will be your book's home.
 
 ## Feedback
 
