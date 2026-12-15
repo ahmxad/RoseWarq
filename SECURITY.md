@@ -57,3 +57,12 @@ Out of scope:
 ## Verifying downloads
 
 Download installers only from the GitHub Releases page of this repository.
+
+Each file on a release page shows its SHA-256 checksum. To check a download, compare that value
+with the one your computer computes:
+
+- Linux: `sha256sum rosewarq-<version>.AppImage`
+- macOS: `shasum -a 256 rosewarq-<version>-arm64.dmg`
+- Windows (PowerShell): `Get-FileHash rosewarq-<version>-setup.exe`
+
+If they differ, do not install the file, and report it as described above.
