@@ -1,9 +1,9 @@
 // Loaded in <head> so the saved theme applies before the page paints.
-let theme = 'dark'
+let theme = 'light'
 try {
-  theme = localStorage.getItem('theme') || 'dark'
+  theme = localStorage.getItem('theme') || 'light'
 } catch {
-  // Storage blocked (private mode): fall back to Midnight.
+  // Storage blocked (private mode): fall back to Paper.
 }
 document.documentElement.dataset.theme = theme
 
