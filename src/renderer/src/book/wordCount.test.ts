@@ -33,4 +33,8 @@ describe('chapterWords', () => {
       '<!-- rw lang=en dir=ltr -->\nTwo **words**\n\n&nbsp;\n\n- one\n'
     expect(chapterWords(file)).toBe(5)
   })
+
+  it('keeps the words on either side of a marker apart', () => {
+    expect(chapterWords('one<!-- rw dir=ltr -->two')).toBe(2)
+  })
 })

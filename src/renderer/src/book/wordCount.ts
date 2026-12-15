@@ -13,7 +13,8 @@ export function countWords(text: string): number {
 export const chapterWords = (text: string): number =>
   countWords(
     splitChapter(text)
-      .body.replace(/<!--[\s\S]*?-->/g, '')
+      // A space, not '', so removed markers cannot join into a new one or glue words together.
+      .body.replace(/<!--[\s\S]*?-->/g, ' ')
       .replace(/&nbsp;/g, ' ')
   )
 
