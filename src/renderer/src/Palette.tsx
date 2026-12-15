@@ -52,7 +52,7 @@ const shortcut = (keys: string[]): string => keys.map((k) => keyLabel(k, isMac))
 
 function entries(props: Props, extra: [string, string[]][]): Entry[] {
   const { actions, choices, uiLang: lang } = props
-  const group = (id: CommandId): string => groups[defs[id].group][lang].replace('&', '')
+  const group = (id: CommandId): string => groups[defs[id].group][lang].replaceAll('&', '')
   const list: Entry[] = []
   for (const id of Object.keys(defs).filter(isCommandId)) {
     const action = actions[id]
@@ -76,7 +76,7 @@ function entries(props: Props, extra: [string, string[]][]): Entry[] {
     }
   }
   if (props.mode === 'shortcuts') {
-    const other = groups.edit[lang].replace('&', '')
+    const other = groups.edit[lang].replaceAll('&', '')
     return [
       ...list.filter((entry) => entry.keys),
       ...extra.map(([name, keys]) => ({
