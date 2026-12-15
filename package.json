@@ -1,6 +1,6 @@
 {
   "name": "rosewarq",
-  "version": "1.0.0-beta.2",
+  "version": "1.0.0-beta.3",
   "description": "Offline writing app for books and novels in Urdu and English",
   "main": "./out/main/index.js",
   "author": "RoseWarq contributors",
