@@ -68,6 +68,8 @@ test('Given an existing book, the writer splits a chapter into scenes, names, mo
   // Clicking a scene puts the caret in it; Alt+↑ moves it before Scene 1, with its text.
   await rows.nth(1).click()
   await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true')
+  // The click focuses the editor a frame later; focusing the row before that loses the key.
+  await expect(editor(page)).toBeFocused()
   await rows.nth(2).focus()
   await page.keyboard.press('Alt+ArrowUp')
   await expect(rows).toHaveText(['The Village', 'Arrival', 'Scene 2', 'دریا کے کنارے', /A very/])
