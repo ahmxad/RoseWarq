@@ -72,6 +72,12 @@ computer:
 Found a problem or have an idea? Tell us on the
 [Issues page](https://github.com/ahmxad/RoseWarq/issues).
 
+Found a security problem? Please report it privately, as [SECURITY.md](SECURITY.md) explains.
+
+## Contributing
+
+Want to help? Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+
 ## License
 
 RoseWarq is free and open source under the [Apache License 2.0](LICENSE). It uses the Noto
