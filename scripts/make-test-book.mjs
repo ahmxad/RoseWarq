@@ -26,7 +26,8 @@ if (!folder) throw new Error('Give a folder for the new book')
 const segmenter = new Intl.Segmenter('ur', { granularity: 'word' })
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 const words = (text) =>
-  [...segmenter.segment(text.replace(/<!--.*-->/g, ''))].filter((part) => part.isWordLike).length
+  [...segmenter.segment(text.replace(/<!--[\s\S]*?-->/g, ' '))].filter((part) => part.isWordLike)
+    .length
 const repeats = Math.max(1, Math.round(WORDS / CHAPTERS / words(sample)))
 
 mkdirSync(join(folder, 'chapters'), { recursive: true })

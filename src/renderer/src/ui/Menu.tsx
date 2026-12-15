@@ -7,7 +7,7 @@ import { closeMenu, type Open, pick, place, rtl, useOpenMenu } from './menus'
 // The title bar's menus and the context menus on Windows and Linux, as menus.ts has them open:
 // drawn here and chosen with the mouse or the keyboard.
 
-const plain = (label: string): string => label.replace('&', '')
+const plain = (label: string): string => label.replaceAll('&', '')
 // How long the pointer may rest before a submenu opens or closes, so it can cross other items.
 const HOVER_MS = 200
 

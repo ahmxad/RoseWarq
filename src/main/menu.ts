@@ -203,7 +203,7 @@ export function menuTemplate(state: MenuState, mac: boolean, send: Send): Item[]
   const { item, choice, role, word, editRoles, direction } = builder(state, send)
   const lang = state.uiLang
   const group = (name: keyof typeof groups, submenu: Item[]): Item => ({
-    label: mac ? groups[name][lang].replace('&', '') : groups[name][lang],
+    label: mac ? groups[name][lang].replaceAll('&', '') : groups[name][lang],
     submenu
   })
   return [
