@@ -248,3 +248,60 @@ details ol {
 details p {
   margin: 0 0 0.25rem;
 }
+
+/* Home: the app's window resting on a manuscript page. */
+.hero {
+  display: grid;
+  gap: 3rem;
+  align-items: center;
+}
+@media (min-width: 60rem) {
+  .hero {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    padding-block: 5rem 6rem;
+  }
+}
+.tag {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+}
+.hero h1 {
+  font-size: clamp(2.75rem, 7vw, 4rem);
+}
+.urdu {
+  font-family: var(--urdu);
+  line-height: 2.3;
+}
+.window {
+  position: relative;
+  isolation: isolate;
+  margin: 1rem 1rem 1.5rem;
+}
+.window img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow:
+    0 2px 4px rgb(var(--shadow) / 0.12),
+    0 24px 48px -12px rgb(var(--shadow) / 0.35);
+}
+/* A ruled sheet tucked under the window. */
+.window::before {
+  content: '';
+  position: absolute;
+  inset: -1rem 8% -1.5rem -1rem;
+  z-index: -1;
+  transform: rotate(-2.5deg);
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(90deg, transparent 2.5rem, var(--rose-soft) 2.5rem 2.6rem, transparent 2.6rem),
+    repeating-linear-gradient(transparent 0 1.7rem, var(--border) 1.7rem 1.75rem), var(--sheet);
+  box-shadow: 0 6px 16px -6px rgb(var(--shadow) / 0.3);
+}
