@@ -1,41 +1,76 @@
-/* Colors copied from the app's themes (src/renderer/src/assets/main.css). */
+/* A writer's desk: paper, ink and the logo's rose. Base colors follow the app's themes. */
+@font-face {
+  font-family: 'Lora';
+  src: url('fonts/lora-latin-wght-normal.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Noto Nastaliq Urdu';
+  src: url('fonts/NotoNastaliqUrdu.ttf') format('truetype');
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
-  --canvas: #ecebe5;
-  --surface: #faf9f5;
-  --ink: #252822;
-  --ink-muted: #5f635b;
-  --border: #ddded6;
-  --accent: #336b62;
-  --accent-soft: #e4efeb;
+  --canvas: #ede8dd;
+  --surface: #fbf8f1;
+  --sheet: #fffdf8;
+  --hover: #e4ded1;
+  --ink: #2a2622;
+  --ink-muted: #5f574d;
+  --border: #d9d0bf;
+  --rose: #b02a3c;
+  --on-rose: #ffffff;
+  --rose-soft: #f6e3e5;
+  --cork: #b48a5e;
+  --frame: #6e4b2e;
+  --shadow: 42 30 18;
+  --serif: 'Lora', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --urdu: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .07 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 [data-theme='sepia'] {
-  --canvas: #e9e0d0;
+  --canvas: #e7dcc8;
   --surface: #f8f1e3;
+  --sheet: #fcf7eb;
+  --hover: #ddd0b9;
   --ink: #302a21;
   --ink-muted: #65594a;
-  --border: #ded2be;
-  --accent: #3d675c;
-  --accent-soft: #e5ece2;
+  --border: #d6c8ae;
+  --rose: #a3283a;
+  --rose-soft: #f0dcd6;
+  --cork: #a87d52;
+  --frame: #634228;
 }
 [data-theme='dark'] {
   color-scheme: dark;
   --canvas: #171b1a;
   --surface: #202624;
+  --sheet: #262d2b;
+  --hover: #2c3431;
   --ink: #e9eee9;
   --ink-muted: #a9b2ac;
-  --border: #343d38;
-  --accent: #82b7a9;
-  --accent-soft: #263c36;
+  --border: #38423d;
+  --rose: #ef8a98;
+  --on-rose: #171b1a;
+  --rose-soft: #3a2a2e;
+  --cork: #5a4632;
+  --frame: #2b2017;
+  --shadow: 0 0 0;
 }
 [data-theme='blush'] {
-  --canvas: #f3eaee;
+  --canvas: #f2e8ec;
   --surface: #fcf8f9;
+  --sheet: #fffbfc;
+  --hover: #e9dce2;
   --ink: #3a2c33;
   --ink-muted: #6e5a64;
-  --border: #e4d3da;
-  --accent: #8f5068;
-  --accent-soft: #f3e4ea;
+  --border: #e1cfd7;
+  --rose: #a8324d;
+  --rose-soft: #f5e2e8;
+  --cork: #b48a68;
+  --frame: #6b4a3a;
 }
 
 * {
@@ -46,7 +81,7 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--canvas);
+  background: var(--grain), var(--canvas);
   color: var(--ink);
   font:
     16px/1.6 system-ui,
@@ -55,73 +90,31 @@ body {
     sans-serif;
 }
 a {
-  color: var(--accent);
+  color: inherit;
+  text-decoration-color: var(--rose);
+  text-underline-offset: 0.2em;
+}
+a:hover {
+  color: var(--rose);
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--rose);
   outline-offset: 2px;
 }
-
-header,
-main,
-footer {
-  width: 100%;
-  max-width: 46rem;
-  margin: 0 auto;
-  padding: 0 1.25rem;
-}
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1.25rem;
-  padding-top: 1rem;
-  padding-bottom: 1rem;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-right: auto;
-  color: var(--ink);
+h1,
+h2 {
+  font-family: var(--serif);
   font-weight: 600;
-  text-decoration: none;
-}
-nav {
-  display: flex;
-  gap: 1rem;
-}
-nav a {
-  color: var(--ink-muted);
-  text-decoration: none;
-}
-nav a:hover,
-nav a[aria-current='page'] {
-  color: var(--ink);
-}
-select {
-  font: inherit;
-  font-size: 0.875rem;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.2rem 0.4rem;
-}
-
-main {
-  flex: 1;
-  padding-top: 1.5rem;
-  padding-bottom: 2rem;
+  letter-spacing: -0.01em;
 }
 h1 {
-  font-size: 2rem;
-  line-height: 1.25;
-  margin: 0 0 0.75rem;
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  line-height: 1.15;
+  margin: 0 0 1rem;
 }
 h2 {
-  font-size: 1.125rem;
-  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  margin: 0 0 0.75rem;
 }
 p {
   margin: 0 0 1rem;
@@ -129,49 +122,121 @@ p {
 .muted {
   color: var(--ink-muted);
 }
-.hero {
-  text-align: center;
-  padding-top: 3rem;
+code {
+  overflow-wrap: anywhere;
+  font-size: 0.9em;
 }
+
+/* Header and footer span the window like the app's title bar and status bar. */
+header,
+main,
+footer {
+  width: 100%;
+  margin: 0 auto;
+  --gutter: max(1.25rem, (100% - 68rem) / 2);
+  padding-inline: var(--gutter);
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding-block: 0.6rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-right: auto;
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.brand:hover {
+  color: inherit;
+}
+nav {
+  display: flex;
+  gap: 0.25rem;
+}
+nav a {
+  padding: 0.3rem 0.8rem;
+  border-radius: 6px;
+  color: var(--ink-muted);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+nav a:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+nav a[aria-current='page'] {
+  background: var(--canvas);
+  color: var(--ink);
+  box-shadow: inset 0 -2px var(--rose);
+}
+select {
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--ink);
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.25rem 0.4rem;
+}
+main {
+  flex: 1;
+  padding-block: 3rem 4rem;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
 .lead {
   font-size: 1.125rem;
   color: var(--ink-muted);
   max-width: 32rem;
-  margin: 0 auto 1.75rem;
 }
 .button {
   display: inline-block;
-  padding: 0.55rem 1.1rem;
+  padding: 0.6rem 1.25rem;
   border-radius: 8px;
-  background: var(--accent);
-  color: var(--surface);
+  background: var(--rose);
+  color: var(--on-rose);
   font-weight: 600;
   text-decoration: none;
+  box-shadow: 0 1px 2px rgb(var(--shadow) / 0.25);
+}
+.button:hover {
+  color: var(--on-rose);
+  filter: brightness(1.08);
 }
 .button.soft {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1rem 1.25rem;
-  margin-bottom: 0.75rem;
-}
-.card .button {
-  margin: 0 0.5rem 0.5rem 0;
-}
-.card p:last-child {
-  margin-bottom: 0;
+  background: var(--rose-soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 details {
   font-size: 0.875rem;
 }
 summary {
   cursor: pointer;
-  color: var(--accent);
+  color: var(--ink-muted);
   font-weight: 600;
+}
+summary:hover {
+  color: var(--ink);
 }
 details[open] summary {
   margin-bottom: 0.5rem;
@@ -182,19 +247,4 @@ details ol {
 }
 details p {
   margin: 0 0 0.25rem;
-}
-code {
-  overflow-wrap: anywhere;
-}
-
-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding-top: 1rem;
-  padding-bottom: 1.25rem;
-  border-top: 1px solid var(--border);
-  font-size: 0.875rem;
-  color: var(--ink-muted);
 }
