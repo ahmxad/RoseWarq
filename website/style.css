@@ -178,6 +178,13 @@ nav a[aria-current='page'] {
   color: var(--ink);
   box-shadow: inset 0 -2px var(--rose);
 }
+/* Phones: brand and theme on one row, the tabs on the next. */
+@media (max-width: 40rem) {
+  nav {
+    order: 1;
+    width: 100%;
+  }
+}
 select {
   font: inherit;
   font-size: 0.875rem;
