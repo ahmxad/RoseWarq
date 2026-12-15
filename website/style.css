@@ -373,3 +373,109 @@ details p {
   line-height: 1.6;
   color: var(--ink-muted);
 }
+
+/* Download: paper notes pinned to a corkboard in a wooden frame. */
+.notice {
+  max-width: 40rem;
+  padding: 0.6rem 0.9rem;
+  border-left: 3px solid var(--rose);
+  background: var(--surface);
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
+}
+.notice strong {
+  color: var(--ink);
+}
+.corkboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  align-items: start;
+  gap: 2.5rem 2rem;
+  margin-top: 2rem;
+  padding: clamp(1.75rem, 4vw, 3rem) clamp(1rem, 3vw, 2.5rem);
+  border: 10px solid var(--frame);
+  border-radius: 6px;
+  /* Coarse, uneven noise reads as cork; a regular dot grid looked like pegboard. */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .06 0 0 0 0 .02 .9 0 0 0 -.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E"),
+    var(--cork);
+  box-shadow:
+    inset 0 2px 8px rgb(0 0 0 / 0.35),
+    0 1px 0 rgb(255 255 255 / 0.2),
+    0 12px 28px -14px rgb(var(--shadow) / 0.5);
+}
+.note {
+  position: relative;
+  padding: 1.75rem 1.25rem 1.25rem;
+  background: var(--grain), var(--sheet);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.2),
+    0 10px 18px -10px rgb(0 0 0 / 0.45);
+}
+/* The pin: a rose head with a small highlight and a short shadow below. */
+.note::before {
+  content: '';
+  position: absolute;
+  top: 0.55rem;
+  left: 50%;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-left: -0.45rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.7) 0 12%, var(--rose) 45%);
+  box-shadow: 1px 3px 3px rgb(0 0 0 / 0.35);
+}
+@media (min-width: 40rem) {
+  .note:nth-child(1) {
+    transform: rotate(-1.5deg);
+  }
+  .note:nth-child(2) {
+    transform: rotate(1deg);
+  }
+  .note:nth-child(3) {
+    transform: rotate(-0.5deg);
+  }
+}
+.note h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.note svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--ink-muted);
+}
+.note dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px dashed var(--border);
+  font-size: 0.875rem;
+}
+.note dt {
+  color: var(--ink-muted);
+}
+.note dd {
+  margin: 0;
+}
+.note .button {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.note .button span {
+  font-weight: 400;
+  font-size: 0.875rem;
+  opacity: 0.85;
+}
+.note details {
+  margin-top: 0.75rem;
+}
