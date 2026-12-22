@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { mkdir, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { createTestBook, mixed } from '../tests/support/factories'
-import { editor, expect, test } from './fixtures'
+import { clickPopup, editor, expect, mac, popupItems, recordPopups, test } from './fixtures'
 
 // Automated checks find only part of the problems; docs/TESTING.md has the manual checklist.
 async function violations(page: Page): Promise<string[]> {
@@ -37,15 +37,18 @@ test.describe('Accessibility @a11y', () => {
     await createTestBook(recent[1], { lang: 'en', title: 'Rain' })
     for (const theme of ['light', 'sepia', 'dark', 'blush']) {
       await writeFile(join(profile, 'settings.json'), JSON.stringify({ theme, recent }))
-      const { app, page } = await launch()
+      const launched = await launch()
+      const { app, page } = launched
+      await recordPopups(app)
       for (const lang of ['English', 'اردو']) {
         await page.getByRole('radiogroup').getByText(lang, { exact: true }).click()
         const at = `${theme}, ${lang}`
         expect(await violations(page), at).toEqual([])
         await page.getByRole('listitem').nth(1).getByRole('button').last().click()
-        await expect(page.getByRole('menu')).toBeVisible()
-        expect(await violations(page), `${at}, menu`).toEqual([])
-        await page.getByRole('menuitem').last().click()
+        await expect.poll(() => popupItems(launched)).not.toEqual([])
+        if (!mac) expect(await violations(page), `${at}, menu`).toEqual([])
+        const [remove] = (await popupItems(launched)).at(-1)!
+        await clickPopup(launched, remove)
         await expect(page.getByRole('dialog')).toBeVisible()
         expect(await violations(page), `${at}, delete dialog`).toEqual([])
         await page.keyboard.press('Escape')

@@ -5,7 +5,19 @@ import { existsSync } from 'fs'
 import { mkdir, readdir, readFile, rm, writeFile } from 'fs/promises'
 import { join, sep } from 'path'
 import { createTestBook } from '../tests/support/factories'
-import { answerFolder, answerTrash, createBook, editor, expect, test } from './fixtures'
+import {
+  answerFolder,
+  answerTrash,
+  clickPopup,
+  createBook,
+  editor,
+  expect,
+  type Launched,
+  mac,
+  popupItems,
+  recordPopups,
+  test
+} from './fixtures'
 
 test.describe('First launch @smoke', () => {
   test('Given a new profile, when the app starts, then the welcome screen shows with no recent books', async ({
@@ -90,11 +102,17 @@ const recentRow = (page: Page, title: string): Locator =>
     .getByRole('listitem')
     .filter({ has: page.getByRole('button', { name: `Actions for ${title}` }) })
 
-async function openActions(page: Page, title: string): Promise<Locator> {
-  await page.getByRole('button', { name: `Actions for ${title}` }).click()
-  const menu = page.getByRole('menu', { name: title })
-  await expect(menu).toBeVisible()
-  return menu
+// Opens a recent book's menu and returns its items; `choose` also picks one.
+async function openActions(launched: Launched, title: string): Promise<[string, boolean][]> {
+  await recordPopups(launched.app)
+  await launched.page.getByRole('button', { name: `Actions for ${title}` }).click()
+  await expect.poll(() => popupItems(launched)).not.toEqual([])
+  return popupItems(launched)
+}
+
+async function choose(launched: Launched, title: string, item: string): Promise<void> {
+  await openActions(launched, title)
+  await clickPopup(launched, item)
 }
 
 test.describe('New book', () => {
@@ -175,22 +193,22 @@ test.describe('Recent books', () => {
     work
   }) => {
     await seed(profile, work, [{ title: 'Rain' }])
-    const { page } = await launch()
-    const menu = await openActions(page, 'Rain')
-    await expect(menu.getByRole('menuitem')).toHaveText([
-      'Open',
-      'Show in Folder',
-      'Copy Path',
-      'Remove from Recent Books',
-      'Delete Book…'
+    const launched = await launch()
+    const { page } = launched
+    expect(await openActions(launched, 'Rain')).toEqual([
+      ['Open', true],
+      ['Show in Folder', true],
+      ['Copy Path', true],
+      ['Remove from Recent Books', true],
+      ['Delete Book…', true]
     ])
-    await expect(page.getByRole('button', { name: 'Actions for Rain' })).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    )
-    await page.keyboard.press('Escape')
-    await expect(menu).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Actions for Rain' })).toBeFocused()
+    if (!mac) {
+      const button = page.getByRole('button', { name: 'Actions for Rain' })
+      await expect(button).toHaveAttribute('aria-expanded', 'true')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('menu')).toBeHidden()
+      await expect(button).toBeFocused()
+    }
     await expect(editor(page)).toBeHidden()
     await page.getByRole('button', { name: /^Rain/ }).click()
     await expect(editor(page)).toBeVisible()
@@ -201,6 +219,7 @@ test.describe('Recent books', () => {
     profile,
     work
   }) => {
+    test.skip(mac, 'macOS shows its menus natively')
     await seed(profile, work, [{ title: 'Rain' }])
     const { page } = await launch()
     await page.getByRole('button', { name: 'Actions for Rain' }).focus()
@@ -219,17 +238,14 @@ test.describe('Recent books', () => {
     work
   }) => {
     const [folder] = await seed(profile, work, [{ title: 'Rain' }])
-    const { app, page } = await launch()
+    const launched = await launch()
+    const { app, page } = launched
     await app.evaluate(({ shell }) => {
       shell.showItemInFolder = (path) => void ((globalThis as { shown?: string }).shown = path)
     })
-    await (
-      await openActions(page, 'Rain')
-    )
-      .getByRole('menuitem', { name: 'Show in Folder' })
-      .click()
+    await choose(launched, 'Rain', 'Show in Folder')
     expect(await app.evaluate(() => (globalThis as { shown?: string }).shown)).toBe(folder)
-    await (await openActions(page, 'Rain')).getByRole('menuitem', { name: 'Copy Path' }).click()
+    await choose(launched, 'Rain', 'Copy Path')
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(folder)
     await expect(editor(page)).toBeHidden()
   })
@@ -241,12 +257,9 @@ test.describe('Recent books', () => {
   }) => {
     const [folder, other] = await seed(profile, work, [{ title: 'Rain' }, { title: 'Sun' }])
     const before = await tree(folder)
-    const { app, page } = await launch()
-    await (
-      await openActions(page, 'Rain')
-    )
-      .getByRole('menuitem', { name: 'Remove from Recent Books' })
-      .click()
+    const launched = await launch()
+    const { app, page } = launched
+    await choose(launched, 'Rain', 'Remove from Recent Books')
     await expect(recentRow(page, 'Rain')).toHaveCount(0)
     await expect(recentRow(page, 'Sun')).toBeVisible()
     expect(await tree(folder)).toEqual(before)
@@ -268,15 +281,12 @@ test.describe('Delete book', () => {
   }) => {
     const [folder] = await seed(profile, work, [{ title: 'Rain' }])
     const before = await tree(folder)
-    const { app, page } = await launch()
+    const launched = await launch()
+    const { app, page } = launched
     await answerTrash(app, work)
     const dialog = page.getByRole('dialog', { name: 'Delete book?' })
     for (const answer of ['Cancel', 'Escape', 'Enter']) {
-      await (
-        await openActions(page, 'Rain')
-      )
-        .getByRole('menuitem', { name: 'Delete Book…' })
-        .click()
+      await choose(launched, 'Rain', 'Delete Book…')
       await expect(dialog).toContainText('Are you sure you want to delete Rain?')
       await expect(dialog).toContainText(folder)
       await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
@@ -298,9 +308,10 @@ test.describe('Delete book', () => {
     const before = await tree(folder)
     const trash = join(work, '.trash')
     await mkdir(trash)
-    const { app, page } = await launch()
+    const launched = await launch()
+    const { app, page } = launched
     await answerTrash(app, trash)
-    await (await openActions(page, 'Rain')).getByRole('menuitem', { name: 'Delete Book…' }).click()
+    await choose(launched, 'Rain', 'Delete Book…')
     await page.getByRole('button', { name: 'Move to Trash' }).click()
     await expect(page.getByRole('dialog', { name: 'Delete book?' })).toBeHidden()
     await expect(recentRow(page, 'Rain')).toHaveCount(0)
@@ -325,12 +336,13 @@ test.describe('Delete book', () => {
     const [folder] = await seed(profile, work, [{ title: 'Rain' }])
     const trash = join(work, '.trash')
     await mkdir(trash)
-    const { app, page } = await launch()
+    const launched = await launch()
+    const { app, page } = launched
     await answerTrash(app, trash)
     await page.getByRole('button', { name: /^Rain/ }).click()
     await expect(editor(page)).toBeVisible()
     await page.getByRole('button', { name: 'Library' }).click()
-    await (await openActions(page, 'Rain')).getByRole('menuitem', { name: 'Delete Book…' }).click()
+    await choose(launched, 'Rain', 'Delete Book…')
     await page.getByRole('button', { name: 'Move to Trash' }).click()
     await expect(recentRow(page, 'Rain')).toHaveCount(0)
     expect(existsSync(folder)).toBe(false)
@@ -344,9 +356,10 @@ test.describe('Delete book', () => {
   }) => {
     const [folder] = await seed(profile, work, [{ title: 'Rain' }])
     const before = await tree(folder)
-    const { app, page } = await launch()
+    const launched = await launch()
+    const { app, page } = launched
     await answerTrash(app, null)
-    await (await openActions(page, 'Rain')).getByRole('menuitem', { name: 'Delete Book…' }).click()
+    await choose(launched, 'Rain', 'Delete Book…')
     const dialog = page.getByRole('dialog', { name: 'Delete book?' })
     await dialog.getByRole('button', { name: 'Move to Trash' }).click()
     await expect(dialog.getByRole('alert')).toHaveText(
@@ -364,13 +377,17 @@ test.describe('Delete book', () => {
   }) => {
     const [folder] = await seed(profile, work, [{ title: 'Rain' }])
     await rm(folder, { recursive: true })
-    const { page } = await launch()
+    const launched = await launch()
+    const { page } = launched
     await expect(recentRow(page, 'Rain')).toContainText('Cannot be read')
-    const menu = await openActions(page, 'Rain')
-    for (const name of ['Open', 'Show in Folder', 'Delete Book…']) {
-      await expect(menu.getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true')
-    }
-    await menu.getByRole('menuitem', { name: 'Remove from Recent Books' }).click()
+    expect(await openActions(launched, 'Rain')).toEqual([
+      ['Open', false],
+      ['Show in Folder', false],
+      ['Copy Path', true],
+      ['Remove from Recent Books', true],
+      ['Delete Book…', false]
+    ])
+    await clickPopup(launched, 'Remove from Recent Books')
     await expect(page.getByText('Books you create or open will be listed here.')).toBeVisible()
   })
 })
@@ -415,6 +432,8 @@ test('Given each theme, both interface languages and a narrow window, the welcom
           .getByRole('button', { name: /Actions for|اقدامات/ })
         const box = (await more.boundingBox())!
         expect(box.x >= row.x && box.x + box.width <= row.x + row.width, at).toBe(true)
+        // macOS places its native menu itself.
+        if (mac) continue
         await more.click()
         const menu = (await page.getByRole('menu').boundingBox())!
         expect(menu.x >= 0 && menu.x + menu.width <= width, at).toBe(true)
