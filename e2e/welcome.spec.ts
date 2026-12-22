@@ -3,7 +3,7 @@ import electron from 'electron'
 import type { Locator, Page } from '@playwright/test'
 import { existsSync } from 'fs'
 import { mkdir, readdir, readFile, rm, writeFile } from 'fs/promises'
-import { join } from 'path'
+import { join, sep } from 'path'
 import { createTestBook } from '../tests/support/factories'
 import { answerFolder, answerTrash, createBook, editor, expect, test } from './fixtures'
 
@@ -83,7 +83,7 @@ async function seed(
 }
 
 const tree = async (folder: string): Promise<string[]> =>
-  (await readdir(folder, { recursive: true })).map(String).sort()
+  (await readdir(folder, { recursive: true })).map((path) => path.replaceAll(sep, '/')).sort()
 
 const recentRow = (page: Page, title: string): Locator =>
   page
