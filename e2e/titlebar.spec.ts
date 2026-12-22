@@ -351,16 +351,19 @@ test.describe('Title bar', () => {
         else window[action]()
       }, action)
 
+    const isFull = (): Promise<boolean> =>
+      app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen())
+
     await clearOfWindowButtons(page)
     await win('maximize')
     await clearOfWindowButtons(page)
     await win('unmaximize')
     await win('full')
-    await expect
-      .poll(() => page.evaluate(() => navigator.windowControlsOverlay.visible))
-      .toBe(false)
+    // Not the overlay's own `visible`: it stays true in full screen on Windows.
+    await expect.poll(isFull).toBe(true)
     await clearOfWindowButtons(page)
     await win('window')
+    await expect.poll(isFull).toBe(false)
     await expect.poll(() => page.evaluate(() => navigator.windowControlsOverlay.visible)).toBe(true)
 
     // Narrow: one menu button holds every group.
