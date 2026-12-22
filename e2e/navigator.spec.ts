@@ -883,11 +883,12 @@ test('Given a book with scenes and references, the navigator and its pages in En
     await expect(trees.first().getByRole('treeitem')).toHaveCount(6)
     // Every kind open, so the whole navigator shows.
     const refRows = trees.nth(1).getByRole('treeitem')
-    for (let i = 0; i < (await refRows.count()); i++) {
-      if ((await refRows.nth(i).getAttribute('aria-expanded')) === 'false') {
-        // Opening follows the reading direction: ← in Urdu.
-        await refRows.nth(i).press(uiLang === 'ur' ? 'ArrowLeft' : 'ArrowRight')
-      }
+    const closed = trees.nth(1).locator('[aria-expanded="false"]')
+    for (const left of [2, 1, 0]) {
+      await expect(closed).toHaveCount(left + 1)
+      // Opening follows the reading direction: ← in Urdu.
+      await closed.first().press(uiLang === 'ur' ? 'ArrowLeft' : 'ArrowRight')
+      await expect(closed).toHaveCount(left)
     }
     await expect(refRows).toHaveCount(8)
     expect(await violations(page), at).toEqual([])
