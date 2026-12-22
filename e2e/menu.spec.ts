@@ -246,6 +246,8 @@ test.describe('Command palette', () => {
     launch
   }) => {
     const { page } = await launch()
+    // A key pressed before the page is up is lost.
+    await expect(page.getByRole('heading', { name: 'New book' })).toBeVisible()
     await page.keyboard.press('ControlOrMeta+/')
     const list = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
     await expect(list.getByRole('option', { name: /Command Palette/ })).toContainText(
