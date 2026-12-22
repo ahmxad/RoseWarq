@@ -202,6 +202,9 @@ test.describe('Title bar', () => {
     const launched = await launch()
     const { page } = launched
     await createBook(launched, work)
+    // Wide enough for the title, which a narrow bar hides: CI's Windows screen is 1024 px.
+    await resize(launched.app, 1280, 720)
+    await expect(page.locator('.titlebar-title')).toBeVisible()
     const bar = page.getByRole('menubar', { name: 'Menu bar' })
     const region = (): Promise<string> =>
       page.evaluate(() =>
