@@ -139,13 +139,64 @@ export async function settled(locator: Locator): Promise<Locator> {
   return locator
 }
 
+// Context menus are native on macOS: recorded in main and clicked there. Elsewhere the page draws
+// them, and the test uses them as the writer would.
+export const mac = process.platform === 'darwin'
+
+export async function recordPopups(app: ElectronApplication): Promise<void> {
+  if (!mac) return
+  await app.evaluate(({ Menu }) => {
+    Menu.prototype.popup = function (this: Electron.Menu) {
+      ;(globalThis as { popup?: Electron.Menu }).popup = this
+    }
+  })
+}
+
+// The labels of the open context menu and whether each is enabled.
+export const popupItems = ({ app, page }: Launched): Promise<[string, boolean][]> =>
+  mac
+    ? app.evaluate(() =>
+        ((globalThis as { popup?: Electron.Menu }).popup?.items ?? [])
+          .filter((item) => item.type !== 'separator')
+          .map((item) => [item.label, item.enabled] as [string, boolean])
+      )
+    : page
+        .locator('.menu')
+        .first()
+        .locator(':scope > * > [data-index]')
+        .evaluateAll((items) =>
+          items.map((item) => [
+            item.querySelector('.menu-label')!.textContent!,
+            !item.hasAttribute('aria-disabled')
+          ])
+        )
+
+export async function clickPopup({ app, page }: Launched, ...path: string[]): Promise<void> {
+  if (!mac) {
+    for (const label of path) {
+      await page
+        .locator('.menu-item')
+        .filter({ has: page.locator('.menu-label').getByText(label, { exact: true }) })
+        .click()
+    }
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    return
+  }
+  await app.evaluate((_, path) => {
+    let items = (globalThis as { popup?: Electron.Menu }).popup!.items
+    for (const label of path.slice(0, -1))
+      items = items.find((i) => i.label === label)!.submenu!.items
+    items.find((i) => i.label === path[path.length - 1])!.click()
+    delete (globalThis as { popup?: Electron.Menu }).popup
+  }, path)
+}
+
 // Moving and deleting by keyboard in the text. On macOS End only scrolls, and ⌘⌫ deletes the line.
-const onMac = process.platform === 'darwin'
 export const keys = {
-  lineEnd: onMac ? 'Control+e' : 'End',
-  textEnd: onMac ? 'Meta+ArrowDown' : 'Control+End',
-  selectToEnd: onMac ? 'Shift+Meta+ArrowDown' : 'Control+Shift+End',
-  deleteWord: onMac ? 'Alt+Backspace' : 'Control+Backspace'
+  lineEnd: mac ? 'Control+e' : 'End',
+  textEnd: mac ? 'Meta+ArrowDown' : 'Control+End',
+  selectToEnd: mac ? 'Shift+Meta+ArrowDown' : 'Control+Shift+End',
+  deleteWord: mac ? 'Alt+Backspace' : 'Control+Backspace'
 }
 
 export const editor = (page: Page): Locator => page.getByLabel('Chapter text')

@@ -3,7 +3,17 @@ import type { ElectronApplication } from '@playwright/test'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { createTestBook } from '../tests/support/factories'
-import { createBook, editor, expect, keys, type Launched, savedChapter, test } from './fixtures'
+import {
+  clickPopup,
+  createBook,
+  editor,
+  expect,
+  keys,
+  popupItems,
+  recordPopups,
+  savedChapter,
+  test
+} from './fixtures'
 
 // Playwright cannot open native menus, so a test clicks the item in the main process: the same
 // click handler the user's mouse would run. `index` picks an item of the item's submenu.
@@ -263,58 +273,6 @@ test.describe('Command palette', () => {
     expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })
 })
-
-// Context menus are native on macOS: recorded in main and clicked there. Elsewhere the page draws
-// them, and the test uses them as the writer would.
-const mac = process.platform === 'darwin'
-
-async function recordPopups(app: ElectronApplication): Promise<void> {
-  if (!mac) return
-  await app.evaluate(({ Menu }) => {
-    Menu.prototype.popup = function (this: Electron.Menu) {
-      ;(globalThis as { popup?: Electron.Menu }).popup = this
-    }
-  })
-}
-
-// The labels of the open context menu and whether each is enabled.
-const popupItems = ({ app, page }: Launched): Promise<[string, boolean][]> =>
-  mac
-    ? app.evaluate(() =>
-        ((globalThis as { popup?: Electron.Menu }).popup?.items ?? [])
-          .filter((item) => item.type !== 'separator')
-          .map((item) => [item.label, item.enabled] as [string, boolean])
-      )
-    : page
-        .locator('.menu')
-        .first()
-        .locator(':scope > * > [data-index]')
-        .evaluateAll((items) =>
-          items.map((item) => [
-            item.querySelector('.menu-label')!.textContent!,
-            !item.hasAttribute('aria-disabled')
-          ])
-        )
-
-async function clickPopup({ app, page }: Launched, ...path: string[]): Promise<void> {
-  if (!mac) {
-    for (const label of path) {
-      await page
-        .locator('.menu-item')
-        .filter({ has: page.locator('.menu-label').getByText(label, { exact: true }) })
-        .click()
-    }
-    await expect(page.getByRole('menu')).toHaveCount(0)
-    return
-  }
-  await app.evaluate((_, path) => {
-    let items = (globalThis as { popup?: Electron.Menu }).popup!.items
-    for (const label of path.slice(0, -1))
-      items = items.find((i) => i.label === label)!.submenu!.items
-    items.find((i) => i.label === path[path.length - 1])!.click()
-    delete (globalThis as { popup?: Electron.Menu }).popup
-  }, path)
-}
 
 test.describe('Context menus', () => {
   test('Given Urdu text, the editor context menu makes it bold and turns its direction', async ({
