@@ -1,7 +1,7 @@
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { createTestBook, english, urdu } from '../tests/support/factories'
-import { editor, expect, savedChapter, test } from './fixtures'
+import { editor, expect, keys, savedChapter, test } from './fixtures'
 
 const file = (folder: string, ...path: string[]): Promise<string> =>
   readFile(join(folder, ...path), 'utf8').catch(() => '')
@@ -168,7 +168,7 @@ test('Given headings in Urdu and English, the outline follows the caret, filters
 
   // A new heading shows at once.
   await editor(page).click()
-  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press(keys.textEnd)
   await page.keyboard.press('Enter')
   await page.keyboard.press('ControlOrMeta+Alt+3')
   await page.keyboard.type('Ending')

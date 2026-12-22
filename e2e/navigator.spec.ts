@@ -5,7 +5,7 @@ import { join } from 'path'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page, TestInfo } from '@playwright/test'
 import { createTestBook, english, mixed, urdu } from '../tests/support/factories'
-import { editor, expect, savedChapter, test } from './fixtures'
+import { editor, expect, keys, savedChapter, test } from './fixtures'
 
 const navigator = (page: Page): ReturnType<Page['getByRole']> =>
   page.getByRole('complementary', { name: 'Book Navigator' })
@@ -180,8 +180,8 @@ test('Given a selection across scene dividers, an input method composes over it 
   // From inside the first scene's text to the end: two dividers inside the selection.
   const selectAcross = async (): Promise<void> => {
     await text.getByText('صبح ہوئی').click()
-    await page.keyboard.press('End')
-    await page.keyboard.press('ControlOrMeta+Shift+End')
+    await page.keyboard.press(keys.lineEnd)
+    await page.keyboard.press(keys.selectToEnd)
   }
   const paragraphs = text.locator('p')
 
@@ -208,7 +208,7 @@ test('Given a selection across scene dividers, an input method composes over it 
   // (Not from a paragraph's start: composing into an empty paragraph through CDP doubles the first
   // letter in any chapter, with scenes or without; real input methods are checked by hand.)
   await text.getByText('Amina walked').click()
-  await page.keyboard.press('End')
+  await page.keyboard.press(keys.lineEnd)
   await text.getByText('رات آئی').click({ modifiers: ['Shift'] })
   await compose('h', 'he', 'hello')
   await commit('hello دنیا')

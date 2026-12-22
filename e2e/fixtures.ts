@@ -139,6 +139,15 @@ export async function settled(locator: Locator): Promise<Locator> {
   return locator
 }
 
+// Moving and deleting by keyboard in the text. On macOS End only scrolls, and ⌘⌫ deletes the line.
+const onMac = process.platform === 'darwin'
+export const keys = {
+  lineEnd: onMac ? 'Control+e' : 'End',
+  textEnd: onMac ? 'Meta+ArrowDown' : 'Control+End',
+  selectToEnd: onMac ? 'Shift+Meta+ArrowDown' : 'Control+Shift+End',
+  deleteWord: onMac ? 'Alt+Backspace' : 'Control+Backspace'
+}
+
 export const editor = (page: Page): Locator => page.getByLabel('Chapter text')
 
 // Creates a book in `parent` through the welcome form, and returns the book's folder. A new book is

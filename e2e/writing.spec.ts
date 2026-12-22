@@ -1,5 +1,5 @@
 import { createTestBook, urdu } from '../tests/support/factories'
-import { editor, expect, savedChapter, test } from './fixtures'
+import { editor, expect, keys, savedChapter, test } from './fixtures'
 
 test('Given chapter titles, Quick Open finds one by fuzzy title and opens it', async ({
   launch,
@@ -53,13 +53,13 @@ test('Given a session goal, writing and deleting words in two chapters counts on
   const written = inspector.getByRole('definition').first()
 
   await editor(page).click()
-  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press(keys.textEnd)
   await page.keyboard.type(' ایک دو تین چار پانچ چھ سات آٹھ نو دس')
   await expect(written).toHaveText('+10')
   await expect(inspector.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
   await expect(page.locator('footer')).toContainText('+10 / 20')
   // Deleting five of them takes them off again.
-  for (let i = 0; i < 5; i++) await page.keyboard.press('ControlOrMeta+Backspace')
+  for (let i = 0; i < 5; i++) await page.keyboard.press(keys.deleteWord)
   await expect(written).toHaveText('+5')
 
   // Another chapter adds to the same session.
@@ -100,7 +100,7 @@ test('Typewriter mode keeps the caret line at the same height while typing and m
   await expect.poll(height).toBeCloseTo(0.45, 1)
   await page.keyboard.type(' نیا')
   await expect.poll(height).toBeCloseTo(0.45, 1)
-  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press(keys.textEnd)
   await expect.poll(height).toBeCloseTo(0.45, 1)
 
   await page.keyboard.press('ControlOrMeta+Shift+P')

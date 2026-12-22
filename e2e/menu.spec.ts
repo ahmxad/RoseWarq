@@ -3,7 +3,7 @@ import type { ElectronApplication } from '@playwright/test'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { createTestBook } from '../tests/support/factories'
-import { createBook, editor, expect, type Launched, savedChapter, test } from './fixtures'
+import { createBook, editor, expect, keys, type Launched, savedChapter, test } from './fixtures'
 
 // Playwright cannot open native menus, so a test clicks the item in the main process: the same
 // click handler the user's mouse would run. `index` picks an item of the item's submenu.
@@ -469,7 +469,7 @@ test.describe('Context menus', () => {
     await editor(page).click({ button: 'right' })
     await expect.poll(() => popupItems(launched)).toContainEqual(['Copy', true])
     await clickPopup(launched, 'Copy')
-    await page.keyboard.press('End')
+    await page.keyboard.press(keys.lineEnd)
     await editor(page).click({ button: 'right' })
     await expect.poll(() => popupItems(launched)).toContainEqual(['Paste', true])
     await clickPopup(launched, 'Paste')

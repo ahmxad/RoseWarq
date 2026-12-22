@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { createTestBook, english, urdu } from '../tests/support/factories'
-import { editor, expect, savedChapter, test } from './fixtures'
+import { editor, expect, keys, savedChapter, test } from './fixtures'
 
 const chapter = (folder: string): Promise<string> =>
   readFile(join(folder, 'chapters', '0001.md'), 'utf8')
@@ -33,7 +33,7 @@ test('Given an Urdu chapter, the writer snapshots it, compares, restores and und
 
   // A new paragraph, saved.
   await editor(page).click()
-  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press(keys.textEnd)
   await page.keyboard.press('Enter')
   await page.keyboard.type('نیا جملہ')
   await savedChapter(work, 1, 'نیا جملہ')
