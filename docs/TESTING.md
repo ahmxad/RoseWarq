@@ -365,6 +365,8 @@ The IPC sender check follows Electron's security checklist. The page is the `fil
   tar 7, which has high-severity advisories. Remove the override when electron-builder moves to
   tar 8. Eleven moderate advisories (glob, minimatch in electron-builder) have no fix yet; they are
   build tools, not shipped.
+- `plist` is overridden to 5.0.1 the same way: electron-builder's macOS tools ask for plist 3, which
+  has a high-severity advisory. Remove it when they move to plist 5.
 - On Windows the search index file stays open, so tests that delete it are skipped there and temp
   cleanup tolerates `EBUSY`.
 - Snapshots are never pruned. A chapter's folder grows by one copy of the chapter per snapshot;
