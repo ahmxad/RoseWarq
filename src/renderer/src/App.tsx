@@ -99,7 +99,7 @@ const englishFonts: string[] = [fontOf('en'), fontOf('ur')]
 
 // A bar above the manuscript for a problem that needs the user.
 const notice =
-  'flex shrink-0 items-center gap-3 border-b border-warning/40 bg-warning/10 px-4 py-2 text-[13px]'
+  'notice flex shrink-0 items-center gap-3 border-b border-warning/40 bg-warning/10 px-4 py-2 text-[13px]'
 
 interface Chapter {
   // A new key gives each loaded chapter a fresh editor.
@@ -1503,7 +1503,15 @@ function App(): React.JSX.Element {
                   onWidth={setBinderWidth}
                 />
               )}
-              <main className="flex min-w-0 flex-1 flex-col">
+              <main
+                className="flex min-w-0 flex-1 flex-col"
+                style={
+                  {
+                    '--binder': `${binderWidth}px`,
+                    '--inspector': `${settings.inspectorWidth}px`
+                  } as React.CSSProperties
+                }
+              >
                 {error && (
                   <p role="alert" className={`${notice} border-danger/40 bg-danger/5 text-danger`}>
                     {error}

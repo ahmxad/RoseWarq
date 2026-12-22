@@ -81,7 +81,7 @@ function References(props: Props): React.JSX.Element {
           : { saved: '', saving: t.saving, failed: t.notSaved }[refs.save]}
       </p>
       {refs.conflict && (
-        <p role="alert" className="flex shrink-0 items-center gap-2 px-4 py-2 text-[12px]">
+        <p role="alert" className="notice flex shrink-0 items-center gap-2 px-4 py-2 text-[12px]">
           <span className="flex-1">{t.refsConflict}</span>
           {/* The banner goes with its buttons, so the focus stays on this page. */}
           <button

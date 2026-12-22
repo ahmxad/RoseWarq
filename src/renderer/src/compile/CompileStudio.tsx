@@ -332,7 +332,7 @@ function CompileStudio(props: Props): React.JSX.Element {
         </button>
       </div>
       {problem && (
-        <p role="alert" className="studio-notice text-danger">
+        <p role="alert" className="notice studio-notice text-danger">
           <span className="flex-1">{problem}</span>
           {state === 'unreadable' &&
             (resetting ? (
@@ -363,7 +363,7 @@ function CompileStudio(props: Props): React.JSX.Element {
         </p>
       )}
       {conflict && (
-        <p role="status" className="studio-notice">
+        <p role="status" className="notice studio-notice">
           <span className="flex-1">{s.changedOnDisk}</span>
           <button type="button" className="btn h-7" onClick={load}>
             {t.reload}

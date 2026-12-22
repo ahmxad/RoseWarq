@@ -256,12 +256,12 @@ function Corkboard(props: Props): React.JSX.Element {
         </button>
       </div>
       {props.planError && (
-        <p role="alert" className="corkboard-notice">
+        <p role="alert" className="notice corkboard-notice">
           {t.planUnreadable(props.planError)}
         </p>
       )}
       {props.conflict && (
-        <p role="status" className="corkboard-notice flex items-center gap-3">
+        <p role="status" className="notice corkboard-notice flex items-center gap-3">
           <span>{t.planConflict}</span>
           <button type="button" className="btn h-7 shrink-0" onClick={props.onReload}>
             {t.reload}

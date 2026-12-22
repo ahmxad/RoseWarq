@@ -615,6 +615,10 @@ test('Given a scene with links, deleting it hides its links at once and Undo, Re
     await page.getByLabel('Other names').fill(alias)
     await expect(conflict).toBeVisible()
   }
+  // Narrow, so the inspector lies over the page: the notice's buttons stay clear of it.
+  await first.app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setContentSize(1000, 700)
+  )
   await otherProgram('ink')
   await editAmina('Ami')
   await conflict.getByRole('button', { name: 'Keep mine' }).click()

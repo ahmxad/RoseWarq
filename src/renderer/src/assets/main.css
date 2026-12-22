@@ -472,6 +472,9 @@ body,
     z-index: 20;
     box-shadow: var(--shadow);
   }
+  .binder ~ main .notice {
+    padding-inline-start: calc(var(--binder) + 1rem);
+  }
 }
 @media (max-width: 1099px) {
   .inspector {
@@ -480,6 +483,13 @@ body,
     inset-inline-end: 0;
     z-index: 20;
     box-shadow: var(--shadow);
+  }
+  /* A notice's buttons stay beside the panels, never under them. */
+  .notice {
+    flex-wrap: wrap;
+  }
+  main:has(~ .inspector) .notice {
+    padding-inline-end: calc(var(--inspector) + 1rem);
   }
 }
 
