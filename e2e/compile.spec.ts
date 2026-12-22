@@ -196,7 +196,7 @@ const savedCompile = (work: string): Promise<string> =>
 async function openStudio(launched: Launched): Promise<void> {
   const { page } = launched
   await expect(editor(page)).toBeVisible()
-  await page.keyboard.press('Control+3')
+  await page.keyboard.press('ControlOrMeta+3')
   await expect(page.getByRole('tablist', { name: 'Compile Studio' })).toBeVisible()
   await expect(pageCount(launched)).toHaveText(/^1 of \d+$/, { timeout: 20_000 })
 }
