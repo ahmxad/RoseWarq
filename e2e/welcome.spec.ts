@@ -134,14 +134,17 @@ test.describe('New book', () => {
   test('Given a window of any height, the welcome screen scrolls only when it must, inside the app', async ({
     launch
   }) => {
-    const { app, page } = await launch()
+    const { page } = await launch()
     const scroller = page.locator('.welcome')
+    // The page's size, not the window's: macOS keeps a window as short as its screen.
+    const cdp = await page.context().newCDPSession(page)
     const size = async (width: number, height: number): Promise<void> => {
-      await app.evaluate(
-        ({ BrowserWindow }, [width, height]) =>
-          BrowserWindow.getAllWindows()[0].setContentSize(width, height),
-        [width, height]
-      )
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 0,
+        mobile: false
+      })
       await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(height)
     }
     const overflow = (): Promise<{ down: number; sideways: number; page: number }> =>
