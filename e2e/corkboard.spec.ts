@@ -331,6 +331,30 @@ test('Given planning another program changed or damaged, nothing of theirs is ov
   expect(await readFile(file, 'utf8')).toBe('{"formatVersion":1,')
 })
 
+test('Given a typed synopsis met a change by another program, Keep mine saves it and the app closes', async ({
+  launch,
+  work
+}) => {
+  await book(work)
+  const { app, page } = await launch(`--book=${work}`)
+  await openBoard(page)
+  await cards(page).first().getByLabel('Status of One').selectOption('Done')
+  await expect.poll(() => planning(work)).toEqual({ 1: { status: 'done' } })
+  await writeFile(
+    join(work, '.rosewarq', 'planning.json'),
+    '{"formatVersion":1,"chapters":{"2":{"status":"done"}}}'
+  )
+  await cardMenu({ app, page }, cards(page).first(), 'Edit Synopsis')
+  await page.getByRole('textbox', { name: 'Synopsis of One' }).fill('mine')
+  const notice = board(page).getByRole('status').filter({ hasText: 'Another program changed' })
+  await notice.getByRole('button', { name: 'Keep mine' }).click()
+  await expect
+    .poll(() => planning(work))
+    .toEqual({ 1: { status: 'done', synopsis: 'mine' }, 2: { status: 'done' } })
+  await expect(board(page).getByText('Not saved')).toBeHidden()
+  await app.close()
+})
+
 test('Given the corkboard at each width down to the smallest window, cards fit without sideways scrolling', async ({
   launch,
   work

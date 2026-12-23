@@ -430,13 +430,15 @@ function App(): React.JSX.Element {
   const keepMyPlans = (): void => {
     planFile.current.mtime = undefined
     setPlanConflict(false)
-    void planSaver.run(writePlans)
+    // In place of the change that failed, which would stay pending after this write.
+    planSaver.edit(writePlans)
+    void planSaver.flush()
   }
 
   // Planning writes go to the open book: they land, or the writer lets them go, before another
   // book opens.
   const settlePlans = async (): Promise<boolean> => {
-    const saved = await Promise.all([planSaver.run(writePlans), refs.flush()])
+    const saved = await Promise.all([planSaver.flush(), refs.flush()])
     if (!saved.includes(false)) return true
     if (!window.confirm(strings[uiLang()].closeUnsaved)) return false
     planSaver.discard()
@@ -453,8 +455,8 @@ function App(): React.JSX.Element {
     file.unsaved.add(id)
     setPlans(file.plans)
     setPlanSave('saving')
-    if (now) void planSaver.run(writePlans)
-    else planSaver.edit(writePlans)
+    planSaver.edit(writePlans)
+    if (now) void planSaver.flush()
   }
 
   const openWith = async (request: () => Promise<OpenedBook | null>): Promise<void> => {
@@ -508,24 +510,21 @@ function App(): React.JSX.Element {
       const plansUnsaved = planSaver.pending() || planFile.current.unsaved.size > 0
       if (!saver.pending() && !notesSaver.pending() && !plansUnsaved && !refs.pending()) return
       event.preventDefault()
-      void Promise.all([
-        saver.flush(),
-        notesSaver.flush(),
-        planSaver.run(writePlans),
-        refs.flush()
-      ]).then((results) => {
-        if (results.includes(false)) {
-          if (!window.confirm(strings[uiLang()].closeUnsaved)) return
-          saver.discard()
-          notesSaver.discard()
-          planSaver.discard()
-          planFile.current.unsaved.clear()
-          refs.discard()
+      void Promise.all([saver.flush(), notesSaver.flush(), planSaver.flush(), refs.flush()]).then(
+        (results) => {
+          if (results.includes(false)) {
+            if (!window.confirm(strings[uiLang()].closeUnsaved)) return
+            saver.discard()
+            notesSaver.discard()
+            planSaver.discard()
+            planFile.current.unsaved.clear()
+            refs.discard()
+          }
+          // A task later: a save with nothing to write ends in this task, and a close sent before
+          // the reply that cancelled the first one is dropped, leaving the app open.
+          setTimeout(() => window.close())
         }
-        // A task later: a save with nothing to write ends in this task, and a close sent before
-        // the reply that cancelled the first one is dropped, leaving the app open.
-        setTimeout(() => window.close())
-      })
+      )
     }
     window.addEventListener('beforeunload', onUnload)
     return () => window.removeEventListener('beforeunload', onUnload)
