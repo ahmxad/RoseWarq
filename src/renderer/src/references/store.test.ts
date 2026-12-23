@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import type { Reference, ReferenceFile } from '../../../shared/references'
 import type { Api } from '../../../shared/types'
 import { createReferenceStore, type ReferenceState } from './store'
@@ -54,6 +54,8 @@ const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 beforeEach(() => {
   api = fakeApi()
 })
+// A store's last report must not land in the next test's state.
+afterEach(settled)
 
 describe('the references store', () => {
   it('reads the file, then writes each change at once over the time it read', async () => {
@@ -118,6 +120,27 @@ describe('the references store', () => {
     expect(state.conflict).toBe(false)
     expect(await store.flush()).toBe(true)
     expect(api.written).toEqual([[rename('Amna')(onDisk), 40]])
+  })
+
+  it('saves a name typed while an earlier one is being written', async () => {
+    vi.useFakeTimers()
+    try {
+      const store = create()
+      await store.load()
+      let finish = (): void => undefined
+      api.writeReferences.mockImplementationOnce(
+        () => new Promise((resolve) => (finish = () => resolve((api.disk.mtime = 6))))
+      )
+      store.change(rename('A'), false)
+      await vi.advanceTimersByTimeAsync(1000)
+      store.change(rename('Am'), false)
+      finish()
+      await vi.advanceTimersByTimeAsync(1001)
+      expect(api.written).toEqual([[rename('Am')(onDisk), 6]])
+      expect([state.save, store.pending()]).toEqual(['saved', false])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('reloads from disk, dropping what was not saved and the conflict', async () => {

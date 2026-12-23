@@ -55,7 +55,8 @@ export function createSaver(onResult: (error: unknown) => void): Saver {
     run,
     flush,
     edit(save) {
-      change = save
+      // A new function each time, so an edit made while the same `save` runs is not taken as saved.
+      change = () => save()
       since ||= Date.now()
       clearTimeout(timer)
       timer = setTimeout(flush, Math.min(DELAY, since + LIMIT - Date.now()))
