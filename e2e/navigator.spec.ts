@@ -623,7 +623,11 @@ test('Given a scene with links, deleting it hides its links at once and Undo, Re
   await editAmina('Ami')
   await conflict.getByRole('button', { name: 'Keep mine' }).click()
   await expect(conflict).toBeHidden()
-  await expect.poll(linksOf).toMatchObject({ amina: [{ chapter: 1, scene: 'bbb' }] })
+  // The notice goes before the write is done; "Not saved" goes after it.
+  await expect(
+    page.getByRole('region', { name: 'References', exact: true }).getByRole('status')
+  ).toBeHidden()
+  expect(await linksOf()).toMatchObject({ amina: [{ chapter: 1, scene: 'bbb' }] })
   await otherProgram('paper')
   await editAmina('Amu')
   await conflict.getByRole('button', { name: 'Reload from disk' }).click()
@@ -1019,6 +1023,8 @@ for (const [uiLang, label] of [
       await conflict.getByRole('button', { name: choice }).click()
       await expect(conflict).toBeHidden()
       await expect(references).toBeFocused()
+      // "Not saved" goes once the write is done, so the next change on disk comes after it.
+      await expect(references.getByRole('status')).toBeHidden()
       // Escape goes back a page at once: to the list, then to the manuscript.
       await page.keyboard.press('Escape')
       await expect(page.getByLabel(label.aliases, { exact: true })).toBeHidden()
