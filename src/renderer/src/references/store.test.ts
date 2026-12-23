@@ -122,6 +122,24 @@ describe('the references store', () => {
     expect(api.written).toEqual([[rename('Amna')(onDisk), 40]])
   })
 
+  it('says saved once Keep mine has written a typed name that met a conflict', async () => {
+    vi.useFakeTimers()
+    try {
+      const store = create()
+      await store.load()
+      api.disk.mtime = 40
+      store.change(rename('Amna'), false)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect([state.save, state.conflict]).toEqual(['failed', true])
+      store.keepMine()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(api.written).toEqual([[rename('Amna')(onDisk), 40]])
+      expect([state.save, store.pending()]).toEqual(['saved', false])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('saves a name typed while an earlier one is being written', async () => {
     vi.useFakeTimers()
     try {

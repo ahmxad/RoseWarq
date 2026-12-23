@@ -65,8 +65,8 @@ export function createReferenceStore(
       if (state.error) return
       disk.unsaved = true
       set({ file: update(state.file), save: 'saving' })
-      if (now) void saver.run(write)
-      else saver.edit(write)
+      saver.edit(write)
+      if (now) void saver.flush()
     },
     async load(opened) {
       saver.discard()
@@ -84,14 +84,16 @@ export function createReferenceStore(
     },
     keepMine() {
       set({ conflict: false })
-      void saver.run(async () => {
+      // In place of the change that failed, which would stay pending after this write.
+      saver.edit(async () => {
         // Over the other program's file, unless it is one this version cannot read.
         disk.mtime = (await api.readReferences()).mtime
         await write()
       })
+      void saver.flush()
     },
     pending: () => saver.pending() || disk.unsaved,
-    flush: () => saver.run(write),
+    flush: saver.flush,
     discard() {
       saver.discard()
       disk.unsaved = false
